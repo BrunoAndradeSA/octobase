@@ -1,6 +1,6 @@
 # Bloco G2 — Render do diagrama Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Reduzir o custo de pan/zoom/drag do Diagram Window, separando posições manuais do layout base e impedindo que o stagger de entrada se repita quando cards voltam do culling.
 
@@ -37,7 +37,7 @@
 **Interfaces:**
 - Produces: `applySchemaDiagramPositions(layout: SchemaDiagramLayout, relations: readonly SchemaDiagramRelation[], positions: ReadonlyMap<string, { x: number; y: number }>): SchemaDiagramLayout`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Adicionar ao fim de `electron/tests/diagram-layout.test.js`:
 
@@ -66,12 +66,12 @@ const unchanged = applySchemaDiagramPositions(positionBase, [], new Map());
 assert.strictEqual(unchanged, positionBase);
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm run test:diagram-layout`
 Expected: FAIL because `applySchemaDiagramPositions` is not exported.
 
-- [ ] **Step 3: Implement the pure applicator**
+- [x] **Step 3: Implement the pure applicator**
 
 Em `src/diagram/layout.ts`, exportar a função depois de `buildSchemaDiagramLayout`:
 
@@ -118,12 +118,12 @@ export function applySchemaDiagramPositions(
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm run test:diagram-layout`
 Expected: `diagram-layout: ok`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/diagram/layout.ts electron/tests/diagram-layout.test.js
@@ -140,7 +140,7 @@ git commit -m "perf(diagram): aplica posições manuais sem refazer o layout"
 **Interfaces:**
 - Consumes: `applySchemaDiagramPositions` da Task 1.
 
-- [ ] **Step 1: Trocar o `useMemo` de layout**
+- [x] **Step 1: Trocar o `useMemo` de layout**
 
 Substituir o bloco atual por:
 
@@ -162,12 +162,12 @@ const layout = useMemo(
 
 Adicionar `applySchemaDiagramPositions` ao import de `./layout`.
 
-- [ ] **Step 2: Rodar os testes de diagrama**
+- [x] **Step 2: Rodar os testes de diagrama**
 
 Run: `npm run test:der`
 Expected: todos os scripts de diagrama passam, incluindo SSR e layouts.
 
-- [ ] **Step 3: Commitar**
+- [x] **Step 3: Commitar**
 
 ```bash
 git add src/diagram/SchemaDiagram.tsx
@@ -183,7 +183,7 @@ git commit -m "perf(diagram): memoiza layout base e aplica posições à parte"
 - Modify: `src/styles/diagram.css`
 - Test: `electron/tests/diagram-render.test.js`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Em `electron/tests/diagram-render.test.js`, depois de `assert.match(html, /class="der-stage"/);`:
 
@@ -191,12 +191,12 @@ Em `electron/tests/diagram-render.test.js`, depois de `assert.match(html, /class
 assert.match(html, /data-intro="true"/);
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm run test:diagram-render`
 Expected: FAIL porque o stage ainda não tem `data-intro`.
 
-- [ ] **Step 3: Implementar o estado de intro**
+- [x] **Step 3: Implementar o estado de intro**
 
 Em `SchemaDiagram.tsx`, adicionar estado/efeito:
 
@@ -211,7 +211,7 @@ useEffect(() => {
 
 No `<div>` do stage, adicionar `data-intro={intro ? 'true' : undefined}`.
 
-- [ ] **Step 4: Restringir o CSS ao intro**
+- [x] **Step 4: Restringir o CSS ao intro**
 
 Em `src/styles/diagram.css`:
 - remover `animation`/`animation-delay` de `.der-card` e `animation` de `.der-edge`;
@@ -230,12 +230,12 @@ Em `src/styles/diagram.css`:
 
 - no bloco `prefers-reduced-motion`, incluir os seletores com escopo para manter `animation: none`.
 
-- [ ] **Step 5: Rodar testes e verificação**
+- [x] **Step 5: Rodar testes e verificação**
 
 Run: `npm run test:diagram-render`
 Expected: passa com `data-intro="true"` no SSR.
 
-- [ ] **Step 6: Commitar**
+- [x] **Step 6: Commitar**
 
 ```bash
 git add src/diagram/SchemaDiagram.tsx src/styles/diagram.css electron/tests/diagram-render.test.js
@@ -246,12 +246,12 @@ git commit -m "perf(diagram): anima entrada apenas no primeiro paint"
 
 ### Task 4: Verificação final do G2
 
-- [ ] **Step 1: Rodar a suíte de diagramas**
+- [x] **Step 1: Rodar a suíte de diagramas**
 
 Run: `npm run test:der`
 Expected: todos os scripts passam.
 
-- [ ] **Step 2: Rodar typecheck, lint e build**
+- [x] **Step 2: Rodar typecheck, lint e build**
 
 ```bash
 npm run typecheck
@@ -261,7 +261,7 @@ npm run build
 
 Expected: todos verdes.
 
-- [ ] **Step 3: Atualizar o registro de decisões**
+- [x] **Step 3: Atualizar o registro de decisões**
 
 Adicionar em `docs/GUIDELINES.md`, no registro de decisões recentes:
 
@@ -271,7 +271,7 @@ Adicionar em `docs/GUIDELINES.md`, no registro de decisões recentes:
   as arestas; a animação de entrada ocorre só no primeiro paint.
 ```
 
-- [ ] **Step 4: Commitar**
+- [x] **Step 4: Commitar**
 
 ```bash
 git add docs/GUIDELINES.md
