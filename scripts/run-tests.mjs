@@ -16,6 +16,7 @@ const scripts = [
   'test:explorer-objects',
   'test:group-expansion',
   'test:sql-split',
+  'test:sql-tokenizer',
   'test:keymap',
   'test:sql-parameters',
   'test:sql-binds',

@@ -8,6 +8,7 @@
    O scanner entende strings, comentários, identificadores entre aspas e
    q'[...]' para não confundir texto literal com SQL — o mesmo invariante do
    splitter de statements. */
+import { scanSql as scanSqlTokens } from '../../electron/sqlTokenizer';
 
 export type SqlTableRef = {
   /** Alias normalizado para lookup: maiúsculo se não citado. */
@@ -371,21 +372,17 @@ export function statementRangeAt(masked: string, offset: number): { start: numbe
 
 type Token = { text: string; index: number; kind: 'word' | 'quoted' | 'punct' };
 
-const TOKEN_SOURCE = '"(?:[^"]|"")*"|[A-Za-z_][A-Za-z0-9_$#]*|[0-9]+|[^\\sA-Za-z0-9_$#"]';
-
 function tokenize(sql: string): Token[] {
-  const re = new RegExp(TOKEN_SOURCE, 'g');
-  const out: Token[] = [];
-  for (const m of sql.matchAll(re)) {
-    const text = m[0];
-    const kind: Token['kind'] = text.startsWith('"')
-      ? 'quoted'
-      : /^[A-Za-z_]/.test(text)
-        ? 'word'
-        : 'punct';
-    out.push({ text, index: m.index ?? 0, kind });
-  }
-  return out;
+  return scanSqlTokens(sql).map(token => ({
+    text: token.text,
+    index: token.start,
+    kind:
+      token.kind === 'ident'
+        ? 'quoted'
+        : token.kind === 'word'
+          ? 'word'
+          : 'punct',
+  }));
 }
 
 /** Todas as referências de tabela do texto (FROM/JOIN/UPDATE), com alias. */

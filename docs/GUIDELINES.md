@@ -181,3 +181,8 @@ motivo aqui.
   páginas, sanitiza cada lote e grava em streaming, sem enviar as linhas pelo
   IPC. O progresso vai por `results:exportProgress`; `results:cancelExport`
   aborta a escrita, remove o `.part`, fecha o cursor e o grid limpa `more`.
+- **2026-12-10 — G5 fase 1 (tokenizer e ObjectRef):** o tokenizer Oracle
+  compartilhado vive em `electron/sqlTokenizer.ts` e é usado por `editShape` e
+  `sqlAliases`; `ObjectRef { owner, name, type, subname? }` é o tipo único em
+  `src/types/objectRef.ts`, adotado por Explorer, editor e navegação. A URI
+  sintética carrega `subname` em `?sub=`. O Command Window fica para a fase 2.

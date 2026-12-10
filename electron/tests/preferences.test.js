@@ -6,9 +6,9 @@ const assert = require('assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const prefs = require('../../.tmp/prefs/preferences/preferences.js');
-const palettes = require('../../.tmp/prefs/theme/palettes.js');
-const monacoTheme = require('../../.tmp/prefs/theme/monacoTheme.js');
+const prefs = require('../../.tmp/prefs/src/preferences/preferences.js');
+const palettes = require('../../.tmp/prefs/src/theme/palettes.js');
+const monacoTheme = require('../../.tmp/prefs/src/theme/monacoTheme.js');
 
 const PALETTE_CSS = fs.readFileSync(
   path.join(__dirname, '..', '..', 'src', 'styles', 'palette-variants.css'),
@@ -18,7 +18,7 @@ const TOKENS_CSS =
   fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'styles', 'tokens.css'), 'utf8') +
   '\n' +
   PALETTE_CSS;
-const { renderAllVariantCss } = require('../../.tmp/prefs/theme/vscodePalettes.js');
+const { renderAllVariantCss } = require('../../.tmp/prefs/src/theme/vscodePalettes.js');
 
 /** Custom properties declaradas no bloco CSS exato (sem casar variantes). */
 function cssBlock(selector) {
@@ -363,7 +363,7 @@ const cases = [
   }],
 
   ['sementes do VS Code têm cores hex válidas e ids únicos por scheme', () => {
-    const { VSCODE_SEEDS } = require('../../.tmp/prefs/theme/vscodePalettes.js');
+    const { VSCODE_SEEDS } = require('../../.tmp/prefs/src/theme/vscodePalettes.js');
     const hex = /^#[0-9a-f]{6}$/i;
     const fields = [
       'canvas', 'veil', 'surface', 'raised', 'text', 'secondary', 'muted', 'accent',

@@ -84,6 +84,7 @@ import { ResultsPanel, type ResultsActions } from './results/ResultsPanel';
 import { detailTabs, firstDetailTab, isDetailTab, OBJECT_KIND_LABEL } from './results/detailTabs';
 import { isCurrentSequence, pendingAfter } from './results/viewPreload';
 import type { BottomTab, DetailTab, ObjectKind } from './results/detailTypes';
+import type { ObjectRef } from './types/objectRef';
 export type { BottomTab, DetailTab, ObjectKind } from './results/detailTypes';
 import { EditorSkeleton, SkeletonGrid } from './ui/Skeletons';
 import { FolderDialog } from './connections/FolderDialog';
@@ -360,9 +361,9 @@ type OracleClientStatus =
     };
 type Busy = null | 'run' | 'objects' | 'source' | 'detail';
 type Session = { user: string; db: string } | null;
-export type ObjectRow = { owner: string; name: string; type: string; invalid: boolean; lastDdl: string | null };
+export type ObjectRow = ObjectRef & { invalid: boolean; lastDdl: string | null };
 /* Objeto cuja fonte pode ser aberta no Program Window. */
-export type SourceRef = { owner: string; name: string; type: string };
+export type SourceRef = ObjectRef;
 export type SourceEditTarget = {
   connectionId: string;
   originTabId: string;

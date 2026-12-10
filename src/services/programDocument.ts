@@ -3,6 +3,7 @@
    compilação, o dedupe e o estado dirty. O modelo cobre uma janela com
    sub-abas de unit no topo, estado alterado/não compilado e compilação de
    todas as units em sequência, parando no primeiro erro. */
+import type { ObjectRef } from '../types/objectRef';
 
 export type ProgramOrigin = 'source' | 'package-spec' | 'package-body';
 
@@ -167,7 +168,7 @@ export function programHasDirtyUnits(doc: ProgramDoc | null | undefined): boolea
     procedure de mesmo nome. */
 export function programMatchesTarget(
   doc: ProgramDoc,
-  target: { owner: string; name: string; type: string },
+  target: ObjectRef,
 ): boolean {
   if (doc.owner !== target.owner || doc.name !== target.name) return false;
   const docIsPackage = doc.units.length === 2;

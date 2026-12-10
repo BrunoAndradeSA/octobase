@@ -11,7 +11,7 @@ const {
   commandForEvent,
   detectConflicts,
   chordLabel,
-} = require('../../.tmp/keymap/services/keymap.js');
+} = require('../../.tmp/keymap/src/services/keymap.js');
 
 assert.strictEqual(normalizeChord('ctrl+enter'), 'Ctrl+Enter');
 assert.strictEqual(normalizeChord('shift+esc'), 'Shift+Escape');
