@@ -18,6 +18,8 @@ const scripts = [
   'test:sql-split',
   'test:sql-tokenizer',
   'test:keymap',
+  'test:command-window',
+  'test:command-window-ui',
   'test:sql-parameters',
   'test:sql-binds',
   'test:sql-document',

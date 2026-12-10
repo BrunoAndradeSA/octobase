@@ -186,3 +186,23 @@ motivo aqui.
   `sqlAliases`; `ObjectRef { owner, name, type, subname? }` é o tipo único em
   `src/types/objectRef.ts`, adotado por Explorer, editor e navegação. A URI
   sintética carrega `subname` em `?sub=`. O Command Window fica para a fase 2.
+- **2026-12-10 — G5 fase 2 (Command Window):** novo tipo de aba com
+  `command` no `SessionTab` e sessão Oracle própria (`role: 'command'` no
+  `connections:open`, ação "Command Window" no `v$session`). O console reutiliza
+  o executor de scripts, o splitter stateful e as guardas de transação/commit da
+  aba; não cria conexão global. O recorte é SQL/PL/SQL, `EXEC`, `DESCRIBE`,
+  `SET/SHOW SERVEROUTPUT`, `PROMPT`, `CLEAR`, `COMMIT`, `ROLLBACK` e `HELP`.
+  O parser, o registro de comandos (`commandId`/aliases/uso), a formatação e o
+  histórico são módulos puros em `src/commandWindow/`; o `DESCRIBE` resolve o
+  tipo em `ALL_OBJECTS` e usa `ObjectRef` (owner/name/subname) para colunas
+  (`ALL_TAB_COLUMNS`) ou argumentos (`ALL_ARGUMENTS`/`ALL_PROCEDURES`), listando
+  todas as sobrecargas e preservando a caixa de identificadores citados.
+  `SET SERVEROUTPUT OFF` só oculta a exibição no console — o main continua
+  coletando DBMS_OUTPUT para PL/SQL; a semântica de não coletar fica pendente.
+  O histórico é volátil e por aba; `IDENTIFIED BY` e `CONNECT user/senha` nunca
+  entram nele, e o transcript redige a credencial. `COMMIT`/`ROLLBACK` passam
+  pelas mesmas guardas da IDE (confirmação configurável, LOBs e edição em voo).
+  `#N` e o "voltar para a última SQL Window" ignoram a Command Window; o SELECT
+  mostra a primeira página e avisa quando há mais linhas, sem criar grid. A aba
+  é aberta pelo botão `Command` da SQL Window, pelo botão de terminal na barra
+  de abas ou por `Ctrl+Shift+N`.

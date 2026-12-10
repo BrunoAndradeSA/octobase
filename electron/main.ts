@@ -278,7 +278,8 @@ type OracleSessionKind =
   | 'compile'
   | 'sessions'
   | 'metadata'
-  | 'diagram';
+  | 'diagram'
+  | 'command';
 
 /* MODULE/ACTION/CLIENT_IDENTIFIER/CLIENT_INFO são bytes no servidor; cortar por
    bytes evita ORA-06502 em nomes com acentos, sem quebrar o UTF-8. */
@@ -312,6 +313,8 @@ async function identifyOracleSession(
     metadata: 'Explorer',
     /* Sessão da aba do diagrama ER: só SELECTs de dicionário. */
     diagram: 'Diagram',
+    /* Console SQL*Plus-like com sessão própria. */
+    command: 'Command Window',
   }[opts.kind], 32);
   const suffix = opts.sessionId ?? (opts.kind === 'test' ? `test-${Date.now().toString(36)}` : opts.kind);
   const clientIdentifier = truncateOracleText(`${OCTOBASE_CLIENT_PREFIX}:${suffix}`, 64);
@@ -5406,7 +5409,7 @@ handleIpc('connections:importFile', async () => {
   return { canceled: false, ...summary };
 });
 
-handleIpc('connections:open', async (_e, p: { id: string; password?: string; role?: 'sql' | 'program' | 'diagram' }) => {
+handleIpc('connections:open', async (_e, p: { id: string; password?: string; role?: 'sql' | 'program' | 'diagram' | 'command' }) => {
   const issue = oracleClientIssue();
   if (issue) return { status: 'error', message: issue };
   const target = connStore.resolve(p.id, p.password);
@@ -5441,7 +5444,14 @@ handleIpc('connections:open', async (_e, p: { id: string; password?: string; rol
       opQueue: Promise.resolve(),
     };
     await identifyOracleSession(next, {
-      kind: p.role === 'program' ? 'program' : p.role === 'diagram' ? 'diagram' : 'tab',
+      kind:
+        p.role === 'program'
+          ? 'program'
+          : p.role === 'diagram'
+            ? 'diagram'
+            : p.role === 'command'
+              ? 'command'
+              : 'tab',
       sessionId: session.id,
       connectionName: target.rec.name,
     });

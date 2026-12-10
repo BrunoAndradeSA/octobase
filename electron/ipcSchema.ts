@@ -288,7 +288,7 @@ const debugParams = obj({
   overload: opt(nullable(str(MAX_NAME_BYTES))),
 });
 
-const connectionRole = enumOf('sql', 'program', 'diagram');
+const connectionRole = enumOf('sql', 'program', 'diagram', 'command');
 const connectionType = enumOf('serviceName', 'tns');
 const privilege = enumOf('normal', 'sysdba', 'sysoper');
 const color = enumOf(

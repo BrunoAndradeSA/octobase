@@ -7584,3 +7584,174 @@ select.input {
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
+
+/* ======================== Command Window ================================= */
+/* Console SQL*Plus-like: sessão própria, transcript mono e prompt no rodapé.
+   A cor da conexão entra no ícone do cabeçalho via --session-color. */
+.workspace--command {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.workspace--command.workspace--multi {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.command {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--r-panel);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-panel);
+}
+
+.command__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 var(--gap-3);
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--surface-input);
+}
+
+.command__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.command__title svg {
+  color: var(--session-color, var(--accent));
+}
+
+.command__session {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.command__serverout {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--r-full);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.command__serverout.is-on {
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.command__output {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--bg-canvas) 55%, transparent);
+}
+
+.command__line {
+  margin: 0 0 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.command__line--input {
+  color: var(--accent-strong);
+}
+
+.command__line--error {
+  color: var(--danger);
+}
+
+.command__line--meta {
+  color: var(--text-muted);
+}
+
+.command__busy {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.command__form {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--surface-input);
+}
+
+.command__prompt {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 30px;
+  color: var(--accent-strong);
+}
+
+.command__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  max-height: 132px;
+  resize: vertical;
+  padding: 5px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-control);
+  background: var(--surface-input);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.command__input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: var(--focus-ring);
+}
+
+.command__input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.command__clear {
+  width: 30px;
+  padding: 0;
+  flex: none;
+}
+
+.sessionbar__command {
+  font-size: 0;
+}
+
+.sessionbar__command svg {
+  width: 15px;
+  height: 15px;
+}

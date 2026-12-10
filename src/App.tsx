@@ -50,6 +50,17 @@ import {
 } from './editor/sqlDocument';
 import { tabStore } from './state/appStore';
 import { useActiveTabField, useTabsSelector } from './state/useTabs';
+import { CommandWindow } from './commandWindow/CommandWindow';
+import { commandWindowHelp } from './commandWindow/commandRegistry';
+import { parseCommandWindowInput } from './commandWindow/commandParser';
+import { formatStatementOutput } from './commandWindow/commandFormat';
+import { describeObject } from './commandWindow/commandDescribe';
+import { historyStep, pushCommandHistory, redactCommandText } from './commandWindow/commandHistory';
+import {
+  emptyCommandWindowState,
+  type CommandWindowLine,
+  type CommandWindowState,
+} from './commandWindow/types';
 import {
   createProgramDoc, compileOrder, applyUnitCompile, programHasDirtyUnits,
   programMatchesTarget, normalizeCompileErrors, unitPathKey,
@@ -458,6 +469,8 @@ export type ScriptStatement = {
   runAt?: number;
 };
 export type RunInfo = { ms: number; rows: number; affected: number };
+/** Entrada do transcript da Command Window antes de receber id/sequência. */
+type CommandEntry = { tone: CommandWindowLine['tone']; text: string };
 /* CLOB aberto no visualizador; `requestId` descarta respostas de um clique antigo. */
 type LobDialogState = {
   sessionId: string;
@@ -615,7 +628,7 @@ type OpenConnectionOptions = {
   autoRun?: boolean;
   scope?: string;
   /** Abre a sessão própria do Diagram Window (DER) em vez de uma SQL Window. */
-  mode?: 'diagram';
+  mode?: 'diagram' | 'command';
 };
 
 /* Aba de execução = uma sessão Oracle própria.
@@ -670,6 +683,8 @@ export type SessionTab = {
   program: ProgramDoc | null;
   /** Diagram Window: presente só na aba DER (sessão própria, somente leitura). */
   diagram: DiagramTabState | null;
+  /** Command Window: presente só na aba de console (sessão própria). */
+  command: CommandWindowState | null;
   /** Modo debug do Program Window (PRD-003); breakpoints efêmeros por aba. */
   debug: DebugTabState | null;
   selected: string | null;
@@ -2411,6 +2426,7 @@ const SessionTabBar = React.memo(
     onPick,
     onClose,
     onNew,
+    onNewCommand,
     onReorder,
   }: {
     tabs: SessionTab[];
@@ -2419,6 +2435,7 @@ const SessionTabBar = React.memo(
     onPick: (id: string) => void;
     onClose: (id: string) => void;
     onNew: () => void;
+    onNewCommand: () => void;
     onReorder: (id: string, toIndex: number) => void;
   }) {
   /* O ordinal #N é das SQL Windows; Program Windows são identificados pelo
@@ -2426,7 +2443,7 @@ const SessionTabBar = React.memo(
      da conexão. */
   const sqlCount = new Map<string, number>();
   for (const tab of tabs) {
-    if (tab.program || tab.diagram) continue;
+    if (tab.program || tab.diagram || tab.command) continue;
     sqlCount.set(tab.connectionId, (sqlCount.get(tab.connectionId) ?? 0) + 1);
   }
   const sqlOrdinal = sqlOrdinals(tabs);
@@ -2543,15 +2560,18 @@ const SessionTabBar = React.memo(
         {tabs.map((tab, i) => {
           const isProgram = Boolean(tab.program);
           const isDiagram = Boolean(tab.diagram);
+          const isCommand = Boolean(tab.command);
           const ordinal = sqlOrdinal.get(tab.id) ?? 0;
           const multiple = (sqlCount.get(tab.connectionId) ?? 0) > 1;
           const sqlDirty =
-            !isProgram && !isDiagram && isSqlDocumentDirty(tab.sql, tab.sqlFile);
+            !isProgram && !isDiagram && !isCommand && isSqlDocumentDirty(tab.sql, tab.sqlFile);
           const label = isDiagram
             ? 'Modelo'
             : isProgram
               ? tab.program!.name
-              : sqlDocumentLabel(tab.sqlFile, tab.connectionName);
+              : isCommand
+                ? 'Command'
+                : sqlDocumentLabel(tab.sqlFile, tab.connectionName);
           const crown = privilegeCrownLabel(tab.privilege);
           const serverKilled = Boolean(tab.serverKilled);
           const debugVisible = Boolean(
@@ -2576,6 +2596,10 @@ const SessionTabBar = React.memo(
               }${programHasDirtyUnits(tab.program) ? ' · alterado, não compilado' : ''}${
                 serverKilled ? ' · conexão encerrada pelo servidor' : ''
               }`
+            : isCommand
+            ? `${tab.connectionName} — ${tab.session.user}@${tab.session.db} · Command Window${
+                tab.txPending ? ' · transação pendente' : ''
+              }${serverKilled ? ' · conexão encerrada pelo servidor' : ''}`
             : `${tab.connectionName} — ${tab.session.user}@${tab.session.db}${
                 tab.sqlFile ? ` · ${tab.sqlFile.name}${sqlDirty ? ' *' : ''}` : ''
               }${multiple ? ` · aba ${ordinal}` : ''}${
@@ -2632,7 +2656,7 @@ const SessionTabBar = React.memo(
                     <IconBug size={12} />
                   </span>
                 )}
-                {!isProgram && !isDiagram && multiple && <span className="sessiontab__ord">#{ordinal}</span>}
+                {!isProgram && !isDiagram && !isCommand && multiple && <span className="sessiontab__ord">#{ordinal}</span>}
                 {serverKilled ? (
                   <span className="sessiontab__killed" title="Conexão encerrada pelo servidor">
                     <IconAlert size={11} />
@@ -2667,7 +2691,9 @@ const SessionTabBar = React.memo(
                     ? 'Fechar janela (sessão própria)'
                     : isDiagram
                       ? 'Fechar janela Modelo (sessão própria)'
-                      : 'Fechar aba (sessão própria)'
+                      : isCommand
+                        ? 'Fechar Command Window (sessão própria)'
+                        : 'Fechar aba (sessão própria)'
                 }
                 onClick={() => onClose(tab.id)}
               >
@@ -2677,6 +2703,16 @@ const SessionTabBar = React.memo(
           );
         })}
       </div>
+      <button
+        type="button"
+        className="sessionbar__add sessionbar__command"
+        onClick={onNewCommand}
+        disabled={!canAdd}
+        title={canAdd ? 'Nova Command Window (sessão própria)' : 'Conecte uma conexão para abrir uma Command Window'}
+        aria-label="Nova Command Window"
+      >
+        <IconTerminal size={14} />
+      </button>
       <button
         type="button"
         className="sessionbar__add"
@@ -4122,6 +4158,7 @@ function StatusBar({
   const sessionColor = color ? connectionColorVar(color) : 'var(--accent)';
   const programActive = useActiveTabField(t => Boolean(t?.program));
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
+  const commandActive = useActiveTabField(t => Boolean(t?.command));
   const diagramOwner = useActiveTabField(t => t?.diagram?.owner ?? null);
   const debug = useActiveTabField(t => t?.debug ?? null);
   const debugActive = Boolean(
@@ -4152,6 +4189,7 @@ function StatusBar({
           <span className="chip">offline</span>
         )}
         {programActive && <span className="chip chip--accent">Program Window</span>}
+        {commandActive && <span className="chip chip--accent">Command Window</span>}
         {diagramActive && diagramOwner && (
           <span
             className="chip chip--accent"
@@ -4246,11 +4284,13 @@ function SessionTabMount({
   clientBlocked,
   closeTab,
   openConnection,
+  openCommandWindow,
   reorderTabs,
 }: {
   clientBlocked: boolean;
   closeTab: (id: string) => void | Promise<void>;
   openConnection: (id: string) => void | Promise<void>;
+  openCommandWindow: () => void;
   reorderTabs: (id: string, toIndex: number) => void;
 }) {
   const tabs = useTabsSelector(s => s.tabs);
@@ -4258,7 +4298,8 @@ function SessionTabMount({
   const connectionId = useActiveTabField(t => t?.connectionId ?? null);
   const programActive = useActiveTabField(t => Boolean(t?.program));
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
-  const showTabBar = tabs.length > 1 || programActive || diagramActive;
+  const commandActive = useActiveTabField(t => Boolean(t?.command));
+  const showTabBar = tabs.length > 1 || programActive || diagramActive || commandActive;
   if (!showTabBar) return null;
   return (
     <SessionTabBar
@@ -4270,7 +4311,46 @@ function SessionTabMount({
       onNew={() => {
         if (connectionId) void openConnection(connectionId);
       }}
+      onNewCommand={openCommandWindow}
       onReorder={reorderTabs}
+    />
+  );
+}
+
+/* Montagem da Command Window ativa. O transcript vive no SessionTab, então
+   trocar de aba não perde saída/histórico; o input também é estado da aba. */
+function CommandWindowMount({
+  onInput,
+  onRun,
+  onClear,
+  onHistory,
+  onBreak,
+}: {
+  onInput: (tabId: string, value: string) => void;
+  onRun: (tabId: string) => void;
+  onClear: (tabId: string) => void;
+  onHistory: (tabId: string, delta: -1 | 1) => void;
+  onBreak: () => void;
+}) {
+  const tabId = useTabsSelector(s => s.activeTabId);
+  const command = useActiveTabField(t => t?.command ?? null);
+  const connectionName = useActiveTabField(t => t?.connectionName ?? '');
+  const user = useActiveTabField(t => t?.session.user ?? '');
+  const db = useActiveTabField(t => t?.session.db ?? '');
+  const serverKilled = useActiveTabField(t => Boolean(t?.serverKilled));
+  if (!tabId || !command) return null;
+  return (
+    <CommandWindow
+      state={command}
+      connectionName={connectionName}
+      user={user}
+      db={db}
+      serverKilled={serverKilled}
+      onInput={value => onInput(tabId, value)}
+      onRun={() => onRun(tabId)}
+      onClear={() => onClear(tabId)}
+      onHistory={delta => onHistory(tabId, delta)}
+      onBreak={onBreak}
     />
   );
 }
@@ -4633,7 +4713,9 @@ export default function App() {
         ? `${dirty}${tab.program.name} (${tab.program.type})`
         : tab.diagram
           ? `Modelo — ${tab.diagram.owner}`
-          : `${sqlDirty ? '*' : ''}${tab.sqlFile?.name ?? tab.connectionName}`;
+          : tab.command
+            ? 'Command Window'
+            : `${sqlDirty ? '*' : ''}${tab.sqlFile?.name ?? tab.connectionName}`;
       document.title = `${base}${tab.txPending ? ' · TX' : ''} — OctoBase`;
     };
     apply();
@@ -5256,7 +5338,7 @@ export default function App() {
       info('Abra uma SQL Window antes de carregar um arquivo .sql.');
       return;
     }
-    if (tab.program || tab.diagram) {
+    if (tab.program || tab.diagram || tab.command) {
       info('Troque para uma SQL Window para abrir um arquivo .sql.');
       return;
     }
@@ -5290,7 +5372,7 @@ export default function App() {
   async function saveSqlForTab(tabId: string, asNew = false): Promise<boolean> {
     if (activeTabIdRef.current === tabId) flushSqlCommit();
     const tab = tabsRef.current.find(item => item.id === tabId);
-    if (!tab || tab.program || tab.diagram) {
+    if (!tab || tab.program || tab.diagram || tab.command) {
       info('A aba ativa não é uma SQL Window.');
       return false;
     }
@@ -5619,6 +5701,7 @@ export default function App() {
         sourceRef: null,
         program: null,
         diagram: null,
+        command: null,
         debug: null,
         selected: null,
         objectPanel: null,
@@ -5825,7 +5908,12 @@ export default function App() {
         const r: OpenResult = await api().connectionsOpen({
           id,
           password,
-          role: opts.mode === 'diagram' ? 'diagram' : undefined,
+          role:
+            opts.mode === 'diagram'
+              ? 'diagram'
+              : opts.mode === 'command'
+                ? 'command'
+                : undefined,
         });
         if (r.status === 'connected') {
           const sessionId = r.sessionId;
@@ -5835,7 +5923,7 @@ export default function App() {
             connectionId: id,
             user: r.user ?? '',
             db: r.db ?? '',
-            sql: opts.sql ?? (opts.mode === 'diagram' || tabsRef.current.length ? DEFAULT_SQL : draftSqlRef.current),
+            sql: opts.sql ?? (opts.mode || tabsRef.current.length ? DEFAULT_SQL : draftSqlRef.current),
             /* docs/GUIDELINES.md: o "Default user selection" do Object Browser aceita
                <CURRENT USER>, <ALL USERS> e <CURRENT SCHEMA>. O OctoBase fixa o
                owner no usuário da conexão (decisão local em docs/GUIDELINES.md) e abre o
@@ -5857,8 +5945,14 @@ export default function App() {
               focusToken: 0,
             };
             tab.status = { tone: 'ok', text: `Modelo de ${owner} — consultando o dicionário…` };
+          } else if (opts.mode === 'command') {
+            tab.command = emptyCommandWindowState();
+            tab.status = {
+              tone: 'ok',
+              text: `Command Window conectada como ${r.user}@${r.db} — digite HELP para os comandos.`,
+            };
           } else {
-            /* Abas DER não entram na numeração #N das SQL Windows. */
+            /* Abas DER/Command não entram na numeração #N das SQL Windows. */
             tab.openSeq = nextOpenSeq(tabsRef.current, id);
           }
           activateSessionTab(tab);
@@ -5869,6 +5963,8 @@ export default function App() {
           });
           if (opts.mode === 'diagram') {
             void loadDiagram(tab.id);
+          } else if (opts.mode === 'command') {
+            okFor(tab.id, `Command Window pronta — ${r.user}@${r.db}. Digite HELP para os comandos.`);
           } else if (opts.autoRun && opts.sql) {
             await executeSqlInTab(tab.id, opts.sql, opts.scope ?? 'Linked query — ', false);
           } else {
@@ -5896,7 +5992,7 @@ export default function App() {
       Dedupe só entre abas vivas: uma DER `serverKilled` não bloqueia uma nova. */
   const openDiagramTab = useCallback(() => {
     const source = tabsRef.current.find(t => t.id === activeTabIdRef.current);
-    if (!source || source.program || source.diagram) return;
+    if (!source || source.program || source.diagram || source.command) return;
     const owner = source.session.user.toUpperCase();
     const existing = tabsRef.current.find(
       t =>
@@ -5931,6 +6027,301 @@ export default function App() {
       });
     },
     [info, openConnection],
+  );
+
+  /** Abre uma Command Window para a conexão da aba ativa. A nova aba tem sessão
+      própria, como qualquer outra janela de execução (docs/GUIDELINES.md §2.1). */
+  const openCommandWindow = useCallback(() => {
+    const source = tabsRef.current.find(tab => tab.id === activeTabIdRef.current);
+    if (!source) {
+      info('Conecte uma conexão antes de abrir a Command Window.');
+      return;
+    }
+    void openConnection(source.connectionId, undefined, { mode: 'command' });
+  }, [info, openConnection]);
+
+  const appendCommandLines = useCallback(
+    (tabId: string, entries: CommandEntry[]) => {
+      if (!entries.length) return;
+      patchTab(tabId, tab => {
+        if (!tab.command) return {};
+        let seq = tab.command.seq;
+        const lines: CommandWindowLine[] = entries.map(entry => ({
+          id: ++seq,
+          tone: entry.tone,
+          text: entry.text,
+        }));
+        return {
+          command: {
+            ...tab.command,
+            seq,
+            lines: [...tab.command.lines, ...lines],
+          },
+        };
+      });
+    },
+    [patchTab],
+  );
+
+  const setCommandInput = useCallback(
+    (tabId: string, value: string) => {
+      patchTab(tabId, tab =>
+        tab.command
+          ? { command: { ...tab.command, input: value, historyIndex: null } }
+          : {},
+      );
+    },
+    [patchTab],
+  );
+
+  const commandHistoryStep = useCallback(
+    (tabId: string, delta: -1 | 1) => {
+      patchTab(tabId, tab => {
+        if (!tab.command) return {};
+        const step = historyStep(tab.command.history, tab.command.historyIndex, delta);
+        return {
+          command: {
+            ...tab.command,
+            input: step.value,
+            historyIndex: step.index,
+          },
+        };
+      });
+    },
+    [patchTab],
+  );
+
+  const clearCommandWindow = useCallback(
+    (tabId: string) => {
+      patchTab(tabId, tab =>
+        tab.command
+          ? {
+              command: {
+                ...tab.command,
+                lines: [],
+                historyIndex: null,
+              },
+            }
+          : {},
+      );
+    },
+    [patchTab],
+  );
+
+  /** Executa o que está no prompt da Command Window. Comandos locais não vão
+      ao banco; SQL/EXEC/DESCRIBE/COMMIT/ROLLBACK usam a sessão da aba. */
+  const runCommandWindow = useCallback(
+    async (tabId: string) => {
+      const currentTab = tabsRef.current.find(tab => tab.id === tabId);
+      const command = currentTab?.command;
+      if (!currentTab || !command || command.busy) return;
+      if (currentTab.serverKilled) {
+        appendCommandLines(tabId, [
+          { tone: 'error', text: 'Sessão encerrada pelo servidor — abra uma nova aba.' },
+        ]);
+        return;
+      }
+
+      const raw = command.input;
+      const action = parseCommandWindowInput(raw);
+      if (action.kind === 'empty') return;
+
+      const history = pushCommandHistory(command.history, raw);
+      const inputEntry: CommandEntry = { tone: 'input', text: redactCommandText(raw).trim() };
+      let serverOutput = command.serverOutput;
+      const local: CommandEntry[] = [];
+      let asyncAction = false;
+
+      switch (action.kind) {
+        case 'error':
+          local.push({ tone: 'error', text: action.message });
+          break;
+        case 'help':
+          for (const text of commandWindowHelp(action.topic)) {
+            local.push({ tone: 'output', text });
+          }
+          break;
+        case 'prompt':
+          local.push({ tone: 'output', text: action.text });
+          break;
+        case 'clear':
+          patchTab(tabId, tab =>
+            tab.command
+              ? {
+                  command: {
+                    ...tab.command,
+                    lines: [],
+                    input: '',
+                    history,
+                    historyIndex: null,
+                  },
+                }
+              : {},
+          );
+          return;
+        case 'setServerOutput':
+          serverOutput = action.enabled;
+          local.push({ tone: 'meta', text: `SERVEROUTPUT ${serverOutput ? 'ON' : 'OFF'}` });
+          break;
+        case 'showServerOutput':
+          local.push({ tone: 'meta', text: `SERVEROUTPUT ${serverOutput ? 'ON' : 'OFF'}` });
+          break;
+        case 'commit':
+        case 'rollback':
+        case 'describe':
+        case 'sql':
+          asyncAction = true;
+          break;
+      }
+
+      patchTab(tabId, tab => {
+        if (!tab.command) return {};
+        let seq = tab.command.seq;
+        const lines: CommandWindowLine[] = [inputEntry, ...local].map(entry => ({
+          id: ++seq,
+          tone: entry.tone,
+          text: entry.text,
+        }));
+        return {
+          ...(asyncAction ? { busy: 'run' as const } : {}),
+          command: {
+            ...tab.command,
+            input: '',
+            history,
+            historyIndex: null,
+            serverOutput,
+            busy: asyncAction,
+            seq,
+            lines: [...tab.command.lines, ...lines],
+          },
+        };
+      });
+      if (!asyncAction) return;
+
+      const finish = (entries: CommandEntry[], extra: Partial<SessionTab> = {}) => {
+        patchTab(tabId, tab => {
+          if (!tab.command) return {};
+          let seq = tab.command.seq;
+          const lines: CommandWindowLine[] = entries.map(entry => ({
+            id: ++seq,
+            tone: entry.tone,
+            text: entry.text,
+          }));
+          return {
+            ...extra,
+            busy: null,
+            command: {
+              ...tab.command,
+              busy: false,
+              seq,
+              lines: [...tab.command.lines, ...lines],
+            },
+          };
+        });
+      };
+
+      try {
+        switch (action.kind) {
+          case 'commit':
+          case 'rollback': {
+            const label = action.kind === 'commit' ? 'COMMIT' : 'ROLLBACK';
+            const tx = commandTxRef.current;
+            const live = tabsRef.current.find(tab => tab.id === tabId);
+            if (tx.confirm && live?.txPending) {
+              tx.setTxConfirm({
+                action: action.kind,
+                tabId,
+                label: live.connectionName,
+              });
+              finish(
+                [{ tone: 'meta', text: `Confirmação de ${label} pendente no diálogo.` }],
+                {
+                  status: {
+                    tone: 'warn',
+                    text: `Command Window: confirme o ${label} no diálogo.`,
+                  },
+                },
+              );
+              break;
+            }
+            if (action.kind === 'commit') await tx.commitFor(tabId);
+            else await tx.rollbackFor(tabId);
+            const after = tabsRef.current.find(tab => tab.id === tabId);
+            if (after?.lastError) {
+              finish([{ tone: 'error', text: `Erro: ${after.lastError}` }]);
+            } else {
+              finish([
+                {
+                  tone: 'meta',
+                  text: `${label === 'COMMIT' ? 'Commit' : 'Rollback'} aplicado na sessão desta aba.`,
+                },
+              ]);
+            }
+            break;
+          }
+          case 'describe': {
+            const lines = await describeObject(
+              async (sql, binds) => {
+                const res: any = await api().execute(tabId, sql, binds);
+                if (res?.ok === false) {
+                  throw new Error(String(res?.error ?? 'falha ao consultar o dicionário'));
+                }
+                return Array.isArray(res?.rows) ? res.rows : [];
+              },
+              action.target,
+              currentTab.session.user,
+            );
+            const failed = lines.some(line => line.tone === 'error');
+            finish(lines, {
+              status: {
+                tone: failed ? 'warn' : 'ok',
+                text: failed
+                  ? `DESCRIBE ${action.target.name}: objeto não encontrado.`
+                  : `DESCRIBE ${action.target.name} concluído.`,
+              },
+              lastError: failed ? `Objeto ${action.target.name} não encontrado.` : null,
+            });
+            break;
+          }
+          case 'sql': {
+            const res: any = (await api().executeScript(tabId, action.sql)) ?? {};
+            const statements: ScriptStatement[] = Array.isArray(res.statements)
+              ? res.statements
+              : [];
+            const lines: CommandEntry[] = [];
+            for (const statement of statements) {
+              lines.push(
+                ...formatStatementOutput(statement, { serverOutput: command.serverOutput }),
+              );
+            }
+            if (!statements.length) {
+              lines.push({ tone: 'meta', text: 'Nenhum statement executado.' });
+            }
+            const failed = statements.find(statement => !statement.ok);
+            finish(lines, {
+              txPending: Boolean(res.pendingTx),
+              ...(res.txClosed ? { editJournal: {} } : {}),
+              status: failed
+                ? {
+                    tone: 'danger',
+                    text: `Erro na execução: ${failed.error ?? 'falha desconhecida'}`,
+                  }
+                : { tone: 'ok', text: 'Command Window: comando executado.' },
+              lastError: failed ? String(failed.error ?? 'falha desconhecida') : null,
+            });
+            refreshAfterExecution(tabId, statements);
+            break;
+          }
+        }
+      } catch (error: any) {
+        const message = ipcMessage(error);
+        finish([{ tone: 'error', text: `Erro: ${message}` }], {
+          status: { tone: 'danger', text: `Erro na Command Window: ${message}` },
+          lastError: message,
+        });
+      }
+    },
+    [appendCommandLines, patchTab],
   );
 
   /** Sincroniza a origem com o resultado do DDL. `text` só é enviado quando o
@@ -6022,7 +6413,7 @@ export default function App() {
       setTabs(prev => {
         let changed = false;
         const next = prev.map(tab => {
-          if (tab.connectionId !== connectionId || tab.program || tab.diagram) return tab;
+          if (tab.connectionId !== connectionId || tab.program || tab.diagram || tab.command) return tab;
           let rowChanged = false;
           const objects = tab.objects.map(row => {
             /* O Explorer representa o package como um único objeto; compilar o
@@ -8797,8 +9188,8 @@ export default function App() {
   function openObject(o: ObjectRow) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
-    if (tab && (tab.program || tab.diagram)) {
-      infoFor(tab.id, 'Explorer indisponível no Program Window/Modelo — selecione uma aba SQL para navegar.');
+    if (tab && (tab.program || tab.diagram || tab.command)) {
+      infoFor(tab.id, 'Explorer indisponível no Program Window/Modelo/Command Window — selecione uma aba SQL para navegar.');
       return;
     }
     const kind = objectKindOf(o.type);
@@ -8815,7 +9206,7 @@ export default function App() {
   function openObjectMenu(o: ObjectRow, x: number, y: number) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!tabId || !tab || tab.program || tab.diagram) return;
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
     const editable = isCompilableSourceType(o.type);
     if (!editable && !isDropEnabledType(o.type)) return; // sem ação aplicável (LOB, JOB…)
     setObjMenu({
@@ -8832,7 +9223,7 @@ export default function App() {
   async function editExplorerObject(o: ObjectTarget, opts?: { debug?: boolean }) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!tabId || !tab || tab.program || tab.diagram) return;
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
     const type = normalizeType(o.type);
     if (!isCompilableSourceType(type)) return;
     const debug = Boolean(opts?.debug);
@@ -8900,7 +9291,7 @@ export default function App() {
   async function compileExplorerObject(o: ObjectRow, password?: string) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!tabId || !tab || tab.program || tab.diagram) return;
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
     const type = normalizeType(o.type);
     if (!isCompilableSourceType(type)) return;
     patchTab(tabId, { busy: 'source' });
@@ -9016,7 +9407,7 @@ export default function App() {
       }
     }
     for (const t of tabsRef.current) {
-      if (t.program || t.diagram || t.connectionId !== connectionId) continue;
+      if (t.program || t.diagram || t.command || t.connectionId !== connectionId) continue;
       void loadObjects({
         tabId: t.id,
         keepStatus: opts.keepStatusTabId === t.id,
@@ -9033,7 +9424,7 @@ export default function App() {
   async function dropExplorerObject(o: ObjectRow, password?: string, cascade: DropCascadeMode | null = null) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!tabId || !tab || tab.program || tab.diagram) return;
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
     const type = normalizeType(o.type);
     if (!isDropEnabledType(type)) return;
     setConfirmBusy(true);
@@ -10722,6 +11113,17 @@ export default function App() {
   const breakRef = useRef(breakExecution);
   const openSqlRef = useRef(openSqlFile);
   const saveSqlRef = useRef(saveSqlFile);
+  const openCommandWindowRef = useRef(openCommandWindow);
+  const runCommandWindowRef = useRef(runCommandWindow);
+  /* Command Window envia COMMIT/ROLLBACK pelas mesmas guardas da IDE
+     (confirmação configurável, LOBs, edição em voo). O ref guarda a versão
+     mais recente dos handlers declarados mais abaixo neste componente. */
+  const commandTxRef = useRef({
+    confirm: prefs.behavior.confirmCommitRollback,
+    commitFor,
+    rollbackFor,
+    setTxConfirm,
+  });
   const commitRef = useRef(commit);
   const rollbackRef = useRef(rollback);
   const dispatchDebugCommandRef = useRef(dispatchDebugCommand);
@@ -10731,6 +11133,14 @@ export default function App() {
     breakRef.current = breakExecution;
     openSqlRef.current = openSqlFile;
     saveSqlRef.current = saveSqlFile;
+    openCommandWindowRef.current = openCommandWindow;
+    runCommandWindowRef.current = runCommandWindow;
+    commandTxRef.current = {
+      confirm: prefs.behavior.confirmCommitRollback,
+      commitFor,
+      rollbackFor,
+      setTxConfirm,
+    };
     commitRef.current = commit;
     rollbackRef.current = rollback;
     dispatchDebugCommandRef.current = dispatchDebugCommand;
@@ -10799,6 +11209,18 @@ export default function App() {
       if (command) {
         switch (command) {
           case 'app.run':
+            {
+              /* Command Window ativa: Ctrl+Enter executa o prompt do console,
+                 não a SQL Window escondida. */
+              const activeTab = tabsRef.current.find(
+                item => item.id === activeTabIdRef.current,
+              );
+              if (activeTab?.command) {
+                e.preventDefault();
+                void runCommandWindowRef.current(activeTab.id);
+                return;
+              }
+            }
             if (
               shouldBlockRunShortcut({
                 repeat: e.repeat,
@@ -10838,14 +11260,24 @@ export default function App() {
             return;
           }
           case 'app.break': {
-            if (overlayOpen || inField) return;
             const tab = tabsRef.current.find(item => item.id === activeTabIdRef.current);
+            if (tab?.command && tab.busy === 'run') {
+              e.preventDefault();
+              void breakRef.current();
+              return;
+            }
+            if (overlayOpen || inField) return;
             if (tab?.busy === 'run') {
               e.preventDefault();
               void breakRef.current();
             }
             return;
           }
+          case 'app.newCommandWindow':
+            if (overlayOpen) return;
+            e.preventDefault();
+            openCommandWindowRef.current();
+            return;
         }
       }
     };
@@ -10891,6 +11323,7 @@ export default function App() {
      valores e o App não re-renderiza (Task 7 — gate do plano). */
   const programActive = useActiveTabField(t => Boolean(t?.program));
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
+  const commandActive = useActiveTabField(t => Boolean(t?.command));
   const color = useActiveTabField(t => t?.color);
   const sessionColor = color ? connectionColorVar(color) : 'var(--accent)';
   const lastUsedConnection = useMemo(
@@ -10910,12 +11343,13 @@ export default function App() {
      tem instrução; o decorator é tracejado (PRD-006/D). */
   /* Uma única SQL Window mantém o layout original sem barra; um Program Window
      ou uma aba DER sozinhos precisam da barra para poder ser fechados. */
-  const showTabBar = tabCount > 1 || programActive || diagramActive;
+  const showTabBar = tabCount > 1 || programActive || diagramActive || commandActive;
 
-  /* Ao voltar de um Program Window/DER, a SQL Window estava display:none. Um
-     timer garante o relayout/redraw mesmo com a janela Electron sem frames. */
+  /* Ao voltar de uma Program Window/DER/Command Window, a SQL Window estava
+     display:none. Um timer garante o relayout/redraw mesmo com a janela
+     Electron sem frames. */
   useEffect(() => {
-    if (programActive || diagramActive) return;
+    if (programActive || diagramActive || commandActive) return;
     const timer = window.setTimeout(() => {
       const editor = sqlEditorRef.current;
       if (!editor?.getModel()) return;
@@ -10923,7 +11357,7 @@ export default function App() {
       editor.render(true);
     }, 0);
     return () => clearTimeout(timer);
-  }, [programActive, diagramActive, activeTabId]);
+  }, [programActive, diagramActive, commandActive, activeTabId]);
 
   /* Objeto da aba Fonte/Cabeçalho/Corpo que pode entrar no Program Window. */
 
@@ -11208,15 +11642,27 @@ export default function App() {
         <main
           className={`workspace${showTabBar ? ' workspace--multi' : ''}${
             programActive ? ' workspace--program' : ''
-          }${diagramActive ? ' workspace--diagram' : ''}`}
+          }${diagramActive ? ' workspace--diagram' : ''}${
+            commandActive ? ' workspace--command' : ''
+          }`}
           style={{ '--session-color': sessionColor } as React.CSSProperties}
         >
           <SessionTabMount
             clientBlocked={clientBlocked}
             closeTab={closeTab}
             openConnection={openConnection}
+            openCommandWindow={openCommandWindow}
             reorderTabs={reorderTabs}
           />
+          {commandActive && (
+            <CommandWindowMount
+              onInput={setCommandInput}
+              onRun={tabId => void runCommandWindow(tabId)}
+              onClear={clearCommandWindow}
+              onHistory={commandHistoryStep}
+              onBreak={onBreakStable}
+            />
+          )}
           {/* Cada aba DER mantém a própria janela montada (§5.8): trocar para
               SQL e voltar preserva pan/zoom, cards expandidos e busca. A aba
               ativa participa do grid via display:contents; as demais ficam
@@ -11251,7 +11697,7 @@ export default function App() {
               dois painéis ao grid quando ela volta a ser a aba ativa. */}
           <div
             className="workspace__sql"
-            style={{ display: programActive || diagramActive ? 'none' : 'contents' }}
+            style={{ display: programActive || diagramActive || commandActive ? 'none' : 'contents' }}
           >
           <SqlWorkspace
             clientBlocked={clientBlocked}
@@ -11261,6 +11707,7 @@ export default function App() {
             setSql={setSql}
             setSessionsDialog={setSessionsDialog}
             openDiagramTab={openDiagramTab}
+            openCommandWindow={openCommandWindow}
             editExplorerObject={editExplorerObjectStable}
             onBreak={onBreakStable}
             onOpenSql={openSqlFileStable}
