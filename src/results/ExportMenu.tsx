@@ -10,7 +10,15 @@ import { getOctoBaseApi } from '../services/api';
 export type ExportFormat = 'csv' | 'json' | 'xml' | 'html';
 
 export type ResultExportEvent =
-  | { kind: 'done'; format: ExportFormat; path: string; rows: number; bytes?: number }
+  | {
+      kind: 'done';
+      format: ExportFormat;
+      path: string;
+      rows: number;
+      bytes?: number;
+      /** O cursor do servidor foi consumido; o grid deve limpar `more`. */
+      cursorConsumed?: boolean;
+    }
   | { kind: 'canceled'; format: ExportFormat }
   | { kind: 'error'; format: ExportFormat; error: unknown };
 
@@ -19,12 +27,17 @@ type Props = {
   rows: Array<Record<string, any>>;
   /** Formata as linhas só no momento da exportação (evita cópia eager). */
   getRows: (format: ExportFormat) => Array<Record<string, any>>;
+  /** Sessão e cursor abertos: exporta todas as linhas no main, sem IPC de rows. */
+  sessionId?: string;
+  cursorId?: string;
   /** Uma página falhou: o resultado carregado não é o total da query. */
   incomplete?: boolean;
   /** Há mais linhas no cursor: exportar agora levaria só as carregadas. */
   more?: boolean;
   /** Aplica/flusha edição pendente antes de formatar; false cancela. */
   beforeExport?: () => Promise<boolean> | boolean;
+  /** Chamado quando o main consumiu o cursor do servidor. */
+  onCursorConsumed?: () => void;
   onEvent: (event: ResultExportEvent) => void;
 };
 
@@ -42,17 +55,23 @@ export function ExportMenu({
   columns,
   rows,
   getRows,
+  sessionId,
+  cursorId,
   incomplete,
   more,
   beforeExport,
+  onCursorConsumed,
   onEvent,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
+  const [progress, setProgress] = useState<{ rows: number; bytes: number } | null>(null);
+  const [activeToken, setActiveToken] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
+  const cursorExport = Boolean(cursorId && sessionId && columns.length);
 
   function openMenu() {
     const rect = buttonRef.current?.getBoundingClientRect();
@@ -111,6 +130,8 @@ export function ExportMenu({
     }
     const api = getOctoBaseApi();
     setBusy(format);
+    setProgress({ rows: 0, bytes: 0 });
+    let unsubscribe: (() => void) | undefined;
     try {
       /* Escolhe o destino ANTES de formatar/clonar; o token opaco evita que o
          caminho volte ao renderer. O flush da edição não clona as linhas. */
@@ -126,24 +147,51 @@ export function ExportMenu({
           return;
         }
         token = picked.token;
+        setActiveToken(token);
+        if (api.onExportProgress) {
+          unsubscribe = api.onExportProgress(event => {
+            if (event.token === token) setProgress({ rows: event.rows, bytes: event.bytes });
+          });
+        }
       }
-      const data = getRows(format);
-      const result = await api.exportResults({ format, columns, rows: data, token });
+      const data = cursorExport ? [] : getRows(format);
+      const result = await api.exportResults({
+        format,
+        columns,
+        rows: data,
+        token,
+        ...(cursorExport ? { sessionId, cursorId } : {}),
+      });
       if (result?.canceled) {
+        if (cursorExport) onCursorConsumed?.();
         onEvent({ kind: 'canceled', format });
         return;
       }
+      if (result?.cursorConsumed) onCursorConsumed?.();
       onEvent({
         kind: 'done',
         format,
         path: String(result?.path ?? ''),
         rows: Number(result?.rows ?? data.length),
         bytes: typeof result?.bytes === 'number' ? result.bytes : undefined,
+        cursorConsumed: Boolean(result?.cursorConsumed),
       });
     } catch (error) {
       onEvent({ kind: 'error', format, error });
     } finally {
+      unsubscribe?.();
+      setProgress(null);
+      setActiveToken(null);
       setBusy(null);
+    }
+  }
+
+  async function cancelExport() {
+    if (!activeToken) return;
+    try {
+      await getOctoBaseApi().cancelExport({ token: activeToken });
+    } catch {
+      /* o export em voo vai reportar o erro */
     }
   }
 
@@ -184,7 +232,9 @@ export function ExportMenu({
         aria-controls={open ? menuId : undefined}
         aria-busy={Boolean(busy)}
         disabled={Boolean(busy)}
-        title={`Exportar ${rows.length} linha(s)${more ? ' carregadas' : ''} — CSV, JSON, XML ou HTML`}
+        title={cursorExport
+          ? `Exportar todas as linhas do cursor — CSV, JSON, XML ou HTML`
+          : `Exportar ${rows.length} linha(s)${more ? ' carregadas' : ''} — CSV, JSON, XML ou HTML`}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={event => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -199,6 +249,22 @@ export function ExportMenu({
           <IconChevronDown size={12} />
         </span>
       </button>
+
+      {busy && (
+        <span className="export-progress" role="status" aria-live="polite">
+          {progress ? `${progress.rows} linha(s)…` : 'Exportando…'}
+          {activeToken && (
+            <button
+              type="button"
+              className="btn btn--ghost export-cancel"
+              onClick={() => void cancelExport()}
+              title="Cancelar a exportação em andamento"
+            >
+              Cancelar
+            </button>
+          )}
+        </span>
+      )}
 
       {open &&
         pos &&
@@ -221,10 +287,15 @@ export function ExportMenu({
                 Resultado incompleto: uma página falhou. Reexecute a consulta antes de exportar.
               </p>
             )}
-            {!incomplete && more && (
+            {!incomplete && more && !cursorExport && (
               <p className="export-menu__note">
                 Há mais linhas no cursor: exporta as {rows.length} carregadas. Role (ou use
                 Page Down) até o fim do resultado antes de exportar para incluir o restante.
+              </p>
+            )}
+            {!incomplete && more && cursorExport && (
+              <p className="export-menu__note">
+                Exporta todas as linhas do cursor, inclusive as ainda não carregadas no grid.
               </p>
             )}
             {FORMATS.map(item => (

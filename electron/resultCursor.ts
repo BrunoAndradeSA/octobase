@@ -169,3 +169,18 @@ export class ResultCursorRegistry {
     return ids.length;
   }
 }
+
+/** Itera todas as páginas restantes do pager sem materializar o resultado.
+    `mapPage` recebe cada lote cru e devolve as linhas prontas para o consumidor
+    (o main usa isso para sanitizar LOBs/FKs/ROWID antes da exportação). */
+export async function* iteratePagerRows(
+  pager: ResultPager,
+  pageSize: number,
+  mapPage: (rows: any[]) => any[],
+): AsyncGenerator<any> {
+  while (true) {
+    const page = await pager.nextPage(pageSize);
+    for (const row of mapPage(page.rows)) yield row;
+    if (!page.more) break;
+  }
+}

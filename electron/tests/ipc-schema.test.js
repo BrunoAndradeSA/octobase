@@ -27,7 +27,7 @@ assert.strictEqual(new Set(invoked).size, invoked.length, 'preload com canal dup
 assert.strictEqual(new Set(handled).size, handled.length, 'main com handler duplicado');
 assert.deepStrictEqual([...new Set(invoked)].sort(), schemas, 'schema ausente/sobrando para canal do preload');
 assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do main');
-assert.strictEqual(schemas.length, 75, 'todos os canais devem estar cobertos');
+assert.strictEqual(schemas.length, 76, 'todos os canais devem estar cobertos');
 
 /* Amostra válida gerada do próprio schema: garante que nenhuma regra é
    impossível de satisfazer e que arrays/objetos aninhados são aceitos. */

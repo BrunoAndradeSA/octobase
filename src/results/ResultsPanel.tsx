@@ -71,6 +71,8 @@ export interface ResultsActions {
     args: CellCommitArgs,
   ) => Promise<CellCommitResult>;
   handleResultExport: (event: ResultExportEvent) => void;
+  /** O cursor foi consumido pela exportação; a aba não deve pedir mais páginas. */
+  markCursorConsumed: (tabId: string, statementIndex: number) => void;
   loadSection: (objectPanel: ObjectPanel, bottom: DetailTab) => void | Promise<void>;
 }
 
@@ -608,10 +610,16 @@ function ResultsPanelInner({
                             incomplete={execTab.incomplete}
                             more={execTab.more}
                             cursorId={execTab.cursorId}
+                            sessionId={tabId ?? undefined}
                             loadingMore={execTab.loadingMore}
                             onLoadMore={tabId ? () => void loadResultRows(tabId, execIdx) : undefined}
                             resetToken={`${execTab.runAt ?? 0}:${execIdx}`}
                             onExportEvent={resultsActions.handleResultExport}
+                            onCursorConsumed={
+                              tabId
+                                ? () => resultsActions.markCursorConsumed(tabId, execIdx)
+                                : undefined
+                            }
                             onLinkedQuery={openLinkedQuery}
                             onLobAction={(ref, column, row) => {
                               if (tabId) void resultsActions.openLob(ref, column, tabId, row);

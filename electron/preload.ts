@@ -39,6 +39,12 @@ const api = {
   // Exportação da grade de resultados (CSV, JSON, XML, HTML) — docs/GUIDELINES.md
   pickExportPath: (p: { format: string }) => ipcRenderer.invoke('results:pickExportPath', p),
   exportResults: (p: any) => ipcRenderer.invoke('results:exportFile', p),
+  cancelExport: (p: { token: string }) => ipcRenderer.invoke('results:cancelExport', p),
+  onExportProgress: (listener: (event: { token: string; rows: number; bytes: number }) => void) => {
+    const handler = (_event: IpcRendererEvent, payload: any) => listener(payload);
+    ipcRenderer.on('results:exportProgress', handler);
+    return () => ipcRenderer.removeListener('results:exportProgress', handler);
+  },
   // LOB sob demanda: preview do CLOB e download do BLOB/CLOB em chunks.
   readLob: (p: any) => ipcRenderer.invoke('results:lobRead', p),
   previewLob: (p: any) => ipcRenderer.invoke('results:lobPreview', p),

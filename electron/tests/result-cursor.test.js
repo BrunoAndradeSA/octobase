@@ -8,6 +8,7 @@ const {
   ResultCursorRegistry,
   ResultPager,
   clampPageSize,
+  iteratePagerRows,
 } = require('../../.tmp/resultcursor/resultCursor.js');
 const { extractRowIdentity } = require('../../.tmp/resultcursor/editShape.js');
 
@@ -226,6 +227,21 @@ async function main() {
       { ENAME: 'SMITH', __qc_row_id__: 'AAA' },
       { ENAME: 'JONES', __qc_row_id__: 'BBB' },
     ]);
+    passed++;
+  }
+
+  {
+    /* Streaming de todas as páginas: mapPage sanitiza cada lote e o generator
+       entrega linha a linha, sem array intermediário do resultado inteiro. */
+    const rs = fakeResultSet(5);
+    const pager = new ResultPager(rs, 2);
+    const rows = [];
+    for await (const row of iteratePagerRows(pager, 2, page => page.map(item => ({ ...item, mapped: true })))) {
+      rows.push(row);
+    }
+    assert.deepStrictEqual(rows.map(row => row.id), [1, 2, 3, 4, 5]);
+    assert.ok(rows.every(row => row.mapped === true));
+    assert.strictEqual(pager.fetched, 5);
     passed++;
   }
 

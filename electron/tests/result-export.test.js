@@ -72,6 +72,47 @@ function tmpFile(name) {
     'não deve sobrar .part após falha',
   );
 
+  /* Streaming real: rows podem vir de um AsyncIterable (cursor do Oracle) e o
+     progresso é reportado por linha. */
+  const asyncFile = tmpFile('async.csv');
+  const progress = [];
+  async function* asyncRows() {
+    yield { a: 1 };
+    yield { a: 2 };
+    yield { a: 3 };
+  }
+  const asyncSummary = await exp.writeResultFile(
+    asyncFile,
+    { format: 'csv', columns: ['a'], rows: asyncRows() },
+    { onProgress: rows => progress.push(rows) },
+  );
+  assert.strictEqual(asyncSummary.rows, 3);
+  assert.deepStrictEqual(progress, [1, 2, 3]);
+  assert.match(fs.readFileSync(asyncFile, 'utf8'), /1\r?\n2\r?\n3/);
+
+  /* Cancelamento remove o temporário e não substitui um destino existente. */
+  const cancelFile = tmpFile('cancel.csv');
+  const controller = new AbortController();
+  async function* cancelRows() {
+    yield { a: 1 };
+    controller.abort();
+    yield { a: 2 };
+  }
+  await assert.rejects(
+    exp.writeResultFile(
+      cancelFile,
+      { format: 'csv', columns: ['a'], rows: cancelRows() },
+      { signal: controller.signal },
+    ),
+    /cancelada/,
+  );
+  assert.ok(!fs.existsSync(cancelFile), 'destino não deve ser criado ao cancelar');
+  assert.strictEqual(
+    fs.readdirSync(path.dirname(cancelFile)).filter(name => name.includes('.part')).length,
+    0,
+    'não deve sobrar .part após cancelamento',
+  );
+
   console.log('result-export: ok');
 })().catch(error => {
   console.error(error);

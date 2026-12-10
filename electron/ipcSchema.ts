@@ -128,6 +128,8 @@ const exportRequest = obj({
   rows: arr(record(), MAX_ROWS),
   includeHeader: opt(bool()),
   token: opt(id()),
+  sessionId: opt(sessionId()),
+  cursorId: opt(id()),
 });
 
 const lobRead = obj({
@@ -397,6 +399,7 @@ export const IPC_SCHEMAS: Record<string, IpcChannelSchema> = {
   'oracle:resultPage': { args: [resultPage] },
   'results:pickExportPath': { args: [obj({ format: exportFormat })] },
   'results:exportFile': { args: [exportRequest] },
+  'results:cancelExport': { args: [obj({ token: id() })] },
   'results:postCell': { args: [postCell] },
   'results:pickBlobFile': { args: [pickBlobFile] },
   'results:lobEditText': { args: [lobRead] },

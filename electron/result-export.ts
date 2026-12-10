@@ -26,7 +26,7 @@ export const EXPORT_META: Record<ExportFormat, { extension: string; label: strin
 export type ResultExportPayload = {
   format: ExportFormat;
   columns: string[];
-  rows: Array<Record<string, unknown>>;
+  rows: Iterable<Record<string, unknown>> | AsyncIterable<Record<string, unknown>>;
   /** CSV: cabeçalho com os nomes das colunas (default: true). */
   includeHeader?: boolean;
 };
@@ -34,6 +34,13 @@ export type ResultExportPayload = {
 export type ResultExportSummary = {
   rows: number;
   bytes: number;
+};
+
+export type ResultExportOptions = {
+  /** Aborta a escrita e remove o `.part`; usado pelo botão Cancelar. */
+  signal?: AbortSignal;
+  /** Progresso por linha, com bytes já escritos. */
+  onProgress?: (rows: number, bytes: number) => void;
 };
 
 export function isExportFormat(value: unknown): value is ExportFormat {
@@ -193,31 +200,49 @@ function htmlCell(value: unknown): string {
 
 type WriteChunk = (chunk: string) => Promise<void>;
 
-async function writeCsv(write: WriteChunk, payload: ResultExportPayload): Promise<void> {
+type RowHook = () => void;
+
+async function writeCsv(
+  write: WriteChunk,
+  payload: ResultExportPayload,
+  onRow?: RowHook,
+): Promise<void> {
   const { columns, rows, includeHeader = true } = payload;
   if (includeHeader && columns.length) {
     await write(`${columns.map(csvCell).join(',')}\r\n`);
   }
-  for (const row of rows) {
+  for await (const row of rows) {
     await write(`${columns.map(column => csvCell(row[column])).join(',')}\r\n`);
+    onRow?.();
   }
 }
 
-async function writeJson(write: WriteChunk, payload: ResultExportPayload): Promise<void> {
+async function writeJson(
+  write: WriteChunk,
+  payload: ResultExportPayload,
+  onRow?: RowHook,
+): Promise<void> {
   const { columns, rows } = payload;
   await write('[\n');
-  for (let i = 0; i < rows.length; i++) {
-    const text = JSON.stringify(jsonRow(rows[i], columns), null, 2) ?? 'null';
+  let first = true;
+  for await (const row of rows) {
+    const text = JSON.stringify(jsonRow(row, columns), null, 2) ?? 'null';
     const indented = text.replace(/^/gm, '  ');
-    await write(`${i ? ',\n' : ''}${indented}`);
+    await write(`${first ? '' : ',\n'}${indented}`);
+    first = false;
+    onRow?.();
   }
-  await write(rows.length ? '\n]\n' : ']\n');
+  await write(first ? ']\n' : '\n]\n');
 }
 
-async function writeXml(write: WriteChunk, payload: ResultExportPayload): Promise<void> {
+async function writeXml(
+  write: WriteChunk,
+  payload: ResultExportPayload,
+  onRow?: RowHook,
+): Promise<void> {
   const { columns, rows } = payload;
   await write('<?xml version="1.0" encoding="UTF-8"?>\n<ROWSET>\n');
-  for (const row of rows) {
+  for await (const row of rows) {
     let chunk = '  <ROW>\n';
     for (const column of columns) {
       const tag = xmlName(column);
@@ -232,11 +257,16 @@ async function writeXml(write: WriteChunk, payload: ResultExportPayload): Promis
     }
     chunk += '  </ROW>\n';
     await write(chunk);
+    onRow?.();
   }
   await write('</ROWSET>\n');
 }
 
-async function writeHtml(write: WriteChunk, payload: ResultExportPayload): Promise<void> {
+async function writeHtml(
+  write: WriteChunk,
+  payload: ResultExportPayload,
+  onRow?: RowHook,
+): Promise<void> {
   const { columns, rows } = payload;
   const generatedAt = new Date();
   const headerCells = columns.map(column => `<th scope="col">${htmlEscape(column)}</th>\n`).join('');
@@ -248,32 +278,41 @@ async function writeHtml(write: WriteChunk, payload: ResultExportPayload): Promi
   await write(`<style>${HTML_STYLE}</style>\n</head>\n<body>\n<main>\n<header>\n`);
   await write('<h1>Resultado da consulta</h1>\n');
   await write(
-    `<p class="meta">${rows.length} linha(s) · ${columns.length} coluna(s) · ` +
+    `<p class="meta">${columns.length} coluna(s) · ` +
       `gerado em ${htmlEscape(generatedAt.toLocaleString('pt-BR'))}</p>\n`,
   );
   await write('</header>\n<div class="table-wrap">\n<table>\n<thead>\n<tr>\n');
   await write(headerCells);
   await write('</tr>\n</thead>\n<tbody>\n');
-  for (const row of rows) {
+  let count = 0;
+  for await (const row of rows) {
     let chunk = '<tr>\n';
     for (const column of columns) chunk += `${htmlCell(row[column])}\n`;
     chunk += '</tr>\n';
     await write(chunk);
+    count += 1;
+    onRow?.();
   }
   await write('</tbody>\n</table>\n</div>\n');
-  await write('<footer>Exportado pelo OctoBase</footer>\n</main>\n</body>\n</html>\n');
+  await write(
+    `<footer>Exportado pelo OctoBase · ${count} linha(s)</footer>\n</main>\n</body>\n</html>\n`,
+  );
 }
 
-async function writePayload(write: WriteChunk, payload: ResultExportPayload): Promise<void> {
+async function writePayload(
+  write: WriteChunk,
+  payload: ResultExportPayload,
+  onRow?: RowHook,
+): Promise<void> {
   switch (payload.format) {
     case 'csv':
-      return writeCsv(write, payload);
+      return writeCsv(write, payload, onRow);
     case 'json':
-      return writeJson(write, payload);
+      return writeJson(write, payload, onRow);
     case 'xml':
-      return writeXml(write, payload);
+      return writeXml(write, payload, onRow);
     case 'html':
-      return writeHtml(write, payload);
+      return writeHtml(write, payload, onRow);
   }
 }
 
@@ -286,10 +325,17 @@ async function writePayload(write: WriteChunk, payload: ResultExportPayload): Pr
 export async function writeResultFile(
   filePath: string,
   payload: ResultExportPayload,
+  options: ResultExportOptions = {},
 ): Promise<ResultExportSummary> {
   const tempPath = `${filePath}.${randomUUID()}.part`;
   const stream = fs.createWriteStream(tempPath);
   let bytes = 0;
+  let rows = 0;
+  const abortError = () => {
+    const error = new Error('Exportação cancelada.');
+    error.name = 'AbortError';
+    return error;
+  };
   // O stream emite 'error' também na abertura (diretório inexistente, permissão).
   // Sem listener, o processo principal cairia; ele também rejeita a escrita em voo.
   let rejectPending: ((reason?: unknown) => void) | null = null;
@@ -298,8 +344,21 @@ export async function writeResultFile(
     rejectPending = null;
   });
 
+  const onAbort = () => {
+    stream.destroy(abortError());
+  };
+  if (options.signal?.aborted) {
+    stream.destroy();
+    throw abortError();
+  }
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+
   const write: WriteChunk = chunk =>
     new Promise<void>((resolve, reject) => {
+      if (options.signal?.aborted) {
+        reject(abortError());
+        return;
+      }
       bytes += Buffer.byteLength(chunk, 'utf8');
       rejectPending = reject;
       try {
@@ -315,12 +374,15 @@ export async function writeResultFile(
     });
 
   try {
-    await writePayload(write, payload);
+    await writePayload(write, payload, () => {
+      rows += 1;
+      options.onProgress?.(rows, bytes);
+    });
     stream.end();
     await finished(stream);
     /* Só substitui o destino depois de o temporário estar íntegro e fechado. */
     await fs.promises.rename(tempPath, filePath);
-    return { rows: payload.rows.length, bytes };
+    return { rows, bytes };
   } catch (error) {
     stream.destroy();
     try {
@@ -334,5 +396,7 @@ export async function writeResultFile(
       /* temporário já removido/inexistente */
     }
     throw error;
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort);
   }
 }
