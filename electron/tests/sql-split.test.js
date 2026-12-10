@@ -1,0 +1,126 @@
+/** Testes do splitter de statements do SQL Window (electron/sqlSplit.ts).
+ *  Rodar via: npm run test:sql-split (compila em .tmp/sqlsplit). */
+'use strict';
+
+const assert = require('assert');
+const { splitScript } = require('../../.tmp/sqlsplit/sqlSplit.js');
+
+const CASES = [
+  ['vazio', '', []],
+  ['só espaços', '   \n  ', []],
+  ['um statement', 'select 1 from dual', ['select 1 from dual']],
+  ['dois statements', 'select 1 from dual; select 2 from dual;',
+    ['select 1 from dual;', 'select 2 from dual;']],
+  ['string com ponto e vírgula', "select 'a;b' from dual; select 2 from dual;",
+    ["select 'a;b' from dual;", 'select 2 from dual;']],
+  ['aspa escapada dentro da string', "select 'a''b;c' from dual; select 2 from dual;",
+    ["select 'a''b;c' from dual;", 'select 2 from dual;']],
+  ['q-quote com ponto e vírgula', "select q'[a;b]' from dual; select 2 from dual;",
+    ["select q'[a;b]' from dual;", 'select 2 from dual;']],
+  ['comentário de linha com ponto e vírgula', 'select 1 from dual; -- x;y\nselect 2 from dual;',
+    ['select 1 from dual;', '-- x;y\nselect 2 from dual;']],
+  ['comentário de bloco com ponto e vírgula', 'select 1 /* ; */ from dual; select 2 from dual;',
+    ['select 1 /* ; */ from dual;', 'select 2 from dual;']],
+  ['bloco begin/end aninhado', 'begin begin null; end; end;\n/',
+    ['begin begin null; end; end;']],
+  ['bloco begin/end seguido de select', 'begin\n  null;\nend;\n/\nselect 1 from dual;',
+    ['begin\n  null;\nend;', 'select 1 from dual;']],
+  ['insert + bloco + select', 'insert into t values (1);\nbegin null; end;\n/\nselect 3 from dual;',
+    ['insert into t values (1);', 'begin null; end;', 'select 3 from dual;']],
+  ['parênteses protegem o ponto e vírgula', 'insert into t values (func(1;2));',
+    ['insert into t values (func(1;2));']],
+  ['barra dentro de string não separa', "select '/' from dual; select 2 from dual;",
+    ["select '/' from dual;", 'select 2 from dual;']],
+  ['linha só com barra fora de literal', 'begin null; end;\n   /   \nselect 1 from dual;',
+    ['begin null; end;', 'select 1 from dual;']],
+  ['palavra que começa com begin não é keyword', 'beginning := 1; select 2 from dual;',
+    ['beginning := 1;', 'select 2 from dual;']],
+  ['identificador BEGIN$X não é keyword', 'select begin$x from dual; select 2 from dual;',
+    ['select begin$x from dual;', 'select 2 from dual;']],
+  ['identificador CASE$X dentro de bloco não é keyword',
+    'begin select case$x into y from dual; end; select 2 from dual;',
+    ['begin select case$x into y from dual; end;', 'select 2 from dual;']],
+  ['END IF não fecha o bloco', 'begin if 1=1 then null; end if; end;\n/\nselect 1 from dual;',
+    ['begin if 1=1 then null; end if; end;', 'select 1 from dual;']],
+  ['END LOOP não fecha o bloco', 'begin for i in 1..3 loop null; end loop; end;\n/\nselect 2 from dual;',
+    ['begin for i in 1..3 loop null; end loop; end;', 'select 2 from dual;']],
+  ['END CASE não fecha o bloco', 'begin case when 1=1 then null; end case; end;\n/\nselect 3 from dual;',
+    ['begin case when 1=1 then null; end case; end;', 'select 3 from dual;']],
+  ['expressão CASE não fecha o bloco', 'begin x := case when 1=1 then 1 else 0 end; y := 1; end;\n/\nselect 4 from dual;',
+    ['begin x := case when 1=1 then 1 else 0 end; y := 1; end;', 'select 4 from dual;']],
+  ['CASE aninhado não fecha o bloco',
+    'begin x := case when 1=1 then case when 2=2 then 2 else 0 end else 0 end; y := 1; end;\n/\nselect 5 from dual;',
+    ['begin x := case when 1=1 then case when 2=2 then 2 else 0 end else 0 end; y := 1; end;', 'select 5 from dual;']],
+  ['END IF em duas linhas não fecha o bloco',
+    'begin\n  if 1=1 then\n    null;\n  end\n  if;\nend;\n/\nselect 6 from dual;',
+    ['begin\n  if 1=1 then\n    null;\n  end\n  if;\nend;', 'select 6 from dual;']],
+  ['END LOOP em duas linhas não fecha o bloco',
+    'begin\n  for i in 1..3 loop\n    null;\n  end\n  loop;\nend;\n/\nselect 7 from dual;',
+    ['begin\n  for i in 1..3 loop\n    null;\n  end\n  loop;\nend;', 'select 7 from dual;']],
+  ['comentário entre END e IF preserva o texto e não fecha o bloco',
+    'begin\n  if 1=1 then\n    null;\n  end\n  -- fecha o if\n  if;\nend;\n/\nselect 10 from dual;',
+    ['begin\n  if 1=1 then\n    null;\n  end\n  -- fecha o if\n  if;\nend;', 'select 10 from dual;']],
+  ['END CASE em duas linhas não fecha o bloco',
+    'begin\n  case when 1=1 then\n    null;\n  end\n  case;\nend;\n/\nselect 8 from dual;',
+    ['begin\n  case when 1=1 then\n    null;\n  end\n  case;\nend;', 'select 8 from dual;']],
+  ['END de bloco nomeado fecha o bloco', 'begin null; end my_block;\n/\nselect 9 from dual;',
+    ['begin null; end my_block;', 'select 9 from dual;']],
+  ['CASE no SQL de topo não interfere', 'select case when 1=1 then 1 else 0 end from dual; select 2 from dual;',
+    ['select case when 1=1 then 1 else 0 end from dual;', 'select 2 from dual;']],
+  ['linha longa não trava e retorna um statement',
+    'select ' + Array.from({ length: 10000 }, (_, i) => `c${i}`).join(', ') + ' from t;',
+    ['select ' + Array.from({ length: 10000 }, (_, i) => `c${i}`).join(', ') + ' from t;']],
+
+  /* q-quote Oracle: conteúdo com apóstrofo/ponto e vírgula não separa. */
+  ['q-quote com apóstrofo interno', "select q'[don't;ok]' from dual; select 2 from dual;",
+    ["select q'[don't;ok]' from dual;", 'select 2 from dual;']],
+  ['q-quote com chaves', "select q'{a;b}' from dual; select 2 from dual;",
+    ["select q'{a;b}' from dual;", 'select 2 from dual;']],
+  ['nq-quote', "select nq'[a;b]' from dual;",
+    ["select nq'[a;b]' from dual;"]],
+  ['q-quote multi-linha preserva ; interno', "begin x := q'[linha1\nlinha2;ok]'; end;\n/\nselect 1 from dual;",
+    ["begin x := q'[linha1\nlinha2;ok]'; end;", 'select 1 from dual;']],
+  ['q-quote com delimitador ! e ; interno', "select q'!a;b!' from dual; select 2 from dual;",
+    ["select q'!a;b!' from dual;", 'select 2 from dual;']],
+
+  /* Unidades PL/SQL com seção de declaração antes do BEGIN. */
+  ['bloco anônimo DECLARE', 'declare x number; begin x := 1; end;',
+    ['declare x number; begin x := 1; end;']],
+  ['DECLARE seguido de outro statement após /',
+    'declare x number;\nbegin x := 1; end;\n/\nselect 2 from dual;',
+    ['declare x number;\nbegin x := 1; end;', 'select 2 from dual;']],
+  ['CREATE PROCEDURE com declaração', 'create or replace procedure p is x number; begin null; end;\n/',
+    ['create or replace procedure p is x number; begin null; end;']],
+  ['CREATE PACKAGE spec sem begin', 'create package p as x number; y number; end;\n/',
+    ['create package p as x number; y number; end;']],
+  ['PACKAGE BODY com procedures internas não quebra no END interno',
+    'create or replace package body p as\n  procedure q is begin null; end;\n  procedure r is begin null; end;\nend p;\n/\nselect 1 from dual;',
+    ['create or replace package body p as\n  procedure q is begin null; end;\n  procedure r is begin null; end;\nend p;', 'select 1 from dual;']],
+  ['CREATE OR REPLACE em duas linhas ainda reconhece o package body',
+    'create or replace\npackage body p as\n  procedure q is begin null; end;\nend p;\n/',
+    ['create or replace\npackage body p as\n  procedure q is begin null; end;\nend p;']],
+  ['TYPE BODY usa a mesma regra de unidade',
+    'create or replace type body t as\n  member procedure p is begin null; end;\nend;\n/',
+    ['create or replace type body t as\n  member procedure p is begin null; end;\nend;']],
+  ['BOM antes do statement não impede o CREATE',
+    '\uFEFFcreate or replace package body p as begin null; end;\n/',
+    ['create or replace package body p as begin null; end;']],
+  ['END com comentário antes de IF não fecha o bloco', 'begin if 1=1 then null; end -- fecha if\nif; end;\n/\nselect 1 from dual;',
+    ['begin if 1=1 then null; end -- fecha if\nif; end;', 'select 1 from dual;']],
+  ['CREATE TRIGGER', 'create trigger t before insert on x begin null; end;\n/',
+    ['create trigger t before insert on x begin null; end;']],
+
+  /* Comentário de bloco entre END e IF/LOOP/CASE. */
+  ['comentário de bloco entre END e IF',
+    'begin\n  if 1=1 then\n    null;\n  end\n  /* fecha */\n  if;\nend;\n/\nselect 11 from dual;',
+    ['begin\n  if 1=1 then\n    null;\n  end\n  /* fecha */\n  if;\nend;', 'select 11 from dual;']],
+];
+
+let passed = 0;
+for (const [name, input, expected] of CASES) {
+  const got = splitScript(input);
+  assert.deepStrictEqual(got, expected, name);
+  passed++;
+}
+
+console.log(`${passed} passed`);

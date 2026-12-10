@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="OctoBase">
+  <title>OctoBase</title>
+  <rect width="1024" height="1024" rx="224" fill="#0C0B12" />
+  <g transform="translate(160 160) scale(11)" fill="none" stroke="#9B87E8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="16" rx="15" ry="4.6" />
+    <path d="M17 16v12c0 3.8 6.7 6.6 15 6.6s15-2.8 15-6.6V16" />
+    <path d="M17 22.5c5 3.2 25 3.2 30 0" stroke="#6B4FD0" stroke-width="5" />
+    <g id="ob-legs">
+      <path d="M19 33c-6.5 4.5-9 12-4.5 16 4 3.5 9 .5 9-3.5" />
+      <path d="M27.5 34c-5 5-6 11.5-1.5 15.5 3.5 3 8 .5 8-3.2" />
+    </g>
+    <use href="#ob-legs" transform="translate(64 0) scale(-1 1)" />
+  </g>
+</svg>

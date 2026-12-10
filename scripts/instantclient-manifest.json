@@ -1,0 +1,66 @@
+{
+  "product": "Oracle Instant Client Basic",
+  "version": "19.28.0.0.0",
+  "release": "19c Release Update 19.28",
+  "architecture": "x64",
+  "vendorDir": "vendor/instantclient",
+  "platforms": {
+    "win32-x64": {
+      "url": "https://download.oracle.com/otn_software/nt/instantclient/1928000/instantclient-basic-windows.x64-19.28.0.0.0dbru.zip",
+      "zipName": "instantclient-basic-windows.x64-19.28.0.0.0dbru.zip",
+      "sha256": "f9395ef17c9858d8470f7341f5891eb5764c8e87e82929a9181f71b54b9b1930",
+      "size": 80621455,
+      "topLevelDir": "instantclient_19_28",
+      "extractDir": "vendor/instantclient/win32-x64",
+      "requiredFiles": {
+        "oci.dll": "78af0c9ade03e0b0909fdf84d3a7bc2b53ef282cf1a93ec534bc98d762074228",
+        "oraociei19.dll": "5558a35c6edf1542ec85660f8daf845e9e08e0fff3b01df5b92b1c125a7c7308",
+        "orasql19.dll": "208fd97cbdbe6b74756dba169dcbab4b8ccbc8aefd1f4dd39d8855fceb931a2a",
+        "orannzsbb19.dll": "f732605db4559e34278f39bbf7da786778fba8dd9173576b1ff9a4c8498a7f8f",
+        "oraons.dll": "f18336d224556ede55a470acf79dfc1f424573ae5ff15c91b287c44bca5bf65f",
+        "ccme_asym.dll": "1330454b9bbb43eca57bae676c102bdce7d58d55f3add685f8c9c426ff719567",
+        "ccme_base.dll": "9d5f1e2db3a4f7bbab351891fb747243eff5aa394ed3cc23241429e89b865845",
+        "ccme_base_non_fips.dll": "d428442c16abdd6e0e80cb5104a8b541f441051c27b39a6de7a2d14399f441b7",
+        "ccme_ecc.dll": "2ad102c929905516bec453f63155076773ba9a785d68d2139c5c3b87f7549851",
+        "ccme_ecc_non_fips.dll": "0ded4b69c009c8e9281875670e6522bb2346ad4bd9ee18477b17555e062aa399",
+        "cryptocme.dll": "372c6d4928cbdf92b176c41e08b52076cc154424b30018d54b5571f9632f9fb1"
+      }
+    },
+    "linux-x64": {
+      "url": "https://download.oracle.com/otn_software/linux/instantclient/1928000/instantclient-basic-linux.x64-19.28.0.0.0dbru.zip",
+      "zipName": "instantclient-basic-linux.x64-19.28.0.0.0dbru.zip",
+      "sha256": "0ff7f9798a7b7fd8507b17e26bd154d28566283d09b91e977784d1ccf74ab486",
+      "size": 77101269,
+      "topLevelDir": "instantclient_19_28",
+      "extractDir": "vendor/instantclient/linux-x64",
+      "requiredFiles": {
+        "libclntsh.so": "7b820255ca616378d47ab4cdfbefd713a5103f5faef451447c2dd03d09aadd7c",
+        "libclntsh.so.19.1": "7b820255ca616378d47ab4cdfbefd713a5103f5faef451447c2dd03d09aadd7c",
+        "libclntshcore.so.19.1": "3613fff63a7c783479c7909dec1c6e9a17d4189f5de2ca66345946543576f950",
+        "libnnz19.so": "bdae1c246813fc6a71fea0ef1b149b0c91ba17b4bb4264c4dffff521d8d5640a",
+        "libociei.so": "9d827c28841447f4742ca4671012b55719f8094f6eaf978aa9c497537ed42280",
+        "libipc1.so": "1b6312d27ff7e3810b7b467eccaf3d485a7ec05a5cedfbc78a8ea97eb8e50b3b",
+        "libmql1.so": "31a4d04266bd6deaf1c2b9e15d24f919516b694955e97889d2371d496862268c",
+        "libccme_asym.so": "869e338210e5bf046ac4135abc6a897283db9123874f69c78b280188bf7ddf7e",
+        "libccme_base.so": "2ac56be7c36c2ea5cdad447f733fa6c72e1b437e9963318e9436d3b906e525cd",
+        "libccme_base_non_fips.so": "7a42fbb0d2a7b2d77ba898514071e968f8c6e9d1100f2617179b238d64254db2",
+        "libccme_ecc.so": "ac508c44f4088cedc41b8a9778b70ce5b9ca768e92ce07cb1c70e92ce734ffc7",
+        "libccme_ecc_non_fips.so": "b8aa1a01bb54adf5be708b33a5fba824d2c816ac3165fcad56ea69f8fbdc64cf",
+        "libcryptocme.so": "a3e398eee72e6943693e26e0060d2bb1957f4758569bc23c908d7d57ad11db1b"
+      }
+    }
+  },
+  "license": {
+    "file": "docs/thick-client/licenses/ORACLE-INSTANT-CLIENT-EULA.txt",
+    "sourceInZip": "instantclient_19_28/BASIC_LICENSE",
+    "title": "Oracle Free Use Terms and Conditions",
+    "lastUpdated": "2018-10-08",
+    "productPage": "https://www.oracle.com/database/technologies/instant-client.html",
+    "docSha256": "d177529e9f582c126bdf5939fc160f2489086d2edfefa6c65142e114f7116920",
+    "sha256": {
+      "win32-x64": "d177529e9f582c126bdf5939fc160f2489086d2edfefa6c65142e114f7116920",
+      "linux-x64": "3f93d041a4f86a820697a6fca29e859b37afa9a7a31897f793bbd92276059dc1"
+    },
+    "note": "O mesmo texto, com CRLF no pacote Windows e LF no pacote Linux; por isso o hash é por plataforma."
+  }
+}

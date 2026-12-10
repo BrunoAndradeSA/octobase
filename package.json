@@ -1,0 +1,252 @@
+{
+  "name": "octobase",
+  "version": "0.1.0",
+  "description": "Multi-platform Oracle IDE for PL/SQL development — Electron + Node",
+  "author": "OctoBase",
+  "license": "MIT",
+  "homepage": "https://github.com/BrunoAndradeSA/octobase#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BrunoAndradeSA/octobase.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BrunoAndradeSA/octobase/issues"
+  },
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "dev:electron": "npm run build:electron && electron dist-electron/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "lint": "eslint src electron scripts",
+    "test": "node scripts/run-tests.mjs",
+    "vendor:instantclient": "node scripts/fetch-instantclient.mjs",
+    "verify:instantclient": "node scripts/verify-instantclient.mjs",
+    "test:exec-wrap": "tsc electron/exec-wrap.ts --outDir .tmp/execwind --module commonjs --target es2020 --strict && node electron/tests/exec-wrap.test.js",
+    "test:run-shortcut-guard": "tsc src/editor/runShortcutGuard.ts --outDir .tmp/runshortcut --rootDir src --module commonjs --target es2020 --strict && node electron/tests/run-shortcut-guard.test.js",
+    "test:object-navigation": "tsc src/editor/objectNavigationCore.ts --outDir .tmp/nav --module commonjs --target es2020 --strict && node electron/tests/object-navigation.test.js",
+    "test:explorer-name-filter": "tsc src/explorer/nameFilter.ts --outDir .tmp/namefilter --rootDir src --module commonjs --target es2020 --strict && node electron/tests/explorer-name-filter.test.js",
+    "test:explorer-objects": "tsc electron/explorerObjects.ts --outDir .tmp/explorerobjects --module commonjs --target es2020 --strict && node electron/tests/explorer-objects.test.js",
+    "test:group-expansion": "tsc src/explorer/groupExpansion.ts --outDir .tmp/groupexpansion --rootDir src --module commonjs --target es2020 --strict && node electron/tests/group-expansion.test.js",
+    "test:explorer": "npm run test:explorer-objects && npm run test:group-expansion",
+    "test:sql-split": "tsc electron/sqlSplit.ts --outDir .tmp/sqlsplit --module commonjs --target es2020 --strict && node electron/tests/sql-split.test.js",
+    "test:result-cursor": "tsc electron/editTypes.ts electron/editShape.ts electron/resultCursor.ts --outDir .tmp/resultcursor --module commonjs --target es2020 --strict && node electron/tests/result-cursor.test.js",
+    "test:result-paging": "tsc src/results/resultPaging.ts --outDir .tmp/resultpaging --rootDir src --module commonjs --target es2020 --strict && node electron/tests/result-paging.test.js",
+    "test:number-text": "tsc src/results/numberText.ts --outDir .tmp/numbertext --rootDir src --module commonjs --target es2020 --strict && node electron/tests/number-text.test.js",
+    "test:grid-cursor": "tsc src/results/gridCursor.ts --outDir .tmp/gridcursor --rootDir src --module commonjs --target es2020 --strict && node electron/tests/grid-cursor.test.js",
+    "test:sql-parameters": "tsc src/services/sqlParameters.ts --outDir .tmp/sqlparams --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-parameters.test.js",
+    "test:sql-binds": "tsc electron/sqlBinds.ts --outDir .tmp/sqlbinds --module commonjs --target es2020 --strict && node electron/tests/sql-binds.test.js",
+    "test:sql-document": "tsc src/editor/sqlDocument.ts --outDir .tmp/sqldoc --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-document.test.js",
+    "test:sql-history": "tsc src/services/sqlHistory.ts --outDir .tmp/sqlhistory --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-history.test.js",
+    "test:sql-watcher": "tsc electron/sqlWatcher.ts --outDir .tmp/sqlwatcher --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/sql-watcher.test.js",
+    "test:ipc-schema": "tsc electron/ipcSchema.ts --outDir .tmp/ipcschema --module commonjs --target es2020 --strict && node electron/tests/ipc-schema.test.js",
+    "test:keymap": "tsc src/services/keymap.ts --outDir .tmp/keymap --rootDir src --module commonjs --target es2020 --strict && node electron/tests/keymap.test.js",
+    "test:grid-virtualization": "tsc src/results/gridVirtualization.ts --outDir .tmp/gridvirt --rootDir src --module commonjs --target es2020 --strict && node electron/tests/grid-virtualization.test.js",
+    "test:paging": "npm run test:result-cursor && npm run test:result-paging && npm run test:grid-virtualization",
+    "test:object-completion": "tsc src/editor/objectCompletionCore.ts src/editor/sqlAliases.ts src/editor/oracleName.ts --outDir .tmp/objcompletion --rootDir src --module commonjs --target es2020 --strict && node electron/tests/object-completion.test.js",
+    "test:program-doc": "tsc src/services/programDocument.ts --outDir .tmp/progdoc --module commonjs --target es2020 --strict && node electron/tests/program-doc.test.js",
+    "test:debug-client": "tsc electron/debug/shared.ts electron/debug/debugClient.ts --outDir .tmp/debugclient --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-client.test.js",
+    "test:params": "tsc electron/debug/params.ts electron/debug/preflight.ts --outDir .tmp/debugparams --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-params.test.js",
+    "test:debug-session": "tsc electron/debug/debugRegistry.ts electron/debug/debugSession.ts electron/debug/target.ts --outDir .tmp/debugsession --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-session.test.js",
+    "test:debug-out-values": "tsc electron/debug/outValues.ts --outDir .tmp/debugout --module commonjs --target es2020 --strict && node electron/tests/debug-out-values.test.js",
+    "test:debug-compile": "tsc electron/debug/shared.ts electron/debug/compileForDebug.ts electron/debug/transaction.ts electron/debug/sessionCompile.ts --outDir .tmp/debugcompile --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-compile.test.js",
+    "test:debug-ui": "tsc src/debug/programDebug.ts src/debug/commands.ts --outDir .tmp/debugui --rootDir src --module commonjs --target es2020 --strict --skipLibCheck && node electron/tests/debug-ui.test.js",
+    "test:debug-lazy-values": "tsc src/debug/lazyVariables.ts --outDir .tmp/debuglazy --rootDir src --module commonjs --target es2020 --strict && node electron/tests/debug-lazy-values.test.js",
+    "test:param-values": "tsc src/debug/paramValues.ts --outDir .tmp/paramvalues --module commonjs --target es2020 --strict --skipLibCheck && node electron/tests/param-values.test.js",
+    "test:preferences": "tsc src/preferences/preferences.ts src/theme/palettes.ts src/theme/vscodePalettes.ts src/theme/monacoTheme.ts --outDir .tmp/prefs --rootDir src --module commonjs --target es2020 --strict && node electron/tests/preferences.test.js",
+    "test:data-formats": "tsc src/services/dataFormats.ts --outDir .tmp/dataformats --rootDir src --module commonjs --target es2020 --strict && node electron/tests/data-formats.test.js",
+    "test:link-shape": "tsc electron/linkShape.ts --outDir .tmp/linkshape --module commonjs --target es2020 --strict && node electron/tests/link-shape.test.js",
+    "test:edit-shape": "tsc electron/editTypes.ts electron/editShape.ts --outDir .tmp/editshape --module commonjs --target es2020 --strict && node electron/tests/edit-shape.test.js",
+    "test:edit-values": "tsc electron/editTypes.ts electron/editValues.ts --outDir .tmp/editvalues --module commonjs --target es2020 --strict && node electron/tests/edit-values.test.js",
+    "test:edit-registry": "tsc electron/editTypes.ts electron/editRegistry.ts electron/blobFiles.ts --outDir .tmp/editregistry --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/edit-registry.test.js",
+    "test:cell-edit": "tsc electron/editTypes.ts src/results/cellEdit.ts --outDir .tmp/celledit --rootDir . --module commonjs --target es2020 --strict && node electron/tests/cell-edit.test.js",
+    "test:calendar": "tsc src/results/calendar.ts --outDir .tmp/calendar --rootDir src --module commonjs --target es2020 --strict && node electron/tests/calendar.test.js",
+    "test:edit": "npm run test:edit-shape && npm run test:edit-values && npm run test:edit-registry && npm run test:cell-edit && npm run test:calendar",
+    "test:fk-meta": "tsc electron/fkMeta.ts --outDir .tmp/fkmeta --module commonjs --target es2020 --strict && node electron/tests/fk-meta.test.js",
+    "test:linked-query": "tsc src/results/linkedQuery.ts --outDir .tmp/linkedquery --rootDir src --module commonjs --target es2020 --strict && node electron/tests/linked-query.test.js",
+    "test:lob-content": "tsc electron/lobContent.ts --outDir .tmp/lobcontent --module commonjs --target es2020 --strict && node electron/tests/lob-content.test.js",
+    "test:lob-registry": "tsc electron/lobRegistry.ts electron/lobContent.ts --outDir .tmp/lobregistry --module commonjs --target es2020 --strict --esModuleInterop && node electron/tests/lob-registry.test.js",
+    "test:lob-io": "tsc electron/lob-io.ts electron/lobRegistry.ts electron/lobContent.ts --outDir .tmp/lobio --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/lob-io.test.js",
+    "test:lob-rows": "tsc electron/lobRows.ts electron/lobContent.ts --outDir .tmp/lobrows --module commonjs --target es2020 --strict && node electron/tests/lob-rows.test.js",
+    "test:result-export": "tsc electron/result-export.ts electron/lobContent.ts --outDir .tmp/resultexport --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/result-export.test.js",
+    "test:lob": "npm run test:lob-content && npm run test:lob-registry && npm run test:lob-io && npm run test:lob-rows && npm run test:result-export",
+    "test:pdf-viewer": "tsc src/results/pdfViewerModel.ts --outDir .tmp/pdfviewermodel --rootDir src --module commonjs --target es2020 --strict && node electron/tests/pdf-viewer-model.test.js",
+    "test:text-format": "tsc src/results/textFormat.ts --outDir .tmp/textformat --rootDir src --module commonjs --target es2020 --strict && node electron/tests/text-format.test.js",
+    "test:linked-fk": "npm run test:link-shape && npm run test:fk-meta && npm run test:linked-query",
+    "test:debug-model": "tsc electron/debug/debugModel.ts electron/debug/mask.ts --outDir .tmp/debugmodel --module commonjs --target es2020 --strict --skipLibCheck && node electron/tests/debug-model.test.js",
+    "test:debug-robustness": "tsc electron/debug/robustness.ts --outDir .tmp/debugrobustness --module commonjs --target es2020 --strict --skipLibCheck && node electron/tests/debug-robustness.test.js",
+    "test:dbms-output": "npm run build:electron && node electron/tests/dbms-output.test.js",
+    "test:tns": "tsc electron/tnsnames.ts --outDir .tmp/tns --module commonjs --target es2020 --strict --esModuleInterop && node electron/tests/tnsnames.test.js",
+    "test:oracle-config": "tsc electron/oracleConfig.ts --outDir .tmp/oracleconfig --module commonjs --target es2020 --strict --esModuleInterop && node electron/tests/oracle-config.test.js",
+    "test:connections-store": "tsc electron/connections-store.ts --outDir .tmp/connstore --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/connections-store.test.js",
+    "test:connection-privilege": "tsc src/connections/privilege.ts src/connections/types.ts --outDir .tmp/connpriv --rootDir src --module commonjs --target es2020 --strict && node electron/tests/connection-privilege.test.js",
+    "test:session-core": "tsc src/sessions/sessionCore.ts src/sessions/types.ts --outDir .tmp/sessions --rootDir src --module commonjs --target es2020 --strict && node electron/tests/session-core.test.js",
+    "test:session-browser-query": "tsc electron/sessionBrowser.ts electron/oracledb.d.ts --outDir .tmp/sessionbrowser --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/session-browser-query.test.js",
+    "test:tab-order": "tsc src/sessions/tabOrder.ts --outDir .tmp/taborder --rootDir src --module commonjs --target es2020 --strict && node electron/tests/tab-order.test.js",
+    "test:tx-state": "tsc electron/tx-state.ts --outDir .tmp/txstate --module commonjs --target es2020 --strict && node electron/tests/tx-state.test.js",
+    "test:statement-outcome": "tsc electron/statement-outcome.ts --outDir .tmp/outcome --module commonjs --target es2020 --strict && node electron/tests/statement-outcome.test.js",
+    "test:compile-ddl": "tsc electron/compileDdl.ts --outDir .tmp/compileddl --module commonjs --target es2020 --strict && node electron/tests/compile-ddl.test.js",
+    "test:sql-commit": "tsc src/editor/sqlCommit.ts --outDir .tmp/sqlcommit --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-commit.test.js",
+    "test:program-source": "tsc src/editor/programSource.ts --outDir .tmp/programsource --rootDir src --module commonjs --target es2020 --strict && node electron/tests/program-source.test.js",
+    "test:render-metrics": "tsc src/debug/renderMetrics.ts --outDir .tmp/rendermetrics --rootDir src --module commonjs --target es2020 --strict && node electron/tests/render-metrics.test.js",
+    "test:tab-store": "tsc src/state/tabStore.ts --outDir .tmp/tabstore --rootDir src --module commonjs --target es2020 --strict && node electron/tests/tab-store.test.js",
+    "test:oracle-client": "tsc electron/oracleClient.ts electron/connectionOptions.ts --outDir .tmp/oracleclient --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/oracle-client.test.js",
+    "test:connection-target": "tsc electron/connectionTarget.ts electron/tnsnames.ts --outDir .tmp/conntarget --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/connection-target.test.js",
+    "test:smoke-checks": "node electron/tests/smoke-checks.test.js",
+    "test:native-deps": "node electron/tests/native-deps.test.js",
+    "test:scripts": "node electron/tests/scripts.test.js",
+    "test:brand": "node scripts/verify-brand-assets.mjs",
+    "test:user-data-migration": "tsc electron/userDataMigration.ts --outDir .tmp/userdata --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/user-data-migration.test.js",
+    "test:catalog-type": "tsc electron/catalogType.ts --outDir .tmp/catalogtype --module commonjs --target es2020 --strict && node electron/tests/catalog-type.test.js",
+    "test:schema-diagram": "tsc electron/schemaDiagram.ts electron/catalogType.ts --outDir .tmp/schemadiagram --module commonjs --target es2020 --strict && node electron/tests/schema-diagram.test.js",
+    "test:diagram-layout": "tsc src/diagram/types.ts src/diagram/layout.ts --outDir .tmp/diagramlayout --rootDir src --module commonjs --target es2020 --strict && node electron/tests/diagram-layout.test.js",
+    "test:diagram-labels": "tsc src/diagram/types.ts src/diagram/labelLayout.ts --outDir .tmp/diagramlabels --rootDir src --module commonjs --target es2020 --strict && node electron/tests/diagram-labels.test.js",
+    "test:diagram-view": "tsc src/diagram/types.ts src/diagram/layout.ts src/diagram/viewport.ts src/diagram/info.ts --outDir .tmp/diagramview --rootDir src --module commonjs --target es2020 --strict && node electron/tests/diagram-view.test.js",
+    "test:diagram-render": "tsc src/diagram/types.ts src/diagram/layout.ts src/diagram/viewport.ts src/diagram/SchemaDiagram.tsx --outDir .tmp/diagramrender --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/diagram-render.test.js",
+    "test:diagram-panels": "tsc src/diagram/types.ts src/diagram/layout.ts src/diagram/viewport.ts src/diagram/info.ts src/diagram/SchemaDiagram.tsx src/diagram/DiagramWindow.tsx src/diagram/DiagramInfoPanel.tsx --outDir .tmp/diagrampanels --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/diagram-panels.test.js",
+    "test:der": "npm run test:catalog-type && npm run test:schema-diagram && npm run test:diagram-layout && npm run test:diagram-labels && npm run test:diagram-view && npm run test:diagram-render && npm run test:diagram-panels && npm run test:tab-order",
+    "test:view-join-graph": "tsc electron/viewJoinGraph/index.ts --outDir .tmp/viewjoin --rootDir electron --module commonjs --target es2020 --strict && node electron/tests/view-join-graph.test.js",
+    "test:plsql-call-graph": "tsc electron/plsqlCallGraph/index.ts --outDir .tmp/plsqlcall --rootDir electron --module commonjs --target es2020 --strict && node electron/tests/plsql-call-graph.test.js",
+    "test:call-diagram": "tsc src/diagram/types.ts src/diagram/layout.ts src/diagram/viewport.ts src/diagram/info.ts src/diagram/SchemaDiagram.tsx src/diagram/callModel.ts src/diagram/callGraphCache.ts src/results/CallModelPanel.tsx --outDir .tmp/calldiagram --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/call-diagram.test.js",
+    "test:join-diagram": "tsc src/diagram/types.ts src/diagram/layout.ts src/diagram/viewport.ts src/diagram/info.ts src/diagram/SchemaDiagram.tsx src/diagram/joinModel.ts src/diagram/viewJoinNav.ts src/results/JoinModelPanel.tsx src/diagram/ViewJoinDialog.tsx --outDir .tmp/joindiagram --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/join-diagram.test.js",
+    "test:view-model-tabs": "tsc src/results/detailTypes.ts src/results/detailTabs.ts src/results/viewPreload.ts src/ui/icons.tsx --outDir .tmp/viewmodeltabs --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/view-model-tabs.test.js",
+    "test:view-model:live": "npm run build:electron && electron scripts/view-model-smoke.cjs --no-sandbox",
+    "test:view-model:ui": "node scripts/view-model-ui-smoke.cjs",
+    "test:thick": "npm run test:oracle-client && npm run test:connection-target && npm run test:tns && npm run test:oracle-config && npm run test:connections-store && npm run test:smoke-checks && npm run test:native-deps && npm run test:scripts",
+    "smoke:thick": "npm run build:electron && node scripts/smoke-thick.mjs",
+    "smoke:debug": "npm run build:electron && node scripts/debug-smoke.mjs",
+    "smoke:debug:ui": "npm run build && node scripts/debug-ui-smoke.mjs",
+    "seed:lob-demo": "electron scripts/seed-lob-demo.cjs --no-sandbox",
+    "seed:lob-preview-test": "electron scripts/seed-lob-preview-test.cjs --no-sandbox",
+    "glues:restore": "node scripts/prune-oracledb-glues.mjs --restore",
+    "glues:win32-x64": "node scripts/prune-oracledb-glues.mjs --restore && node scripts/prune-oracledb-glues.mjs --platform win32-x64",
+    "glues:linux-x64": "node scripts/prune-oracledb-glues.mjs --restore && node scripts/prune-oracledb-glues.mjs --platform linux-x64",
+    "verify:package": "node scripts/verify-package.mjs",
+    "build": "tsc -p tsconfig.json && vite build && npm run build:electron",
+    "dist:win": "node scripts/dist.mjs --platform win32-x64",
+    "dist:linux": "node scripts/dist.mjs --platform linux-x64",
+    "build:electron": "node scripts/clean-electron-build.mjs && tsc -p tsconfig.electron.json && node scripts/check-electron-build.mjs",
+    "preview": "vite preview",
+    "palettes:generate": "tsc src/theme/paletteBuilder.ts src/theme/vscodePalettes.ts --outDir .tmp/palettes --rootDir src --module commonjs --target es2020 --strict && node scripts/generate-palette-css.mjs",
+    "predev": "npm run palettes:generate",
+    "prebuild": "npm run palettes:generate",
+    "test:call-graph": "npm run test:plsql-call-graph && npm run test:call-diagram",
+    "test:call-graph:live": "npm run build:electron && electron scripts/call-graph-smoke.cjs --no-sandbox",
+    "test:call-graph:ui": "node scripts/call-graph-ui-smoke.cjs"
+  },
+  "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "oracledb": "6.10.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "@types/react": "^18.3.10",
+    "@types/react-dom": "^18.3.1",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@vitejs/plugin-react": "^4.3.2",
+    "electron": "^33.0.0",
+    "electron-builder": "^26.15.3",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "monaco-editor": "^0.52.2",
+    "pdfjs-dist": "4.10.38",
+    "resedit": "1.7.2",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "oracledb@6.10.0": true,
+    "esbuild@0.21.5": true
+  },
+  "build": {
+    "appId": "com.octobase.ide",
+    "productName": "OctoBase",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "!vendor/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/oracledb/build/Release/*.node"
+    ],
+    "npmRebuild": false,
+    "afterPack": "scripts/after-pack-icon.cjs",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "vendor/instantclient/win32-x64",
+          "to": "instantclient"
+        },
+        {
+          "from": "docs/thick-client/licenses/ORACLE-INSTANT-CLIENT-EULA.txt",
+          "to": "licenses/ORACLE-INSTANT-CLIENT-EULA.txt"
+        },
+        {
+          "from": "THIRD_PARTY_NOTICES.md",
+          "to": "licenses/THIRD_PARTY_NOTICES.md"
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "OctoBase-${version}-x64.${ext}",
+      "category": "Development",
+      "icon": "build/icons",
+      "maintainer": "OctoBase <noreply@octobase.local>",
+      "extraResources": [
+        {
+          "from": "docs/thick-client/licenses/ORACLE-INSTANT-CLIENT-EULA.txt",
+          "to": "licenses/ORACLE-INSTANT-CLIENT-EULA.txt"
+        },
+        {
+          "from": "THIRD_PARTY_NOTICES.md",
+          "to": "licenses/THIRD_PARTY_NOTICES.md"
+        }
+      ],
+      "extraFiles": [
+        {
+          "from": "vendor/instantclient/linux-x64",
+          "to": "usr/lib"
+        }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libaio1 | libaio1t64"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "OctoBase-Setup-${version}-x64.${ext}",
+      "license": "docs/thick-client/licenses/ORACLE-INSTANT-CLIENT-EULA.txt"
+    },
+    "portable": {
+      "artifactName": "OctoBase-${version}-portable-x64.${ext}"
+    }
+  }
+}

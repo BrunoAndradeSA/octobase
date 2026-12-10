@@ -1,0 +1,377 @@
+/* SQL Window — extraído do App (plano estado-por-aba, Task 6). React.memo com
+   props estreitas; o wiring do Monaco (refs de providers/loaders/editor) vem
+   num objeto estável (sqlWiring do App) e os handlers instáveis do App chegam
+   como refs/trampolines. O onMount registra os providers do Code Assistant
+   (mesmo comportamento de antes) e usa monacoRuntime compartilhado. */
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import Editor, { type OnMount } from '@monaco-editor/react';
+import { EditorSkeleton } from '../ui/Skeletons';
+import { monacoRuntime } from '../editor/monacoRuntime';
+import { renderProbe } from '../debug/renderMetrics';
+import { useActiveTabField, useTabsSelector } from '../state/useTabs';
+import { connectionColorVar } from '../connections/colors';
+import { beautify } from '../services/beautifier';
+import {
+  EDITOR_OPTIONS,
+  OCTOBASE_BEFORE_MOUNT,
+  PLSQL_LANG,
+  installEditorLayout,
+} from '../theme/monaco';
+import { installKeywordCase } from '../editor/keywordCase';
+import { installObjectCompletion } from '../editor/objectCompletion';
+import { installColumnCompletion, type CompletionColumnsLoader } from '../editor/columnCompletion';
+import { installPackageCompletion, type CompletionPackageMembersLoader } from '../editor/packageCompletion';
+import {
+  installObjectLinkDecorations,
+  installObjectNavigation,
+  installObjectOpener,
+  type NavigationObject,
+} from '../editor/objectNavigation';
+import {
+  IconAlert,
+  IconDiagram,
+  IconDownload,
+  IconFolder,
+  IconIndent,
+  IconPrompt,
+  IconStop,
+  IconTerminal,
+  IconUsers,
+} from '../ui/icons';
+import { isSqlDocumentDirty } from './sqlDocument';
+import { installMonacoKeymap } from './monacoKeymap';
+import type { CommandId } from '../services/keymap';
+import type { PrivilegeKey } from '../connections/types';
+import type { ObjectTarget } from '../editor/objectNavigation';
+
+const DEV = import.meta.env.DEV;
+
+/** Wiring estável do Monaco da SQL Window (refs do App; identidade fixa). */
+type SqlWiring = {
+  runRef: { current: () => void | Promise<void> };
+  sqlEditorRef: { current: Parameters<OnMount>[0] | null };
+  sqlMonacoRef: { current: Parameters<OnMount>[1] | null };
+  sqlLayoutCleanupRef: { current: (() => void) | null };
+  keywordCaseRef: { current: { dispose(): void } | null };
+  objectCompletionRef: { current: { dispose(): void } | null };
+  columnCompletionRef: { current: { dispose(): void } | null };
+  packageCompletionRef: { current: { dispose(): void } | null };
+  objectNavRef: { current: { dispose(): void } | null };
+  objectDecorRef: { current: { dispose(): void } | null };
+  completionLoaderRef: { current: () => Promise<NavigationObject[]> };
+  columnLoaderRef: { current: CompletionColumnsLoader };
+  packageLoaderRef: { current: CompletionPackageMembersLoader };
+};
+
+type Props = {
+  clientBlocked: boolean;
+  monacoTheme: string;
+  draftSql: string;
+  commitSqlThrottled: (value: string) => void;
+  setSql: (value: string) => void;
+  setSessionsDialog: (value: {
+    sessionId: string;
+    connectionName: string;
+    privilege: PrivilegeKey;
+  } | null) => void;
+  openDiagramTab: () => void;
+  editExplorerObject: (o: ObjectTarget, opts?: { debug?: boolean }) => Promise<void>;
+  onBreak: () => void;
+  onOpenSql: () => void;
+  onSaveSql: (asNew?: boolean) => void;
+  onRecall: () => void;
+  keymap: Record<CommandId, string[]>;
+  wiring: SqlWiring;
+};
+
+function SqlWorkspaceInner({
+  clientBlocked,
+  monacoTheme,
+  draftSql,
+  commitSqlThrottled,
+  setSql,
+  setSessionsDialog,
+  openDiagramTab,
+  editExplorerObject,
+  onBreak,
+  onOpenSql,
+  onSaveSql,
+  onRecall,
+  keymap,
+  wiring,
+}: Props) {
+  if (DEV) renderProbe.bump('SqlWorkspace');
+  const actionsRef = useRef({ open: onOpenSql, save: onSaveSql, recall: onRecall });
+  actionsRef.current = { open: onOpenSql, save: onSaveSql, recall: onRecall };
+  const [editorReady, setEditorReady] = useState(false);
+  const keymapCleanupRef = useRef<(() => void) | null>(null);
+  /* Dados da aba ativa por seletor: patchTab alheio não re-renderiza o painel. */
+  const tabId = useTabsSelector(s => s.activeTabId);
+  const connectionName = useActiveTabField(t => t?.connectionName ?? null);
+  const sessionUser = useActiveTabField(t => t?.session.user ?? '');
+  const privilege = useActiveTabField(t => t?.privilege ?? null);
+  const serverKilled = useActiveTabField(t => Boolean(t?.serverKilled));
+  const colorKey = useActiveTabField(t => t?.color);
+  const sessionColor = colorKey ? connectionColorVar(colorKey) : 'var(--accent)';
+  const tabSql = useActiveTabField(t => t?.sql);
+  const sql = tabSql ?? draftSql;
+  const sqlLines = useMemo(() => sql.split('\n').length, [sql]);
+  const busyRun = useActiveTabField(t => t?.busy === 'run');
+  const sqlFile = useActiveTabField(t => t?.sqlFile ?? null);
+  const sqlDirty = useActiveTabField(t => (t ? isSqlDocumentDirty(t.sql, t.sqlFile) : false));
+  const chordFor = (id: CommandId) => keymap[id]?.[0] ?? '';
+  const programActive = useActiveTabField(t => Boolean(t?.program));
+  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
+  const {
+    runRef,
+    sqlEditorRef,
+    sqlMonacoRef,
+    sqlLayoutCleanupRef,
+    keywordCaseRef,
+    objectCompletionRef,
+    columnCompletionRef,
+    packageCompletionRef,
+    objectNavRef,
+    objectDecorRef,
+    completionLoaderRef,
+    columnLoaderRef,
+    packageLoaderRef,
+  } = wiring;
+  /* Última versão por render: o onMount (dispara uma vez) chama por referência,
+     sem closure velha — melhora o comportamento antigo, que capturava a 1ª. */
+  const editRef = useRef(editExplorerObject);
+  useEffect(() => {
+    editRef.current = editExplorerObject;
+  });
+  /* Reinstala as actions quando o keymap muda (o Monaco consome a tecla antes
+     do window; sem isso, um atalho customizado não valeria dentro do editor). */
+  useEffect(() => {
+    if (!editorReady) return;
+    const editor = sqlEditorRef.current;
+    const monaco = sqlMonacoRef.current;
+    if (!editor || !monaco) return;
+    keymapCleanupRef.current?.();
+    keymapCleanupRef.current = installMonacoKeymap(monaco, editor, keymap, {
+      'app.run': () => void runRef.current(),
+      'app.save': () => actionsRef.current.save(false),
+      'app.saveAs': () => actionsRef.current.save(true),
+      'app.open': () => actionsRef.current.open(),
+      'app.recall': () => actionsRef.current.recall(),
+    });
+    return () => {
+      keymapCleanupRef.current?.();
+      keymapCleanupRef.current = null;
+    };
+  }, [editorReady, keymap, runRef, sqlEditorRef, sqlMonacoRef]);
+
+  return (
+      <section
+        className={`panel panel--strong${tabId ? ' panel--session' : ''}`}
+        style={{ '--i': 0, '--session-color': sessionColor } as CSSProperties}
+      >
+        <header className="panel__head">
+          <div className="panel__titles">
+            <IconTerminal />
+            <span className="panel__title">SQL Window</span>
+            {connectionName && <span className="sessionlabel">{connectionName}</span>}
+            <span className="panel__meta">
+              {sqlFile ? `${sqlFile.name}${sqlDirty ? ' *' : ''} · ` : ''}
+              {sqlLines} ln · {sql.length} car
+            </span>
+          </div>
+          <div className="toolbar">
+            <button
+              className="btn btn--primary"
+              onClick={() => void runRef.current()}
+              disabled={busyRun || serverKilled}
+              title={
+                serverKilled
+                  ? 'Sessão encerrada pelo servidor — abra uma nova aba'
+                  : 'Executar a seleção ou o statement sob o cursor — sem statement, o buffer inteiro'
+              }
+            >
+              <IconPrompt />
+              Executar
+              {chordFor('app.run') && <span className="kbd">{chordFor('app.run')}</span>}
+            </button>
+            {busyRun && (
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={onBreak}
+                title="Cancelar a execução sem fechar a sessão (Shift+Esc)"
+              >
+                <IconStop size={13} />
+                Parar
+                {chordFor('app.break') && <span className="kbd">{chordFor('app.break')}</span>}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={onOpenSql}
+              title={`Abrir arquivo .sql${chordFor('app.open') ? ` (${chordFor('app.open')})` : ''}`}
+            >
+              <IconFolder size={13} />
+              Abrir
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => onSaveSql(false)}
+              title={`Salvar arquivo .sql${chordFor('app.save') ? ` (${chordFor('app.save')})` : ''}${
+                chordFor('app.saveAs') ? `; ${chordFor('app.saveAs')} salva como` : ''
+              }`}
+            >
+              <IconDownload size={13} />
+              {sqlDirty ? 'Salvar *' : 'Salvar'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={onRecall}
+              title={`Recall — statements executados${
+                chordFor('app.recall') ? ` (${chordFor('app.recall')})` : ''
+              }`}
+            >
+              <IconTerminal size={13} />
+              Recall
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                const beautifyEditor = sqlEditorRef.current;
+                const beautifyModel = beautifyEditor?.getModel();
+                if (!beautifyEditor || !beautifyModel) return;
+                const next = beautify(beautifyModel.getValue());
+                if (next === beautifyModel.getValue()) return;
+                beautifyEditor.executeEdits('octobase-beautify', [
+                  { range: beautifyModel.getFullModelRange(), text: next },
+                ]);
+                beautifyEditor.pushUndoStop();
+                setSql(next);
+              }}
+              title="Normalizar formatação"
+            >
+              <IconIndent />
+              Beautify
+            </button>
+            <button
+              className="btn"
+              onClick={openDiagramTab}
+              disabled={
+                !tabId ||
+                programActive ||
+                diagramActive ||
+                serverKilled ||
+                clientBlocked
+              }
+              title={`Abrir o Modelo de ${sessionUser} — Diagrama Entidade-Relacionamento, somente tabelas do usuário`}
+            >
+              <IconDiagram />
+              Modelo
+            </button>
+            {
+              (privilege === 'sysdba' || privilege === 'sysoper') && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    setSessionsDialog({
+                      sessionId: tabId!,
+                      connectionName: connectionName ?? '',
+                      privilege: privilege!,
+                    })
+                  }
+                  disabled={serverKilled}
+                  title={
+                    serverKilled
+                      ? 'Sessão encerrada pelo servidor — abra uma nova aba'
+                      : privilege === 'sysoper'
+                        ? 'Conexões ativas (SYSOPER requer SELECT em V$SESSION e ALTER SYSTEM)'
+                        : 'Conexões ativas (SYSDBA)'
+                  }
+                >
+                  <IconUsers />
+                  Sessões
+                </button>
+              )}
+          </div>
+        </header>
+        {serverKilled && (
+          <div className="session-killed" role="alert">
+            <IconAlert size={14} />
+            <span>
+              Conexão encerrada pelo servidor. Feche esta aba e abra uma nova sessão.
+            </span>
+          </div>
+        )}
+        <div className="panel__body panel__body--editor">
+          <Editor
+            height="100%"
+            language={PLSQL_LANG}
+            theme={monacoTheme}
+            path={tabId ? `session-${tabId}.sql` : 'scratch.sql'}
+            defaultValue={sql}
+            keepCurrentModel
+            onChange={v => commitSqlThrottled(v ?? '')}
+            beforeMount={OCTOBASE_BEFORE_MOUNT}
+            onMount={(editor, monaco) => {
+              /* Remontagem do editor (tema/skeleton) rearmaria outro listener/provider. */
+              monacoRuntime.current = monaco;
+              sqlMonacoRef.current = monaco;
+              sqlLayoutCleanupRef.current?.();
+              sqlLayoutCleanupRef.current = installEditorLayout(editor);
+              keywordCaseRef.current?.dispose();
+              keywordCaseRef.current = installKeywordCase(monaco, editor);
+              objectCompletionRef.current?.dispose();
+              objectCompletionRef.current = installObjectCompletion(
+                monaco,
+                () => completionLoaderRef.current(),
+                model => model === sqlEditorRef.current?.getModel(),
+                { lowercaseObjects: true, aliasTableRefs: true },
+              );
+              columnCompletionRef.current?.dispose();
+              columnCompletionRef.current = installColumnCompletion(
+                monaco,
+                (owner, table) => columnLoaderRef.current(owner, table),
+                model => model === sqlEditorRef.current?.getModel(),
+                { lowercaseIdentifiers: true },
+              );
+              packageCompletionRef.current?.dispose();
+              packageCompletionRef.current = installPackageCompletion(
+                monaco,
+                (owner, name) => packageLoaderRef.current(owner, name),
+                model => model === sqlEditorRef.current?.getModel(),
+                { lowercaseIdentifiers: true },
+              );
+              objectNavRef.current?.dispose();
+              objectNavRef.current = installObjectNavigation(
+                monaco,
+                {
+                  load: () => completionLoaderRef.current(),
+                  isModelActive: model => model === sqlEditorRef.current?.getModel(),
+                },
+              );
+              installObjectOpener(monaco, target => { void editRef.current(target); });
+              /* Sinalização persistente: mesma lista do provider, zero consultas novas. */
+              objectDecorRef.current?.dispose();
+              objectDecorRef.current = installObjectLinkDecorations(monaco, {
+                editor,
+                load: () => completionLoaderRef.current(),
+              });
+              /* R1: com o foco dentro do Monaco, o keydown global não chega
+                 ao window — o efeito abaixo instala as actions do keymap central
+                 (run/save/open/recall) no editor. */
+              sqlEditorRef.current = editor;
+              setEditorReady(true);
+            }}
+            options={EDITOR_OPTIONS}
+            loading={<EditorSkeleton />}
+          />
+          {busyRun && <span className="busyline" />}
+        </div>
+      </section>
+  );
+}
+
+export const SqlWorkspace = memo(SqlWorkspaceInner);

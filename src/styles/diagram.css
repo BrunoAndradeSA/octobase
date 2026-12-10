@@ -1,0 +1,1470 @@
+/* DER — renderer SVG (Task 6).
+   Só tokens do tema; nenhuma cor crua. */
+
+.der-stage {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 340px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-card);
+  background: var(--bg-veil);
+  color: var(--text-primary);
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.der-stage:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.der-stage--panning {
+  cursor: grabbing;
+}
+
+.der-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.der-grid-dot {
+  fill: var(--grid-line);
+}
+
+.der-scene {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.der-scene--easing {
+  transition: transform 180ms var(--ease-soft);
+}
+
+/* ---------- Arestas ---------- */
+
+.der-edge {
+  animation: der-edge-in 260ms var(--ease-soft) 120ms backwards;
+}
+
+.der-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-edge__line,
+.der-edge__foot,
+.der-edge__tick {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+  transition: stroke var(--t-fast) var(--ease-soft);
+}
+
+.der-edge--disabled .der-edge__line {
+  stroke: var(--text-muted);
+  stroke-dasharray: 4 3;
+}
+
+.der-edge--disabled .der-edge__foot,
+.der-edge--disabled .der-edge__tick {
+  stroke: var(--text-muted);
+}
+
+.der-edge--active:not(.der-edge--disabled) .der-edge__line,
+.der-edge--active:not(.der-edge--disabled) .der-edge__foot,
+.der-edge--active:not(.der-edge--disabled) .der-edge__tick {
+  stroke: var(--accent-strong);
+}
+
+.der-edge:not(.der-edge--disabled):hover .der-edge__line,
+.der-edge:not(.der-edge--disabled):hover .der-edge__foot,
+.der-edge:not(.der-edge--disabled):hover .der-edge__tick {
+  stroke: var(--accent-strong);
+}
+
+/* ---------- Cards ---------- */
+
+.der-card {
+  cursor: pointer;
+  outline: none;
+  animation: der-card-in var(--t-slow) var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+  transition: opacity var(--t-fast) var(--ease-soft);
+}
+
+.der-card__bg {
+  fill: var(--surface-solid);
+}
+
+.der-card__head {
+  fill: var(--surface-head);
+}
+
+.der-card__frame {
+  fill: none;
+  stroke: var(--border-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition:
+    stroke var(--t-fast) var(--ease-soft),
+    stroke-width var(--t-fast) var(--ease-soft);
+}
+
+.der-card__divider {
+  stroke: var(--border-hairline);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-card__name {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.der-card__comment circle {
+  fill: var(--text-muted);
+}
+
+.der-card__col-name {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.der-card__col-name[data-virtual="true"] {
+  font-style: italic;
+}
+
+.der-card__row[data-match="true"] .der-card__col-name {
+  fill: var(--accent-strong);
+  font-weight: 600;
+}
+
+.der-card__col-type {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.der-card__notnull {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.der-card__key text {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.der-card__key rect {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-card__key--pk rect {
+  fill: var(--warn-soft);
+  stroke: var(--warn);
+  stroke-opacity: 0.28;
+}
+
+.der-card__key--pk text {
+  fill: var(--warn);
+}
+
+.der-card__key--fk rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-opacity: 0.28;
+}
+
+.der-card__key--fk text {
+  fill: var(--accent);
+}
+
+.der-card:hover .der-card__frame {
+  stroke: var(--accent-line);
+}
+
+/* Foco de teclado é um outline externo próprio; não depende da borda de
+   seleção/conexão/busca. Fica 3px fora do card e usa o texto primário. */
+.der-card__focus {
+  display: none;
+  fill: none;
+  pointer-events: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-card:focus-visible .der-card__focus {
+  display: inline;
+}
+
+.der-card[data-connected="true"] .der-card__frame {
+  stroke: var(--accent-line);
+}
+
+.der-card[data-selected="true"] .der-card__frame {
+  stroke: var(--accent-strong);
+  stroke-width: 1.5;
+}
+
+.der-card[data-selected="true"] .der-card__head {
+  fill: var(--accent-soft);
+}
+
+.der-card[data-match="true"] .der-card__frame {
+  stroke: var(--accent-strong);
+}
+
+.der-card[data-match="true"] .der-card__head {
+  fill: var(--accent-soft);
+}
+
+.der-card[data-dimmed="true"] {
+  opacity: 0.55;
+}
+
+.der-card[data-dim="true"] {
+  opacity: 0.35;
+}
+
+/* Card focado por teclado volta a 100% mesmo quando busca/seleção o atenuam. */
+.der-card[data-dimmed="true"]:focus-visible,
+.der-card[data-dim="true"]:focus-visible {
+  opacity: 1;
+}
+
+/* Controle de recolher: alvo de 30px no header, visual de 22px. */
+.der-card__collapse {
+  cursor: pointer;
+  outline: none;
+}
+
+.der-card__collapse-hit,
+.der-card__collapse-visual {
+  fill: transparent;
+}
+
+.der-card__collapse-hit {
+  pointer-events: all;
+}
+
+.der-card__collapse-visual {
+  pointer-events: none;
+}
+
+.der-card__collapse:hover .der-card__collapse-visual {
+  fill: var(--accent-soft);
+}
+
+.der-card__collapse:focus-visible .der-card__collapse-visual {
+  stroke: var(--accent-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-card__collapse-glyph {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.der-card__collapse:hover .der-card__collapse-glyph,
+.der-card__collapse:focus-visible .der-card__collapse-glyph {
+  fill: var(--accent-strong);
+}
+
+/* Linha +N colunas: role=button dentro do card, sem aninhar <button>. */
+.der-card__more {
+  cursor: pointer;
+  outline: none;
+}
+
+/* Alvo de 30px é invisível; o fundo visual continua na linha de 18px. */
+.der-card__more-hit,
+.der-card__more-hit-touch {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.der-card__more-hit-touch {
+  display: none;
+}
+
+.der-card__more-visual {
+  fill: transparent;
+  pointer-events: none;
+}
+
+.der-card__more:hover .der-card__more-visual {
+  fill: var(--accent-soft);
+}
+
+.der-card__more:focus-visible .der-card__more-visual {
+  stroke: var(--accent-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-card__more-label {
+  fill: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.der-card__more:focus-visible .der-card__more-label {
+  text-decoration: underline;
+}
+
+/* ---------- Seção de isoladas ---------- */
+
+.der-sections {
+  pointer-events: none;
+}
+
+.der-section__box {
+  fill: none;
+  stroke: var(--border-hairline);
+  stroke-dasharray: 3 5;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.der-section__title {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* ---------- Zoom bar ---------- */
+
+.der-zoombar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-card);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-pop);
+}
+
+.der-zoombar__button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.der-zoombar__button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.der-zoombar__button:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.der-zoombar__button--reset {
+  min-width: 46px;
+  color: var(--text-muted);
+}
+
+/* ---------- Tooltip de aresta ---------- */
+
+.der-tooltip {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+
+.der-tooltip__name {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.der-tooltip__path {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.der-tooltip__disabled {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* ---------- Utilidade ---------- */
+
+.der-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Movimento ---------- */
+
+@keyframes der-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes der-edge-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .der-card,
+  .der-edge {
+    animation: none;
+  }
+
+  .der-scene--easing {
+    transition: none;
+  }
+
+  .der-card,
+  .der-card__frame,
+  .der-edge__line,
+  .der-edge__foot,
+  .der-edge__tick {
+    transition: none;
+  }
+}
+
+/* ---------- Painel, header e toolbar (§5.3) ---------- */
+
+.der-window {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.der-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2) var(--gap-3);
+  flex: none;
+  padding: 9px var(--pad-panel);
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--surface-head);
+}
+
+.der-header__titles {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.der-header__titles > svg {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.der-header__title {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-caps);
+  font-weight: 600;
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.der-header__meta {
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
+.der-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.der-toolbar .filter {
+  flex: 0 1 280px;
+  min-width: 150px;
+}
+
+.der-toolbar .filter input {
+  font-family: var(--font-mono);
+  font-size: var(--fs-num);
+}
+
+.der-refresh {
+  flex: none;
+  white-space: nowrap;
+}
+
+.der-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.der-canvas {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--pad-panel);
+}
+
+.der-canvas > .der-stage {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 280px;
+}
+
+/* ---------- Estados (§5.9) ---------- */
+
+.der-empty {
+  align-self: center;
+  width: min(100%, 620px);
+}
+
+.der-empty__hint {
+  margin: 0 0 var(--gap-3);
+  color: var(--text-muted);
+  font-size: var(--fs-num);
+  line-height: 1.5;
+}
+
+.der-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.der-notice {
+  align-items: flex-start;
+}
+
+.der-notice__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.der-notice__title {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.der-notice__detail {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.der-notice__list {
+  max-height: 100px;
+  margin: 0;
+  padding-left: 16px;
+  overflow: auto;
+  color: var(--text-secondary);
+}
+
+.der-notice .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* Skeleton da primeira carga: 3 cards com header e linhas. */
+.der-skeleton {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--gap-3);
+  min-height: 0;
+  padding: var(--pad-panel);
+  overflow: hidden;
+}
+
+.der-skeleton__card {
+  flex: 0 0 236px;
+  align-self: flex-start;
+  width: 236px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-card);
+  background: var(--surface-solid);
+}
+
+.der-skeleton__head {
+  height: 30px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--surface-head);
+}
+
+.der-skeleton__line {
+  position: relative;
+  height: 7px;
+  margin: 9px 10px 0;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--surface-input);
+}
+
+.der-skeleton__line:last-child {
+  margin-bottom: 10px;
+}
+
+.der-skeleton__line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--accent-soft), transparent);
+  transform: translateX(-100%);
+  animation: der-shimmer var(--t-shimmer) var(--ease-soft) infinite;
+}
+
+@keyframes der-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- Sidebar do DER (§5.8) ---------- */
+
+.der-sidebar {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.der-sidebar__body {
+  gap: var(--gap-3);
+}
+
+.der-sidebar__summary {
+  flex: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.der-sidebar .filter {
+  flex: 0 0 auto;
+}
+
+.der-sidebar__state {
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+}
+
+.der-index {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  max-height: 32vh;
+  padding-right: 2px;
+  overflow-y: auto;
+}
+
+.der-index__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) var(--ease-soft),
+    border-color var(--t-fast) var(--ease-soft),
+    color var(--t-fast) var(--ease-soft);
+}
+
+.der-index__row:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.der-index__row:focus-visible {
+  border-color: var(--accent-line);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.der-index__row.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--text-primary);
+}
+
+.der-index__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-num);
+}
+
+.der-index__meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.der-index__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.der-selected {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.der-sidebar__heading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-caps);
+  font-weight: 600;
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.der-selected__line {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.der-rel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.der-rel-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+}
+
+.der-rel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.der-rel {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.der-rel--disabled,
+.der-rel--none {
+  color: var(--text-muted);
+}
+
+.der-legend {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.der-legend__row {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.der-legend__note {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.der-sidebar__footer {
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.der-sidebar__footer .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* §5.13: abaixo de 900px o header quebra, a toolbar usa wrap e o stage não
+   cria scroll horizontal na página; alvos de toque crescem para 44px. */
+@media (max-width: 900px) {
+  .der-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .der-toolbar {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .der-toolbar .filter {
+    flex: 1 1 180px;
+  }
+
+  .der-index {
+    max-height: 26vh;
+  }
+
+  .der-skeleton__card {
+    flex-basis: 200px;
+    width: 200px;
+  }
+
+  .der-stage {
+    min-height: 280px;
+    max-width: 100%;
+  }
+
+  .der-zoombar {
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .der-zoombar__button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Alvo de 44px no +N para ponteiro coarse; a linha visual segue 18px. */
+@media (pointer: coarse) {
+  .der-card__more-hit-touch {
+    display: inline;
+  }
+}
+
+/* ---------- Integração no workspace (§9.4) ---------- */
+/* A aba DER ocupa o workspace inteiro; com a barra de abas visível, a primeira
+   linha é a barra. O filete do painel herda `--session-color` do <main>. */
+.workspace--diagram {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.workspace--diagram.workspace--multi {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* O painel é um filho flex do grid: nada pode impor altura mínima maior que a
+   célula, senão o canvas empurra a status bar para fora da janela. */
+.workspace--diagram .der-window,
+.workspace--diagram .der-body,
+.workspace--diagram .der-canvas,
+.workspace--diagram .der-canvas > .der-stage {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Preferência de movimento: os seletores novos ficam depois das bases acima. */
+@media (prefers-reduced-motion: reduce) {
+  .der-skeleton__line::after {
+    animation: none;
+  }
+
+  .der-index__row {
+    transition: none;
+  }
+}
+
+/* ---------- Variante join (Modelo de joins de views) ---------- */
+
+.der-card__order circle {
+  fill: var(--surface-input);
+  stroke: var(--border-soft);
+}
+
+.der-card__order text {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 650;
+}
+
+.der-card__kind rect {
+  fill: var(--surface-input);
+  stroke: var(--border-hairline);
+}
+
+.der-card__kind text {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.der-card[data-kind="VIEW"] .der-card__kind text,
+.der-card[data-kind="MATERIALIZED VIEW"] .der-card__kind text {
+  fill: var(--conn-cyan);
+}
+
+.der-card[data-kind="CTE"] .der-card__kind text {
+  fill: var(--conn-ambar);
+}
+
+.der-card[data-kind="SUBQUERY"] .der-card__kind text,
+.der-card[data-kind="DERIVED"] .der-card__kind text {
+  fill: var(--conn-rosa);
+}
+
+.der-card[data-kind="FUNCTION"] .der-card__kind text {
+  fill: var(--conn-esmeralda);
+}
+
+.der-card[data-kind="SYNONYM"] .der-card__kind text {
+  fill: var(--conn-vermelho);
+}
+
+.der-card__link {
+  cursor: pointer;
+  outline: none;
+}
+
+.der-card__link-hit {
+  fill: transparent;
+}
+
+.der-card__link-glyph {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.der-card__link:hover .der-card__link-glyph,
+.der-card__link:focus-visible .der-card__link-glyph {
+  stroke: var(--accent-strong);
+}
+
+.der-card__link:focus-visible .der-card__link-hit {
+  stroke: var(--accent-line);
+  stroke-width: 1;
+}
+
+.der-edge--join .der-edge__line {
+  stroke-width: 1.5;
+}
+
+.der-edge--join.der-edge--inner .der-edge__line {
+  stroke: var(--accent-line);
+}
+
+.der-edge--join.der-edge--left .der-edge__line {
+  stroke: var(--conn-ambar);
+  stroke-dasharray: 6 3;
+}
+
+.der-edge--join.der-edge--right .der-edge__line {
+  stroke: var(--conn-esmeralda);
+}
+
+.der-edge--join.der-edge--full .der-edge__line {
+  stroke: var(--conn-rosa);
+  stroke-dasharray: 6 3;
+}
+
+.der-edge--join.der-edge--cross .der-edge__line {
+  stroke: var(--conn-vermelho);
+  stroke-dasharray: 2 3;
+}
+
+.der-edge--join.der-edge--where .der-edge__line {
+  stroke: var(--text-muted);
+  stroke-dasharray: 2 3;
+}
+
+.der-edge--join.der-edge--natural .der-edge__line,
+.der-edge--join.der-edge--using .der-edge__line {
+  stroke: var(--conn-cyan);
+}
+
+.der-edge__label {
+  pointer-events: none;
+}
+
+.der-edge__label-bg {
+  fill: var(--surface-solid);
+  stroke: var(--border-hairline);
+  opacity: 0.94;
+}
+
+.der-edge__label-text {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Painel da aba Modelo ---------- */
+
+.join-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 12px 12px;
+}
+
+.join-panel--state {
+  justify-content: center;
+  align-items: center;
+}
+
+.join-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 24px;
+}
+
+.join-panel__meta {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.join-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.join-legend__chip {
+  padding: 1px 7px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--surface-input);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.join-legend__chip--inner {
+  border-color: color-mix(in srgb, var(--accent-line) 55%, transparent);
+  color: var(--text-secondary);
+}
+
+.join-legend__chip--left {
+  border-color: color-mix(in srgb, var(--conn-ambar) 60%, transparent);
+  color: var(--conn-ambar);
+}
+
+.join-legend__chip--right {
+  border-color: color-mix(in srgb, var(--conn-esmeralda) 60%, transparent);
+  color: var(--conn-esmeralda);
+}
+
+.join-legend__chip--full {
+  border-color: color-mix(in srgb, var(--conn-rosa) 60%, transparent);
+  color: var(--conn-rosa);
+}
+
+.join-legend__chip--cross {
+  border-color: color-mix(in srgb, var(--conn-vermelho) 60%, transparent);
+  color: var(--conn-vermelho);
+}
+
+.join-legend__chip--where {
+  border-color: var(--border-soft);
+  color: var(--text-muted);
+}
+
+.join-panel__canvas {
+  flex: 1;
+  min-height: 320px;
+  min-width: 0;
+}
+
+.join-notice {
+  flex: none;
+}
+
+.join-notice__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.join-notice__title {
+  font-weight: 600;
+}
+
+.join-notice__detail {
+  color: var(--text-secondary);
+}
+
+.join-notice__list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+
+.join-empty {
+  text-align: center;
+}
+
+.join-empty__hint {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
+.join-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  height: 100%;
+  min-height: 320px;
+  padding: 30px;
+}
+
+.join-skeleton__card {
+  width: 190px;
+  height: 120px;
+  border-radius: var(--r-card);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-input);
+  animation: join-skeleton-pulse 1.2s var(--ease-soft) infinite alternate;
+}
+
+@keyframes join-skeleton-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dialog--join-model {
+  width: min(1200px, 96vw);
+  max-height: min(92dvh, 900px);
+}
+
+.dialog--join-model .dialog__body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.join-popup__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.join-popup__breadcrumb {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.join-popup__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.join-popup__notice {
+  margin-bottom: 6px;
+}
+
+/* ---------- Re-layout e seleção de joins ---------- */
+
+.der-edge--dimmed {
+  opacity: 0.2;
+}
+
+.der-edge--join.der-edge--active .der-edge__line {
+  stroke: var(--accent-strong);
+  stroke-width: 2.4;
+}
+
+.der-edge--join.der-edge--active .der-edge__label-bg {
+  stroke: var(--accent-line);
+}
+
+.der-edge--join.der-edge--active .der-edge__label-text {
+  fill: var(--text-primary);
+}
+
+.join-layout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.join-layout__label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.join-layout__select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-control);
+  background: var(--surface-input);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-meta);
+}
+
+.join-layout__select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.join-layout__cycle {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-meta);
+}
+
+.der-card--draggable {
+  cursor: grab;
+}
+
+.der-card--dragging {
+  cursor: grabbing;
+}
+
+.join-panel__hint {
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+/* ---------- Modelo de chamadas PL/SQL ---------- */
+
+.der-edge--call .der-edge__line {
+  stroke: var(--conn-ambar);
+  stroke-width: 1.8;
+}
+
+.der-edge--declares .der-edge__line {
+  stroke: var(--conn-cyan);
+  stroke-dasharray: 4 3;
+}
+
+.der-edge--call .der-edge__arrow,
+.der-edge--call .der-edge__origin {
+  fill: var(--conn-ambar);
+}
+
+.der-edge--declares .der-edge__arrow,
+.der-edge--declares .der-edge__origin {
+  fill: var(--conn-cyan);
+}
+
+.der-edge__arrow,
+.der-edge__origin {
+  pointer-events: none;
+}
+
+.der-edge--call.der-edge--active .der-edge__line,
+.der-edge--declares.der-edge--active .der-edge__line {
+  stroke: var(--accent-strong);
+  stroke-width: 2.4;
+}
+
+.der-edge--call.der-edge--active .der-edge__arrow,
+.der-edge--call.der-edge--active .der-edge__origin,
+.der-edge--declares.der-edge--active .der-edge__arrow,
+.der-edge--declares.der-edge--active .der-edge__origin,
+.der-edge--call:not(.der-edge--disabled):hover .der-edge__arrow,
+.der-edge--call:not(.der-edge--disabled):hover .der-edge__origin,
+.der-edge--declares:not(.der-edge--disabled):hover .der-edge__arrow,
+.der-edge--declares:not(.der-edge--disabled):hover .der-edge__origin {
+  fill: var(--accent-strong);
+}
+
+.der-card__expand {
+  cursor: pointer;
+  outline: none;
+}
+
+.der-card__expand-hit {
+  fill: transparent;
+}
+
+.der-card__expand-glyph {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.der-card__expand:hover .der-card__expand-glyph,
+.der-card__expand:focus-visible .der-card__expand-glyph {
+  fill: var(--accent-strong);
+}
+
+.der-card__expand:focus-visible .der-card__expand-hit {
+  stroke: var(--accent-line);
+  stroke-width: 1;
+}
+
+.der-card[data-private="true"] .der-card__frame {
+  stroke-dasharray: 4 3;
+}
+
+.der-card[data-kind="PACKAGE"] .der-card__kind text {
+  fill: var(--conn-cyan);
+}
+
+.der-card[data-kind="PROCEDURE"] .der-card__kind text,
+.der-card[data-kind="ROUTINE"] .der-card__kind text {
+  fill: var(--conn-ambar);
+}
+
+.der-card[data-kind="FUNCTION"] .der-card__kind text {
+  fill: var(--conn-esmeralda);
+}
+
+.der-card[data-kind="EXTERNAL"] .der-card__kind text,
+.der-card[data-kind="UNRESOLVED"] .der-card__kind text {
+  fill: var(--text-muted);
+}

@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Compila electron/*.ts -> dist-electron/*.js (com sourcemap) antes de subir o app
+      "label": "electron:build",
+      "type": "npm",
+      "script": "build:electron",
+      "problemMatcher": ["$tsc"],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": false }
+    },
+    {
+      // Dev server do Vite em background: o launch do F5 espera a linha "Local: http://..." antes de abrir o Electron
+      "label": "vite:dev",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "dependsOn": ["electron:build"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false },
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": [
+          {
+            "regexp": "^(__VITE_TASK_MATCHER_NEVER_MATCH__):(\\d+): (.+)$",
+            "file": 1,
+            "line": 2,
+            "message": 3
+          }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE v\\d",
+          "endsPattern": "Local:.*http"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0C0B12" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F4F3F9" media="(prefers-color-scheme: light)" />
+    <!-- Electron: só o próprio bundle, fontes do Google e os blob/data URLs de
+         LOB/PDF. Sem `unsafe-eval`: Monaco local e Vite usam ESM nativo. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; worker-src 'self' blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'none'"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>OctoBase — Oracle IDE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      /* Aplica tema + paleta antes do primeiro paint (evita flash).
+         Lê octobase.preferences (schema v2); aceita o legado
+         querycraft.preferences e querycraft.theme na primeira abertura. */
+      (function () {
+        try {
+          var prefs = null;
+          var raw =
+            localStorage.getItem('octobase.preferences') ||
+            localStorage.getItem('querycraft.preferences');
+          if (raw) {
+            try {
+              prefs = JSON.parse(raw);
+            } catch (parseError) {
+              prefs = null;
+            }
+          }
+          if (prefs && typeof prefs.version === 'number' && prefs.version > 4) prefs = null;
+          var appearance = prefs && prefs.appearance ? prefs.appearance : null;
+          var mode = appearance && appearance.mode;
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') {
+            var legacy = localStorage.getItem('querycraft.theme');
+            mode = legacy === 'light' || legacy === 'dark' ? legacy : 'system';
+          }
+          var systemLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+          var theme = mode === 'system' ? (systemLight ? 'light' : 'dark') : mode;
+          var ids = {
+            dark: ['default', 'dracula', 'catppuccin', 'tokyonight', 'gruvbox', 'onedarkpro', 'github', 'nightowl', 'material', 'ayu', 'monokai', 'winter', 'onemonokai', 'palenight', 'nord'],
+            light: ['default', 'dracula', 'catppuccin', 'tokyonight', 'gruvbox', 'github', 'nightowl', 'material', 'ayu', 'winter', 'onelight', 'noctis', 'min', 'solarized', 'quietlight'],
+          };
+          var palette = appearance
+            ? theme === 'dark'
+              ? appearance.darkPalette
+              : appearance.lightPalette
+            : 'default';
+          if (ids[theme].indexOf(palette) < 0) palette = 'default';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.themeVariant = palette;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.dataset.themeVariant = 'default';
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

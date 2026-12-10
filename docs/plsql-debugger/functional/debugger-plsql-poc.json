@@ -1,0 +1,3690 @@
+{
+  "runId": "mw5j1tp7-i19o6g",
+  "startedAt": "2026-11-06T22:09:33.595Z",
+  "updatedAt": "2026-11-06T22:11:35.088Z",
+  "config": {
+    "user": "qc_debug_test",
+    "connectString": "localhost:1521/XEPDB1",
+    "longSleep": 65,
+    "only": []
+  },
+  "environment": {
+    "node": "v26.10.0",
+    "oracledb": "6.10.0",
+    "thin": true
+  },
+  "notes": [
+    "setup-debug-test.sql executado 3x com exit 0; a última execução reportou 7 rows selected."
+  ],
+  "results": [
+    {
+      "fr": "FR-1",
+      "name": "setup/settings",
+      "status": "pass",
+      "evidence": {
+        "version": {
+          "major": 2,
+          "minor": 5,
+          "version": "2.5"
+        },
+        "settings": [
+          {
+            "NAME": "DBG_POC_ERR",
+            "TYPE": "PROCEDURE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_ERR_USER",
+            "TYPE": "PROCEDURE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_PKG",
+            "TYPE": "PACKAGE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_PKG",
+            "TYPE": "PACKAGE BODY",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_PROC",
+            "TYPE": "PROCEDURE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_SLOW",
+            "TYPE": "PROCEDURE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          },
+          {
+            "NAME": "DBG_POC_TYPES",
+            "TYPE": "PROCEDURE",
+            "PLSQL_DEBUG": "TRUE",
+            "PLSQL_OPTIMIZE_LEVEL": 1
+          }
+        ],
+        "status": [
+          {
+            "OBJECT_NAME": "DBG_POC_ERR",
+            "OBJECT_TYPE": "PROCEDURE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_ERR_USER",
+            "OBJECT_TYPE": "PROCEDURE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_LOG",
+            "OBJECT_TYPE": "TABLE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_PKG",
+            "OBJECT_TYPE": "PACKAGE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_PKG",
+            "OBJECT_TYPE": "PACKAGE BODY",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_PROC",
+            "OBJECT_TYPE": "PROCEDURE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_SLOW",
+            "OBJECT_TYPE": "PROCEDURE",
+            "STATUS": "VALID"
+          },
+          {
+            "OBJECT_NAME": "DBG_POC_TYPES",
+            "OBJECT_TYPE": "PROCEDURE",
+            "STATUS": "VALID"
+          }
+        ],
+        "params": {
+          "plsql_debug": {
+            "value": "FALSE",
+            "isDefault": "TRUE"
+          },
+          "plsql_optimize_level": {
+            "value": "2",
+            "isDefault": "TRUE"
+          }
+        },
+        "elapsedMs": 187
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:33.870Z"
+    },
+    {
+      "fr": "FR-2",
+      "name": "initialize/attach/ids",
+      "status": "pass",
+      "evidence": {
+        "debugSessionId": "0034F80500015JG5egNgtV4/pRqOFL+oqukM/5Vxdahwe/qRSZKYGpc=",
+        "debugSessionIdLength": 56,
+        "debugId": "fr2-mw5j1tp7-i19o6g",
+        "target": {
+          "sessionId": 52,
+          "sid": 52,
+          "serial": 63493
+        },
+        "supervisor": {
+          "sessionId": 49,
+          "sid": 49,
+          "serial": 14777
+        },
+        "distinct": true,
+        "badAttach": {
+          "ok": true,
+          "error": null,
+          "elapsedMs": 0
+        },
+        "badSynchronize": {
+          "ok": true,
+          "status": 31,
+          "statusName": "error_timeout",
+          "reason": null,
+          "error": null,
+          "elapsedMs": 2004,
+          "setTimeouts": {
+            "r": 2
+          }
+        },
+        "contract": {
+          "debugId": "fr2-mw5j1tp7-i19o6g",
+          "oracleDebugSessionId": "0034F80500015JG5egNgtV4/pRqOFL+oqukM/5Vxdahwe/qRSZKYGpc=",
+          "target": {
+            "sessionId": 52,
+            "sid": 52,
+            "serial": 63493
+          },
+          "supervisor": {
+            "sessionId": 49,
+            "sid": 49,
+            "serial": 14777
+          }
+        },
+        "elapsedMs": 2043
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:35.975Z"
+    },
+    {
+      "fr": "FR-3",
+      "name": "synchronize/continue/run_info",
+      "status": "pass",
+      "evidence": {
+        "infoRequested": 14,
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 5
+        },
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 6
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 6
+        },
+        "reget": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": null,
+          "reasonName": null,
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 4
+        },
+        "badValue": {
+          "name": "NAO_EXISTE",
+          "frame": 0,
+          "format": null,
+          "ret": 3,
+          "retName": "error_no_such_object",
+          "value": null,
+          "length": null,
+          "elapsedMs": 2
+        },
+        "badFrame": {
+          "name": "P1",
+          "frame": 99,
+          "format": null,
+          "ret": 1,
+          "retName": "error_bogus_frame",
+          "value": null,
+          "length": null,
+          "elapsedMs": 0
+        },
+        "aborted": {
+          "elapsedMs": 2,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 3,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 6
+          }
+        ],
+        "elapsedMs": 37
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.233Z"
+    },
+    {
+      "fr": "FR-3",
+      "name": "info_requested=0 + get_runtime_info",
+      "status": "pass",
+      "evidence": {
+        "entry0": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 5
+        },
+        "entryInfo": {
+          "ret": 28,
+          "retName": "error_exception",
+          "line": 1,
+          "terminated": null,
+          "breakpoint": 0,
+          "stackDepth": 1,
+          "interpreterDepth": null,
+          "reason": null,
+          "reasonName": null,
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 17,
+          "namespace": 2,
+          "name": "DBG_POC_PKG",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 3
+        },
+        "cont0": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "hitInfo": {
+          "ret": 0,
+          "retName": "success",
+          "line": 17,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": null,
+          "reasonName": null,
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 2,
+            "name": "DBG_POC_PKG",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 0
+        },
+        "aborted": {
+          "elapsedMs": 1,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 0
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 1,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 0
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 4
+          }
+        ],
+        "elapsedMs": 21
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.317Z"
+    },
+    {
+      "fr": "FR-4",
+      "name": "breakpoint standalone + delete",
+      "status": "pass",
+      "evidence": {
+        "procLine": 11,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 5
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "showBefore": " \n 1.  DBG_POC_PROC,  Line 11  [offset (  0,  8),  58] \n 2.  unused\n 3.  unused\n 4.  unused\n",
+        "tableBefore": {
+          "count": 3,
+          "listing": "1|QC_DEBUG_TEST|DBG_POC_PROC|11|1|\n2||||0|\n3||||0|\n",
+          "rows": [
+            {
+              "index": 1,
+              "owner": "QC_DEBUG_TEST",
+              "name": "DBG_POC_PROC",
+              "line": 11,
+              "status": 1,
+              "statusName": "active",
+              "dblink": ""
+            },
+            {
+              "index": 2,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            },
+            {
+              "index": 3,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            }
+          ]
+        },
+        "delete": {
+          "ret": 0,
+          "retName": "success",
+          "elapsedMs": 1,
+          "breakpoint": 1
+        },
+        "showAfter": " \n 1.  unused\n 2.  unused\n 3.  unused\n 4.  unused\n",
+        "finish": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "target": {
+          "ok": true,
+          "value": {
+            "ok": true,
+            "outBinds": {
+              "out_p2": "abc:depois do insert",
+              "out_p3": 15
+            }
+          },
+          "elapsedMs": 0
+        },
+        "elapsedMs": 25
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.405Z"
+    },
+    {
+      "fr": "FR-4",
+      "name": "breakpoint package body + namespace errado",
+      "status": "pass",
+      "evidence": {
+        "pkgLine": 5,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 0,
+          "line": 5,
+          "namespace": 2,
+          "name": "DBG_POC_PKG",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 1
+        },
+        "showBefore": " \n 1.  DBG_POC_PKG,  Line  5  [offset (  0,  5),  22] \n 2.  unused\n 3.  unused\n 4.  unused\n",
+        "tableBefore": {
+          "count": 3,
+          "listing": "1|QC_DEBUG_TEST|DBG_POC_PKG|5|1|\n2||||0|\n3||||0|\n",
+          "rows": [
+            {
+              "index": 1,
+              "owner": "QC_DEBUG_TEST",
+              "name": "DBG_POC_PKG",
+              "line": 5,
+              "status": 1,
+              "statusName": "active",
+              "dblink": ""
+            },
+            {
+              "index": 2,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            },
+            {
+              "index": 3,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            }
+          ]
+        },
+        "effective": 1,
+        "deleteZero": {
+          "ret": 13,
+          "retName": "error_no_such_breakpt",
+          "elapsedMs": 1,
+          "breakpoint": 0
+        },
+        "tableAfterZero": {
+          "count": 3,
+          "listing": "1|QC_DEBUG_TEST|DBG_POC_PKG|5|1|\n2||||0|\n3||||0|\n",
+          "rows": [
+            {
+              "index": 1,
+              "owner": "QC_DEBUG_TEST",
+              "name": "DBG_POC_PKG",
+              "line": 5,
+              "status": 1,
+              "statusName": "active",
+              "dblink": ""
+            },
+            {
+              "index": 2,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            },
+            {
+              "index": 3,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            }
+          ]
+        },
+        "delete": {
+          "ret": 0,
+          "retName": "success",
+          "elapsedMs": 0,
+          "breakpoint": 1
+        },
+        "showAfter": " \n 1.  unused\n 2.  unused\n 3.  unused\n 4.  unused\n",
+        "tableAfter": {
+          "count": 3,
+          "listing": "1||||0|\n2||||0|\n3||||0|\n",
+          "rows": [
+            {
+              "index": 1,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            },
+            {
+              "index": 2,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            },
+            {
+              "index": 3,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "status": 0,
+              "statusName": "unused",
+              "dblink": ""
+            }
+          ]
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 5,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 2,
+            "name": "DBG_POC_PKG",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "finish": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "targetFinish": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 0
+        },
+        "noHit": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "targetNoHit": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 0
+        },
+        "wrongNamespaceSet": {
+          "ret": 12,
+          "retName": "error_illegal_line",
+          "breakpoint": null,
+          "line": 5,
+          "namespace": 1,
+          "name": "DBG_POC_PKG",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 0
+        },
+        "wrongNamespaceContinue": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 0
+        },
+        "wrongNamespaceTarget": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 0
+        },
+        "elapsedMs": 16
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.486Z"
+    },
+    {
+      "fr": "FR-5",
+      "name": "GET_VALUE/types matrix",
+      "status": "pass",
+      "evidence": {
+        "typesLine": 21,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 21,
+          "namespace": 1,
+          "name": "DBG_POC_TYPES",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 1
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 21,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_TYPES",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "values": {
+          "V_NUMBER": {
+            "name": "V_NUMBER",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "123.45",
+            "length": 6,
+            "elapsedMs": 1
+          },
+          "V_VARCHAR": {
+            "name": "V_VARCHAR",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "Ação çãõ",
+            "length": 8,
+            "elapsedMs": 1
+          },
+          "V_DATE": {
+            "name": "V_DATE",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "05-NOV-26",
+            "length": 9,
+            "elapsedMs": 1
+          },
+          "V_TIMESTAMP": {
+            "name": "V_TIMESTAMP",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "05-NOV-26 12.34.56.789000 PM",
+            "length": 28,
+            "elapsedMs": 0
+          },
+          "V_CLOB": {
+            "name": "V_CLOB",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "open=F, temp=T, length=5000, chunksize=32600, data=CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+            "length": 178,
+            "elapsedMs": 1
+          },
+          "V_BIGCLOB": {
+            "name": "V_BIGCLOB",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "open=F, temp=T, length=8000, chunksize=32600, data=DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+            "length": 178,
+            "elapsedMs": 0
+          },
+          "V_BLOB": {
+            "name": "V_BLOB",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "open=F, temp=T, length=5000, chunksize=32600, data=ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+            "length": 561,
+            "elapsedMs": 1
+          },
+          "V_RAW": {
+            "name": "V_RAW",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "deadbeef",
+            "length": 8,
+            "elapsedMs": 0
+          },
+          "V_BOOL": {
+            "name": "V_BOOL",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "TRUE",
+            "length": 4,
+            "elapsedMs": 1
+          },
+          "V_PLS": {
+            "name": "V_PLS",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "42",
+            "length": 2,
+            "elapsedMs": 0
+          },
+          "V_BF": {
+            "name": "V_BF",
+            "frame": 0,
+            "format": null,
+            "ret": 0,
+            "retName": "success",
+            "value": "3.1400001E+000",
+            "length": 14,
+            "elapsedMs": 1
+          },
+          "V_NULL": {
+            "name": "V_NULL",
+            "frame": 0,
+            "format": null,
+            "ret": 32,
+            "retName": "error_nullvalue",
+            "value": null,
+            "length": null,
+            "elapsedMs": 0
+          }
+        },
+        "dateFormatted": {
+          "name": "V_DATE",
+          "frame": 0,
+          "format": "YYYY-MM-DD",
+          "ret": 0,
+          "retName": "success",
+          "value": "2026-11-05",
+          "length": 10,
+          "elapsedMs": 1
+        },
+        "timestampFormatted": {
+          "name": "V_TIMESTAMP",
+          "frame": 0,
+          "format": "YYYY-MM-DD HH24:MI:SS.FF3",
+          "ret": 0,
+          "retName": "success",
+          "value": "05-NOV-26 12.34.56.789000 PM",
+          "length": 28,
+          "elapsedMs": 0
+        },
+        "missing": {
+          "name": "NAO_EXISTE",
+          "frame": 0,
+          "format": null,
+          "ret": 3,
+          "retName": "error_no_such_object",
+          "value": null,
+          "length": null,
+          "elapsedMs": 1
+        },
+        "badFrame": {
+          "name": "V_NUMBER",
+          "frame": 99,
+          "format": null,
+          "ret": 1,
+          "retName": "error_bogus_frame",
+          "value": null,
+          "length": null,
+          "elapsedMs": 0
+        },
+        "aborted": {
+          "elapsedMs": 2,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 1,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 0
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 3
+          }
+        ],
+        "elapsedMs": 25
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.575Z"
+    },
+    {
+      "fr": "FR-6",
+      "name": "function/boolean/out-binds",
+      "status": "pass",
+      "evidence": {
+        "functionReturn": 21,
+        "expectedFunctionReturn": 21,
+        "bindName": "qc_ret",
+        "specBindName": "__ret",
+        "specBindNameSupported": false,
+        "callProc": {
+          "out_p2": "in:depois do insert",
+          "out_p3": 9
+        },
+        "boolean": {
+          "in": 1,
+          "out": 0,
+          "expectedOut": 0
+        },
+        "rawBooleanBind": {
+          "ok": false,
+          "error": {
+            "message": "ORA-06550: line 1, column 13:\nPLS-00382: expression is of wrong type\nORA-06550: line 1, column 7:\nPL/SQL: Statement ignored\nHelp: https://docs.oracle.com/error-help/db/ora-06550/",
+            "code": "ORA-06550",
+            "errorNum": 6550,
+            "offset": 12
+          }
+        },
+        "elapsedMs": 10
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.615Z"
+    },
+    {
+      "fr": "FR-7",
+      "name": "print_backtrace",
+      "status": "pass",
+      "evidence": {
+        "breakpoints": [
+          {
+            "ret": 0,
+            "retName": "success",
+            "breakpoint": 0,
+            "line": 11,
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "elapsedMs": 1
+          },
+          {
+            "ret": 0,
+            "retName": "success",
+            "breakpoint": 0,
+            "line": 5,
+            "namespace": 2,
+            "name": "DBG_POC_PKG",
+            "owner": "QC_DEBUG_TEST",
+            "elapsedMs": 1
+          }
+        ],
+        "hitProc": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "hitInner": {
+          "ret": 0,
+          "retName": "success",
+          "line": 5,
+          "terminated": null,
+          "breakpoint": 2,
+          "stackDepth": 3,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 2,
+            "name": "DBG_POC_PKG",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 0
+        },
+        "stackDepth": 3,
+        "listing": " [Line 5]     l_dummy := l_dummy + 1; -- BREAKPOINT: pkg_inner_number\n[Line 12]   dbg_poc_pkg.inner(l_local);   -- STACK: pkg_inner_number\n<source not available>\n",
+        "table": {
+          "count": 3,
+          "listing": "1|||0|0|<hidden>\n2|QC_DEBUG_TEST|DBG_POC_PROC|12|7|\n3|QC_DEBUG_TEST|DBG_POC_PKG|5|11|INNER\n",
+          "frames": [
+            {
+              "index": 1,
+              "owner": "",
+              "name": "",
+              "line": 0,
+              "libunittype": 0,
+              "entrypoint": "<hidden>"
+            },
+            {
+              "index": 2,
+              "owner": "QC_DEBUG_TEST",
+              "name": "DBG_POC_PROC",
+              "line": 12,
+              "libunittype": 7,
+              "entrypoint": ""
+            },
+            {
+              "index": 3,
+              "owner": "QC_DEBUG_TEST",
+              "name": "DBG_POC_PKG",
+              "line": 5,
+              "libunittype": 11,
+              "entrypoint": "INNER"
+            }
+          ]
+        },
+        "frameProbe": {
+          "P_VALUE": {
+            "0": {
+              "name": "P_VALUE",
+              "frame": 0,
+              "format": null,
+              "ret": 0,
+              "retName": "success",
+              "value": "14",
+              "length": 2,
+              "elapsedMs": 1
+            },
+            "1": {
+              "name": "P_VALUE",
+              "frame": 1,
+              "format": null,
+              "ret": 2,
+              "retName": "error_no_debug_info",
+              "value": null,
+              "length": null,
+              "elapsedMs": 1
+            },
+            "2": {
+              "name": "P_VALUE",
+              "frame": 2,
+              "format": null,
+              "ret": 3,
+              "retName": "error_no_such_object",
+              "value": null,
+              "length": null,
+              "elapsedMs": 0
+            },
+            "3": {
+              "name": "P_VALUE",
+              "frame": 3,
+              "format": null,
+              "ret": 0,
+              "retName": "success",
+              "value": "14",
+              "length": 2,
+              "elapsedMs": 0
+            }
+          },
+          "L_LOCAL": {
+            "0": {
+              "name": "L_LOCAL",
+              "frame": 0,
+              "format": null,
+              "ret": 3,
+              "retName": "error_no_such_object",
+              "value": null,
+              "length": null,
+              "elapsedMs": 1
+            },
+            "1": {
+              "name": "L_LOCAL",
+              "frame": 1,
+              "format": null,
+              "ret": 2,
+              "retName": "error_no_debug_info",
+              "value": null,
+              "length": null,
+              "elapsedMs": 0
+            },
+            "2": {
+              "name": "L_LOCAL",
+              "frame": 2,
+              "format": null,
+              "ret": 0,
+              "retName": "success",
+              "value": "14",
+              "length": 2,
+              "elapsedMs": 1
+            },
+            "3": {
+              "name": "L_LOCAL",
+              "frame": 3,
+              "format": null,
+              "ret": 3,
+              "retName": "error_no_such_object",
+              "value": null,
+              "length": null,
+              "elapsedMs": 0
+            }
+          },
+          "P1": {
+            "0": {
+              "name": "P1",
+              "frame": 0,
+              "format": null,
+              "ret": 3,
+              "retName": "error_no_such_object",
+              "value": null,
+              "length": null,
+              "elapsedMs": 0
+            },
+            "1": {
+              "name": "P1",
+              "frame": 1,
+              "format": null,
+              "ret": 2,
+              "retName": "error_no_debug_info",
+              "value": null,
+              "length": null,
+              "elapsedMs": 1
+            },
+            "2": {
+              "name": "P1",
+              "frame": 2,
+              "format": null,
+              "ret": 0,
+              "retName": "success",
+              "value": "7",
+              "length": 1,
+              "elapsedMs": 0
+            },
+            "3": {
+              "name": "P1",
+              "frame": 3,
+              "format": null,
+              "ret": 3,
+              "retName": "error_no_such_object",
+              "value": null,
+              "length": null,
+              "elapsedMs": 0
+            }
+          }
+        },
+        "aborted": {
+          "elapsedMs": 1,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 0
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 2,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 5
+          }
+        ],
+        "elapsedMs": 27
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.703Z"
+    },
+    {
+      "fr": "FR-8",
+      "name": "breakpoint deferred",
+      "status": "pass",
+      "evidence": {
+        "deferred": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 0,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 0
+        },
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "illegalLine": {
+          "ret": 12,
+          "retName": "error_illegal_line",
+          "breakpoint": 0,
+          "line": 999,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 1
+        },
+        "aborted": {
+          "elapsedMs": 2,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 0
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 1,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 0
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 4
+          }
+        ],
+        "elapsedMs": 13
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:36.774Z"
+    },
+    {
+      "fr": "FR-9",
+      "name": "stop suspenso/abort",
+      "status": "pass",
+      "evidence": {
+        "procLine": 11,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 1
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "abort": {
+          "elapsedMs": 1,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 0
+          },
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "dml": {
+          "before": 0,
+          "atBreakpoint": 0,
+          "afterAbort": 0,
+          "afterClose": 0
+        },
+        "taddrAfterAbort": null,
+        "close": {
+          "closed": true,
+          "timedOut": false,
+          "error": null,
+          "elapsedMs": 2
+        },
+        "sessionGone": {
+          "gone": true,
+          "elapsedMs": 5
+        },
+        "teardown": [
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": false,
+            "timedOut": false,
+            "error": {
+              "message": "NJS-003: invalid or closed connection",
+              "code": "NJS-003",
+              "errorNum": null,
+              "offset": null
+            },
+            "elapsedMs": 0
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 2
+          }
+        ],
+        "elapsedMs": 524
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:37.359Z"
+    },
+    {
+      "fr": "FR-10",
+      "name": "stop rodando/break",
+      "status": "pass",
+      "evidence": {
+        "targetBreak": {
+          "which": "target",
+          "sleepSeconds": 5,
+          "breakElapsedMs": 1,
+          "contElapsedMs": 5002,
+          "breakCancelledContinue": false,
+          "breakResult": {
+            "ok": true
+          },
+          "continueResult": {
+            "ok": true,
+            "runInfo": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 5002
+            }
+          },
+          "targetRun": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-01013: user requested cancel of current operation\nHelp: https://docs.oracle.com/error-help/db/ora-01013/",
+                "code": "ORA-01013",
+                "errorNum": 1013,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          },
+          "closeTarget": {
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          "closeSupervisor": {
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          "targetSessionGone": {
+            "gone": true,
+            "elapsedMs": 1
+          },
+          "supervisorSessionGone": {
+            "gone": true,
+            "elapsedMs": 1
+          }
+        },
+        "supervisorBreak": {
+          "which": "supervisor",
+          "sleepSeconds": 5,
+          "breakElapsedMs": 0,
+          "contElapsedMs": 5003,
+          "breakCancelledContinue": false,
+          "breakResult": {
+            "ok": true
+          },
+          "continueResult": {
+            "ok": false,
+            "error": {
+              "message": "CONTINUE: ORA-01013: user requested cancel of current operation\nHelp: https://docs.oracle.com/error-help/db/ora-01013/",
+              "code": null,
+              "errorNum": null,
+              "offset": null
+            }
+          },
+          "targetRun": {
+            "ok": true,
+            "value": {
+              "ok": true
+            },
+            "elapsedMs": 0
+          },
+          "closeTarget": {
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          "closeSupervisor": {
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          "targetSessionGone": {
+            "gone": true,
+            "elapsedMs": 1
+          },
+          "supervisorSessionGone": {
+            "gone": true,
+            "elapsedMs": 1
+          }
+        },
+        "elapsedMs": 10152
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:47.513Z"
+    },
+    {
+      "fr": "FR-11",
+      "name": "DEBUG_OFF -> DETACH",
+      "status": "pass",
+      "evidence": {
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 3
+        },
+        "aborted": {
+          "elapsedMs": 1,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 0
+          }
+        },
+        "off": {
+          "elapsedMs": 2,
+          "event": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 0,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 1,
+            "reason": 2,
+            "reasonName": "reason_interpreter_starting",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "run": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "drainError": null,
+          "debugOff": {
+            "ok": true,
+            "value": {
+              "ok": true
+            },
+            "elapsedMs": 0
+          }
+        },
+        "targetUsable": true,
+        "detach": {
+          "ok": true,
+          "error": null,
+          "elapsedMs": 0
+        },
+        "targetGoneBeforeClose": true,
+        "closeTarget": {
+          "closed": true,
+          "timedOut": false,
+          "error": null,
+          "elapsedMs": 2
+        },
+        "closeSupervisor": {
+          "closed": true,
+          "timedOut": false,
+          "error": null,
+          "elapsedMs": 1
+        },
+        "targetGoneAfterClose": {
+          "gone": true,
+          "elapsedMs": 1
+        },
+        "elapsedMs": 15
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:47.598Z"
+    },
+    {
+      "fr": "FR-11",
+      "name": "DETACH primeiro (perigo)",
+      "status": "pass",
+      "evidence": {
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "detachFirst": {
+          "ok": true,
+          "error": null,
+          "elapsedMs": 1
+        },
+        "targetPendingWhileDetached": true,
+        "stateAfterDetach": {
+          "SID": 49,
+          "SERIAL#": 55923,
+          "STATUS": "ACTIVE",
+          "STATE": "WAITING",
+          "EVENT": "pipe get",
+          "WAIT_CLASS": "Idle",
+          "SECONDS_IN_WAIT": 1,
+          "CLIENT_IDENTIFIER": "qc-poc-target-fr11b-mw5j1tp7-i19o6g"
+        },
+        "reattach": {
+          "id": "0031DA7300013byrnbkFLlY5R1o2PT9puMr1a784yhhZgAN/uZn1tCQ=",
+          "elapsedMs": 1
+        },
+        "rescue": {
+          "ret": null,
+          "retName": null,
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": null,
+          "reason": null,
+          "reasonName": null,
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "targetAfterRescue": {
+          "ok": true,
+          "elapsedMs": 0,
+          "noRun": true
+        },
+        "closeTarget": {
+          "closed": false,
+          "timedOut": true,
+          "error": null,
+          "elapsedMs": 6004
+        },
+        "closeSupervisor": {
+          "closed": true,
+          "timedOut": false,
+          "error": null,
+          "elapsedMs": 1
+        },
+        "closeSup2": {
+          "closed": true,
+          "timedOut": false,
+          "error": null,
+          "elapsedMs": 1
+        },
+        "targetGoneAfterClose": {
+          "gone": false,
+          "elapsedMs": 3016
+        },
+        "targetOrphaned": true,
+        "elapsedMs": 9566
+      },
+      "error": null,
+      "at": "2026-11-06T22:09:57.237Z"
+    },
+    {
+      "fr": "FR-12",
+      "name": "OER 1403/6510",
+      "status": "pass",
+      "evidence": {
+        "set1403": {
+          "ret": 0,
+          "retName": "success",
+          "elapsedMs": 3,
+          "oer": 1403
+        },
+        "hit1403": {
+          "ret": 0,
+          "retName": "success",
+          "line": 4,
+          "terminated": null,
+          "breakpoint": 0,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 26,
+          "reasonName": "reason_oer_breakpoint",
+          "oer": 1403,
+          "sqlcode": 100,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_ERR",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 7
+        },
+        "delete1403": {
+          "ret": 0,
+          "retName": "success",
+          "elapsedMs": 2,
+          "oer": 1403
+        },
+        "finish1403": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "target1403": {
+          "ok": true,
+          "value": {
+            "ok": false,
+            "error": {
+              "message": "ORA-01403: no data found\nORA-06512: at \"QC_DEBUG_TEST.DBG_POC_ERR\", line 4\nORA-06512: at line 1\nHelp: https://docs.oracle.com/error-help/db/ora-01403/",
+              "code": "ORA-01403",
+              "errorNum": 1403,
+              "offset": 0
+            }
+          },
+          "elapsedMs": 1
+        },
+        "breakException": {
+          "hit": {
+            "ret": 0,
+            "retName": "success",
+            "line": 4,
+            "terminated": null,
+            "breakpoint": 0,
+            "stackDepth": 2,
+            "interpreterDepth": null,
+            "reason": 11,
+            "reasonName": "reason_exception",
+            "oer": 1403,
+            "sqlcode": 100,
+            "program": {
+              "namespace": 1,
+              "name": "DBG_POC_ERR",
+              "owner": "QC_DEBUG_TEST",
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "finish": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 0
+          }
+        },
+        "noStop": {
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-01403: no data found\nORA-06512: at \"QC_DEBUG_TEST.DBG_POC_ERR\", line 4\nORA-06512: at line 1\nHelp: https://docs.oracle.com/error-help/db/ora-01403/",
+                "code": "ORA-01403",
+                "errorNum": 1403,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 0
+          }
+        },
+        "userOer": {
+          "set": {
+            "ret": 0,
+            "retName": "success",
+            "elapsedMs": 1,
+            "oer": 6510
+          },
+          "hit": {
+            "ret": 0,
+            "retName": "success",
+            "line": 4,
+            "terminated": null,
+            "breakpoint": 0,
+            "stackDepth": 2,
+            "interpreterDepth": null,
+            "reason": 26,
+            "reasonName": "reason_oer_breakpoint",
+            "oer": 6510,
+            "sqlcode": 1,
+            "program": {
+              "namespace": 1,
+              "name": "DBG_POC_ERR_USER",
+              "owner": "QC_DEBUG_TEST",
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 2
+          },
+          "delete": {
+            "ret": 0,
+            "retName": "success",
+            "elapsedMs": 0,
+            "oer": 6510
+          },
+          "abort": {
+            "elapsedMs": 2,
+            "runInfo": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "error": null,
+            "target": {
+              "ok": true,
+              "value": {
+                "ok": false,
+                "error": {
+                  "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                  "code": "ORA-06543",
+                  "errorNum": 6543,
+                  "offset": 0
+                }
+              },
+              "elapsedMs": 1
+            }
+          }
+        },
+        "mapping": {
+          "1403": 100,
+          "6510": 1,
+          "other": "negativo"
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 1,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 0
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 4
+          }
+        ],
+        "elapsedMs": 37
+      },
+      "error": null,
+      "at": "2026-11-06T22:10:03.352Z"
+    },
+    {
+      "fr": "FR-13",
+      "name": "taddr/transacao aberta",
+      "status": "pass",
+      "evidence": {
+        "procLine": 11,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 1
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "taddr": "000000007CD9AE10",
+        "taddrRawType": "String",
+        "saddr": "000000007F7BB870",
+        "txAddr": "000000007CD9AE10",
+        "txSesAddr": "000000007F7BB870",
+        "txAddrRawType": "Buffer",
+        "joins": {
+          "t.addr = s.taddr": 1,
+          "t.ses_addr = s.saddr": 1,
+          "t.ses_addr = s.taddr (PRD)": 0
+        },
+        "observerTransactionRows": 1,
+        "vOpenTransactionExists": false,
+        "aborted": {
+          "elapsedMs": 2,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "rollback": {
+          "ok": true,
+          "label": "ROLLBACK",
+          "rowsAffected": 0,
+          "elapsedMs": 1
+        },
+        "taddrAfterRollback": null,
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 2,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 5
+          }
+        ],
+        "elapsedMs": 78
+      },
+      "error": null,
+      "at": "2026-11-06T22:10:03.503Z"
+    },
+    {
+      "fr": "FR-14",
+      "name": "compile debug por tipo",
+      "status": "pass",
+      "evidence": {
+        "original": {
+          "plsql_debug": {
+            "value": "FALSE",
+            "isDefault": "TRUE"
+          },
+          "plsql_optimize_level": {
+            "value": "2",
+            "isDefault": "TRUE"
+          }
+        },
+        "results": {
+          "alter session plsql_debug=true": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          "alter session plsql_optimize_level=1": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          "alter procedure dbg_poc_proc compile debug": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 53
+          },
+          "alter package compile body debug": {
+            "ok": false,
+            "error": {
+              "message": "ORA-00933: SQL command not properly ended\nHelp: https://docs.oracle.com/error-help/db/ora-00933/",
+              "code": "ORA-00933",
+              "errorNum": 933,
+              "offset": 39
+            }
+          },
+          "alter package compile body plsql_debug=true": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 9
+          },
+          "alter package compile debug (spec)": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 24
+          },
+          "create or replace procedure dbg_poc_compile_probe": {
+            "ok": true,
+            "error": null,
+            "elapsedMs": 12
+          },
+          "settingsAfterCreate": [
+            {
+              "NAME": "DBG_POC_COMPILE_PROBE",
+              "TYPE": "PROCEDURE",
+              "PLSQL_DEBUG": "TRUE",
+              "PLSQL_OPTIMIZE_LEVEL": 1
+            }
+          ],
+          "restore": {
+            "debug": {
+              "ok": true,
+              "error": null
+            },
+            "optimize": {
+              "ok": true,
+              "error": null
+            }
+          }
+        },
+        "after": {
+          "plsql_debug": {
+            "value": "FALSE",
+            "isDefault": "TRUE"
+          },
+          "plsql_optimize_level": {
+            "value": "2",
+            "isDefault": "TRUE"
+          }
+        },
+        "equivalentForBodyDebug": "alter package ... compile body plsql_debug=true plsql_optimize_level=1",
+        "elapsedMs": 203
+      },
+      "error": null,
+      "at": "2026-11-06T22:10:03.734Z"
+    },
+    {
+      "fr": "FR-15",
+      "name": "timeout continue_on_timeout + DEBUG_OFF",
+      "status": "pass",
+      "evidence": {
+        "setReturn": 5,
+        "setOnTargetReturn": 5,
+        "getReturn": 5,
+        "behaviour": {
+          "behaviour": 1,
+          "elapsedMs": 0
+        },
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 1
+        },
+        "secondSynchronize": {
+          "ret": 31,
+          "retName": "error_timeout",
+          "line": null,
+          "terminated": null,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": null,
+          "reason": null,
+          "reasonName": null,
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 5001
+        },
+        "elapsedMs": 13012,
+        "runningAfterTimeout": true,
+        "stateAfterTimeout": {
+          "SID": 52,
+          "SERIAL#": 27262,
+          "STATUS": "ACTIVE",
+          "STATE": "WAITING",
+          "EVENT": "PL/SQL lock timer",
+          "WAIT_CLASS": "Idle",
+          "SECONDS_IN_WAIT": 0,
+          "CLIENT_IDENTIFIER": "qc-poc-target-fr15a-mw5j1tp7-i19o6g"
+        },
+        "debugOffDrain": {
+          "elapsedMs": 8001,
+          "event": {
+            "ret": 31,
+            "retName": "error_timeout",
+            "line": null,
+            "terminated": null,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": null,
+            "reason": null,
+            "reasonName": null,
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 5002
+          },
+          "run": {
+            "ret": 28,
+            "retName": "error_exception",
+            "line": null,
+            "terminated": null,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": null,
+            "reason": null,
+            "reasonName": null,
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 2999
+          },
+          "drainError": null,
+          "debugOff": {
+            "ok": true,
+            "value": {
+              "ok": true
+            },
+            "elapsedMs": 0
+          }
+        },
+        "targetDone": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 0
+        },
+        "teardown": [
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 3
+          }
+        ]
+      },
+      "error": null,
+      "at": "2026-11-06T22:10:16.804Z"
+    },
+    {
+      "fr": "FR-15",
+      "name": "timeout nodebug_on_timeout",
+      "status": "pass",
+      "evidence": {
+        "setReturn": 5,
+        "setOnTargetReturn": 5,
+        "behaviour": {
+          "behaviour": 2,
+          "elapsedMs": 1
+        },
+        "entry": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 0,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 1,
+          "reason": 2,
+          "reasonName": "reason_interpreter_starting",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 2
+        },
+        "afterTimeout": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 5001
+        },
+        "elapsedMs": 13014,
+        "targetDone": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 8000
+        },
+        "debugOffAfterTimeout": {
+          "ok": true,
+          "error": null,
+          "elapsedMs": 1
+        },
+        "teardown": [
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 5
+          }
+        ]
+      },
+      "error": null,
+      "at": "2026-11-06T22:10:29.887Z"
+    },
+    {
+      "fr": "FR-15",
+      "name": "callTimeout=0 + CONTINUE longo",
+      "status": "pass",
+      "evidence": {
+        "longSleepSeconds": 65,
+        "setLongTimeout": 125,
+        "setTargetLongTimeout": 125,
+        "continueElapsedMs": 65002,
+        "runInfo": {
+          "ret": 0,
+          "retName": "success",
+          "line": null,
+          "terminated": 1,
+          "breakpoint": null,
+          "stackDepth": null,
+          "interpreterDepth": 0,
+          "reason": 25,
+          "reasonName": "reason_knl_exit",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": null,
+            "name": null,
+            "owner": null,
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 65002
+        },
+        "targetDone": {
+          "ok": true,
+          "value": {
+            "ok": true
+          },
+          "elapsedMs": 0
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 3,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 6
+          }
+        ],
+        "elapsedMs": 65014
+      },
+      "error": null,
+      "at": "2026-11-06T22:11:34.975Z"
+    },
+    {
+      "fr": "FR-16",
+      "name": "debug execute/dbms_output",
+      "status": "pass",
+      "evidence": {
+        "procLine": 11,
+        "breakpoint": {
+          "ret": 0,
+          "retName": "success",
+          "breakpoint": 1,
+          "line": 11,
+          "namespace": 1,
+          "name": "DBG_POC_PROC",
+          "owner": "QC_DEBUG_TEST",
+          "elapsedMs": 2
+        },
+        "hit": {
+          "ret": 0,
+          "retName": "success",
+          "line": 11,
+          "terminated": null,
+          "breakpoint": 1,
+          "stackDepth": 2,
+          "interpreterDepth": null,
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "oer": null,
+          "sqlcode": null,
+          "program": {
+            "namespace": 1,
+            "name": "DBG_POC_PROC",
+            "owner": "QC_DEBUG_TEST",
+            "dblink": null,
+            "line": null,
+            "libunittype": null,
+            "entrypoint": null
+          },
+          "elapsedMs": 4
+        },
+        "simple": {
+          "errm": null,
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 2
+        },
+        "sqlNoBind": {
+          "errm": null,
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 0
+        },
+        "putLine": {
+          "errm": null,
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 1
+        },
+        "drain": {
+          "errm": null,
+          "count": 2,
+          "listing": "[1]0\n[2]dbg_poc_proc: antes do breakpoint\n",
+          "elapsedMs": 3
+        },
+        "exists": {
+          "errm": null,
+          "count": 1,
+          "listing": "[1]1\n",
+          "elapsedMs": 1
+        },
+        "extendBind": {
+          "errm": "ORA-01008: not all variables bound",
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 1
+        },
+        "scalarBind": {
+          "errm": "ORA-06550: line 1, column 13:\nPLS-00382: expression is of wrong type",
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 3
+        },
+        "sqlWithBind": {
+          "errm": "ORA-01006: bind variable does not exist",
+          "count": 0,
+          "listing": null,
+          "elapsedMs": 1
+        },
+        "aborted": {
+          "elapsedMs": 2,
+          "runInfo": {
+            "ret": 0,
+            "retName": "success",
+            "line": null,
+            "terminated": 1,
+            "breakpoint": null,
+            "stackDepth": null,
+            "interpreterDepth": 0,
+            "reason": 25,
+            "reasonName": "reason_knl_exit",
+            "oer": null,
+            "sqlcode": null,
+            "program": {
+              "namespace": null,
+              "name": null,
+              "owner": null,
+              "dblink": null,
+              "line": null,
+              "libunittype": null,
+              "entrypoint": null
+            },
+            "elapsedMs": 1
+          },
+          "error": null,
+          "target": {
+            "ok": true,
+            "value": {
+              "ok": false,
+              "error": {
+                "message": "ORA-06543: PL/SQL: execution error - execution aborted\nHelp: https://docs.oracle.com/error-help/db/ora-06543/",
+                "code": "ORA-06543",
+                "errorNum": 6543,
+                "offset": 0
+              }
+            },
+            "elapsedMs": 1
+          }
+        },
+        "teardown": [
+          {
+            "step": "DEBUG_OFF+drain",
+            "elapsedMs": 2,
+            "event": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 0,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 1,
+              "reason": 2,
+              "reasonName": "reason_interpreter_starting",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "run": {
+              "ret": 0,
+              "retName": "success",
+              "line": null,
+              "terminated": 1,
+              "breakpoint": null,
+              "stackDepth": null,
+              "interpreterDepth": 0,
+              "reason": 25,
+              "reasonName": "reason_knl_exit",
+              "oer": null,
+              "sqlcode": null,
+              "program": {
+                "namespace": null,
+                "name": null,
+                "owner": null,
+                "dblink": null,
+                "line": null,
+                "libunittype": null,
+                "entrypoint": null
+              },
+              "elapsedMs": 1
+            },
+            "drainError": null,
+            "debugOff": {
+              "ok": true,
+              "value": {
+                "ok": true
+              },
+              "elapsedMs": 0
+            }
+          },
+          {
+            "step": "DETACH_SESSION",
+            "ok": true,
+            "error": null,
+            "elapsedMs": 0
+          },
+          {
+            "step": "close target",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 2
+          },
+          {
+            "step": "close supervisor",
+            "closed": true,
+            "timedOut": false,
+            "error": null,
+            "elapsedMs": 1
+          },
+          {
+            "step": "teardown total",
+            "elapsedMs": 5
+          }
+        ],
+        "elapsedMs": 33
+      },
+      "error": null,
+      "at": "2026-11-06T22:11:35.083Z"
+    }
+  ]
+}

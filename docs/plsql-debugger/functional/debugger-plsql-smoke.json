@@ -1,0 +1,387 @@
+{
+  "runId": "mwi679vg-6iy301",
+  "startedAt": "2026-11-15T18:30:53.116Z",
+  "finishedAt": "2026-11-15T18:30:56.033Z",
+  "config": {
+    "user": "qc_debug_test",
+    "connectString": "127.0.0.1:1521/XEPDB1"
+  },
+  "environment": {
+    "node": "v26.10.0",
+    "oracledb": "6.10.0",
+    "thin": false
+  },
+  "checks": [
+    {
+      "name": "setup: objetos dbg_smoke_*",
+      "status": "pass",
+      "evidence": {
+        "objects": 13
+      },
+      "elapsedMs": 148
+    },
+    {
+      "name": "setup: log limpo",
+      "status": "pass",
+      "evidence": {
+        "rows": 0
+      },
+      "elapsedMs": 7
+    },
+    {
+      "name": "preflight DBMS_DEBUG",
+      "status": "pass",
+      "evidence": {
+        "probe": "2.5",
+        "debugInfo": "yes",
+        "optimizeLevel": 1
+      },
+      "elapsedMs": 174
+    },
+    {
+      "name": "compile debug (proc/pkg/err/types)",
+      "status": "pass",
+      "evidence": {
+        "targets": 10
+      },
+      "elapsedMs": 574
+    },
+    {
+      "name": "start/continue/stepOver/stepInto + variáveis + pilha",
+      "status": "pass",
+      "evidence": {
+        "procLine": 10,
+        "innerLine": 5,
+        "stepInto": {
+          "reason": 6,
+          "reasonName": "reason_enter",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_PKG",
+          "line": 2,
+          "terminated": null,
+          "oer": null
+        },
+        "variables": {
+          "P_VALUE": {
+            "status": "success",
+            "present": true
+          },
+          "L_TOTAL": {
+            "status": "success",
+            "present": true
+          }
+        },
+        "backtrace": {
+          "source": "table",
+          "frames": [
+            "<hidden>",
+            "DBG_SMOKE_PROC",
+            "DBG_SMOKE_PKG"
+          ]
+        }
+      },
+      "elapsedMs": 142
+    },
+    {
+      "name": "stop suspenso: TADDR aberto, rollback e 0 sessões",
+      "status": "pass",
+      "evidence": {
+        "taddr": true,
+        "stopped": {
+          "ok": true,
+          "aborted": true,
+          "targetClosed": true,
+          "supervisorClosed": true
+        },
+        "rows": 0,
+        "sessions": 0
+      },
+      "elapsedMs": 18
+    },
+    {
+      "name": "params: overloads reais via ALL_ARGUMENTS (INNER NUMBER/VARCHAR2)",
+      "status": "pass",
+      "evidence": {
+        "overloads": 2,
+        "types": [
+          "NUMBER",
+          "VARCHAR2"
+        ]
+      },
+      "elapsedMs": 447
+    },
+    {
+      "name": "function: breakpoint no corpo e returnValue",
+      "status": "pass",
+      "evidence": {
+        "hit": {
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_FUNC",
+          "line": 4,
+          "terminated": null,
+          "oer": null
+        },
+        "returnValue": 21
+      },
+      "elapsedMs": 82
+    },
+    {
+      "name": "package: overload VARCHAR2 executa e para no corpo",
+      "status": "pass",
+      "evidence": {
+        "hit": {
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_PKG",
+          "line": 11,
+          "terminated": null,
+          "oer": null
+        },
+        "variables": {
+          "P_VALUE": {
+            "status": "success",
+            "present": true
+          },
+          "L_TEXT": {
+            "status": "success",
+            "present": true
+          }
+        }
+      },
+      "elapsedMs": 70
+    },
+    {
+      "name": "BOOLEAN IN/OUT via DIUTIL: TRUE -> FALSE",
+      "status": "pass",
+      "evidence": {
+        "hit": {
+          "reason": 3,
+          "reasonName": "reason_breakpoint",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_PKG",
+          "line": 23,
+          "terminated": null,
+          "oer": null
+        },
+        "before": {
+          "P_IN": {
+            "status": "success",
+            "present": true
+          },
+          "P_OUT": {
+            "status": "error_nullvalue",
+            "present": false
+          }
+        },
+        "after": {
+          "P_OUT": {
+            "status": "success",
+            "present": true
+          }
+        }
+      },
+      "elapsedMs": 82
+    },
+    {
+      "name": "stepOut: volta ao chamador na linha seguinte à chamada",
+      "status": "pass",
+      "evidence": {
+        "entered": {
+          "reason": 6,
+          "reasonName": "reason_enter",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_PKG",
+          "line": 2,
+          "terminated": null,
+          "oer": null
+        },
+        "stepOut": {
+          "reason": 8,
+          "reasonName": "reason_finish",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_CALLER",
+          "line": 6,
+          "terminated": null,
+          "oer": null
+        },
+        "callerAfterLine": 6
+      },
+      "elapsedMs": 78
+    },
+    {
+      "name": "stepInto dependência sem debug info: Start compila com debug",
+      "status": "pass",
+      "evidence": {
+        "before": {
+          "debug": "FALSE",
+          "optimize": 2
+        },
+        "after": {
+          "debug": "TRUE",
+          "optimize": 1
+        },
+        "compiled": [
+          {
+            "owner": "QC_DEBUG_TEST",
+            "name": "DBG_SMOKE_CHILD_NODEBUG",
+            "type": "PROCEDURE"
+          }
+        ],
+        "stepInto": {
+          "reason": 6,
+          "reasonName": "reason_enter",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_CHILD_NODEBUG",
+          "line": 1,
+          "terminated": null,
+          "oer": null
+        }
+      },
+      "elapsedMs": 307
+    },
+    {
+      "name": "skip externo real: Step Into em QC_DEBUG_EXT é ignorado",
+      "status": "pass",
+      "evidence": {
+        "skippedExternal": {
+          "owner": "QC_DEBUG_EXT",
+          "unit": "EXT_PROC"
+        },
+        "resumed": {
+          "reason": 9,
+          "reasonName": "reason_line",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_EXTERNAL",
+          "line": 5,
+          "terminated": null,
+          "oer": null
+        }
+      },
+      "elapsedMs": 78
+    },
+    {
+      "name": "OER 1403: reason 26 + máscara 46 + remoção",
+      "status": "pass",
+      "evidence": {
+        "hit": {
+          "reason": 26,
+          "reasonName": "reason_oer_breakpoint",
+          "owner": "QC_DEBUG_TEST",
+          "unit": "DBG_SMOKE_ERR",
+          "line": 4,
+          "terminated": null,
+          "oer": 1403
+        },
+        "removed": [],
+        "finish": "ended"
+      },
+      "elapsedMs": 76
+    },
+    {
+      "name": "matriz P5: BOOLEAN/RAW/CLOB/BLOB/TIMESTAMP",
+      "status": "pass",
+      "evidence": {
+        "statuses": {
+          "V_NUMBER": {
+            "status": "success",
+            "present": true
+          },
+          "V_VARCHAR": {
+            "status": "success",
+            "present": true
+          },
+          "V_DATE": {
+            "status": "success",
+            "present": true
+          },
+          "V_TIMESTAMP": {
+            "status": "success",
+            "present": true
+          },
+          "V_INTERVAL": {
+            "status": "success",
+            "present": true
+          },
+          "V_ROWID": {
+            "status": "success",
+            "present": true
+          },
+          "V_CLOB": {
+            "status": "success",
+            "present": true
+          },
+          "V_BLOB": {
+            "status": "success",
+            "present": true
+          },
+          "V_RAW": {
+            "status": "success",
+            "present": true
+          },
+          "V_BOOL": {
+            "status": "success",
+            "present": true
+          },
+          "V_NULL": {
+            "status": "error_nullvalue",
+            "present": false
+          }
+        },
+        "matrix": [
+          "BOOLEAN",
+          "RAW",
+          "CLOB",
+          "BLOB",
+          "TIMESTAMP",
+          "INTERVAL",
+          "ROWID",
+          "NULL"
+        ]
+      },
+      "elapsedMs": 82
+    },
+    {
+      "name": "entrada RAW/BLOB em hex (X'...'/0x...)",
+      "status": "pass",
+      "evidence": {
+        "statuses": {
+          "P_RAW": {
+            "status": "success",
+            "present": true
+          },
+          "P_BLOB": {
+            "status": "success",
+            "present": true
+          }
+        },
+        "matrix": [
+          "RAW IN",
+          "BLOB IN"
+        ]
+      },
+      "elapsedMs": 75
+    },
+    {
+      "name": "teto de 3 debugs: 4º start devolve E_DEBUG_LIMIT",
+      "status": "pass",
+      "evidence": {
+        "code": "E_DEBUG_LIMIT",
+        "active": 3
+      },
+      "elapsedMs": 215
+    },
+    {
+      "name": "0 sessões octobase:debug-% no fim",
+      "status": "pass",
+      "evidence": {
+        "sessions": 0
+      },
+      "elapsedMs": 0
+    }
+  ],
+  "log": [],
+  "ok": true
+}

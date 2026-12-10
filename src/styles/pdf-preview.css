@@ -1,0 +1,312 @@
+/* Viewer de PDF escopado em .pdf-preview. As regras de layout do PDF.js
+   (pdfViewer/page/textLayer) foram reduzidas e prefixadas para não colidir
+   com o CSS global do app, especialmente .dialog. Fonte: pdfjs-dist 4.10.38,
+   licença Apache 2.0 (Mozilla Foundation). */
+
+.pdf-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: min(62vh, 620px);
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-control);
+  background: var(--surface-input);
+}
+
+.pdf-preview__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-solid);
+}
+
+.pdf-preview__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pdf-preview__group--end {
+  margin-left: auto;
+  gap: 4px;
+}
+
+.pdf-preview__nav {
+  padding-inline: 5px;
+}
+
+.pdf-preview__chevron-prev {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+.pdf-preview__page-input {
+  box-sizing: border-box;
+  width: 38px;
+  padding: 3px 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  text-align: center;
+  outline: none;
+}
+
+.pdf-preview__page-input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.pdf-preview__page-total,
+.pdf-preview__zoom,
+.pdf-preview__search-status {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+
+.pdf-preview__zoom {
+  min-width: 42px;
+  text-align: center;
+}
+
+.pdf-preview__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pdf-preview__search-input {
+  box-sizing: border-box;
+  width: 160px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  outline: none;
+}
+
+.pdf-preview__search-input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.pdf-preview__search-status {
+  min-width: 34px;
+  text-align: center;
+}
+
+.pdf-preview__view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.pdf-preview__viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 20% 0%, rgb(255 255 255 / 0.03), transparent 42%),
+    var(--surface-input);
+}
+
+.pdf-preview .pdfViewer {
+  --scale-factor: 1;
+  --page-bg-color: #fff;
+  padding: 12px 0 24px;
+  text-align: center;
+}
+
+.pdf-preview .pdfViewer .page {
+  position: relative;
+  direction: ltr;
+  margin: 0 auto 12px;
+  overflow: visible;
+  border: 1px solid var(--border-soft);
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+}
+
+.pdf-preview .pdfViewer .canvasWrapper {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf-preview .pdfViewer .canvasWrapper canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  contain: content;
+}
+
+.pdf-preview .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+}
+
+.pdf-preview .textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-preview .textLayer .highlight {
+  --highlight-bg-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  --highlight-selected-bg-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  margin: -1px;
+  padding: 1px;
+  border-radius: 3px;
+  background-color: var(--highlight-bg-color);
+}
+
+.pdf-preview .textLayer .highlight.selected {
+  background-color: var(--highlight-selected-bg-color);
+}
+
+.pdf-preview .textLayer ::selection {
+  background: var(--accent-soft);
+}
+
+.pdf-preview .textLayer .endOfContent {
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  display: block;
+  cursor: default;
+  user-select: none;
+}
+
+.pdf-preview .textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+.pdf-preview__state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-solid) 86%, transparent);
+  text-align: center;
+  font-size: var(--fs-small);
+}
+
+.pdf-preview__state--error {
+  color: var(--danger, var(--warn));
+}
+
+.pdf-preview__password {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.pdf-preview__password p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.pdf-preview__password input {
+  box-sizing: border-box;
+  width: min(280px, 100%);
+  padding: 7px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.pdf-preview__password input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.pdf-preview__password-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pdf-preview__print-status {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+
+.pdf-preview__notice {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--warn-soft, color-mix(in srgb, var(--warn) 14%, transparent));
+  color: var(--warn);
+  font-size: var(--fs-small);
+}
+
+/* Impressão: subtree fora do #root, visível somente no @media print. */
+.pdf-print-root {
+  display: none;
+}
+
+@media print {
+  body.pdf-printing > :not(.pdf-print-root) {
+    display: none !important;
+  }
+
+  body.pdf-printing .pdf-print-root {
+    display: block !important;
+    background: #fff;
+  }
+
+  body.pdf-printing .pdf-print-root img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  body.pdf-printing .pdf-print-root img:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+}

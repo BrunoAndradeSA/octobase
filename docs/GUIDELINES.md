@@ -1,0 +1,170 @@
+# Diretrizes de produto — OctoBase
+
+Documento vivo de invariantes e decisões do OctoBase. Leia antes de alterar
+comportamento da IDE. Mudanças que se afastem destas regras devem registrar o
+motivo aqui.
+
+## 1. Invariantes
+
+### 1.1 Sessão e transação por aba
+
+- Cada aba de SQL, Program Window ou execução carrega explicitamente
+  `connectionId` e `sessionId`.
+- `commit` e `rollback` agem na sessão da aba ativa; nunca em uma conexão global
+  implícita.
+- Fechar aba ou aplicação com transação aberta oferece **Commit / Rollback /
+  Ask** (default: perguntar).
+- **Break** cancela a execução da aba sem destruir a sessão. **Kill** é uma ação
+  separada, privilegiada e explícita.
+
+### 1.2 Execução de SQL
+
+- O splitter de statements é **stateful**: strings, comentários de linha/bloco,
+  `q'[...]'`, blocos `begin/end`, `/` isolado e `;` dentro de strings não
+  separam.
+- `END IF`, `END LOOP` e `END CASE` não fecham blocos; expressões
+  `CASE ... END` são tratadas separadamente.
+- Cada execução produz um resultado independente, com SQL, linha inicial,
+  status, result sets, estatísticas, erro e timestamps.
+- Statements múltiplos geram **abas de resultado separadas**.
+- Executar seleção, statement sob o cursor ou script inteiro são modos
+  explícitos.
+- Toda execução é cancelável; a UI não congela enquanto o driver trabalha.
+- A paginação é **server-side**: o cursor permanece na sessão da aba, entrega
+  páginas de 200 linhas e é fechado ao reexecutar, terminar, falhar ou fechar a
+  aba.
+
+### 1.3 Grid de resultados
+
+- O grid é **virtualizado**: renderiza a janela visível mais overscan, com
+  espaçadores que preservam a altura total.
+- Ordenação local em **3 estados** (asc → desc → ordem original), sobre as
+  linhas carregadas; anexar páginas não perde a ordenação.
+- Valores `NULL` têm representação visual distinta e não se confundem com string
+  vazia.
+- Larguras de coluna são estáveis durante o scroll; textos longos usam ellipsis
+  e `title`.
+- Datas, números e textos usam os formatos configurados em Preferências.
+
+### 1.4 Edição de dados
+
+- Edição in-cell exige **ROWID** ou `FOR UPDATE`; sem identidade de linha, a
+  coluna é somente leitura.
+- Joins editam apenas a primeira tabela; colunas com alias são somente leitura.
+- Alterações são registradas em journal por `rowid` + coluna e podem ser
+  desfeitas com Rollback.
+- A edição não deve commitar implicitamente.
+
+### 1.5 LOBs, exportação e parâmetros
+
+- LOBs são carregados **sob demanda**, com orçamento de tokens por execução;
+  não buscar o conteúdo completo na query inicial.
+- Exportação parte do result set carregado, respeita a ordenação local e usa
+  streaming para volumes grandes. Formatos: CSV, JSON, XML e HTML.
+- Parâmetros usam um **motor único** para SQL, relatórios e templates; valores
+  de texto são citados/escapados e nunca interpolados crus.
+
+### 1.6 Segurança e histórico
+
+- Recall e histórico **nunca armazenam senhas**.
+- Senhas salvas usam `safeStorage` quando há keyring; o fallback ofuscado é
+  explícito na UI. O renderer nunca recebe uma senha salva.
+- Logs nunca incluem senhas, wallet ou conteúdo sensível de conexão.
+- Importação/exportação de conexões omite senhas.
+
+### 1.7 Objetos e preferências
+
+- O contexto de objeto (`ObjectRef`) é compartilhado entre Explorer e editor.
+- Preferências são **versionadas** e migradas ao abrir o app.
+- O keymap é um mapa `commandId -> chords[]`, com conflitos explícitos.
+- Temas e formatos de dados são aplicados por tokens, sem valores fixos
+  espalhados pelo código.
+
+## 2. Arquitetura
+
+### 2.1 Multi-sessão
+
+- O OctoBase adota somente **multi-sessão**: cada aba de execução tem sessão
+  Oracle própria. Abrir outra aba para a mesma conexão nunca fecha a anterior.
+- O Explorer usa uma **sessão de metadados read-only, lazy, por conexão salva**,
+  com fallback para a sessão da aba.
+- Boot é desconectado: nenhuma conexão salva abre sessão sozinha, mesmo com
+  senha guardada.
+- O encerramento do app fecha sessões de forma controlada e nunca usa
+  `ALTER SYSTEM KILL SESSION` no teardown.
+
+### 2.2 Conexões
+
+- Destino em campos separados: **Service Name** (host + porta + service) ou
+  **TNS** (alias de `tnsnames.ora`, com `TNS_ADMIN` opcional).
+- Conexões salvas têm nome, cor, pasta (1 nível), reordenação por arrastar,
+  duplicação e importação/exportação sem senhas.
+- Privilégios **SYSDBA/SYSOPER** são explícitos e indicados na UI.
+- O modo **thick** é obrigatório; o Instant Client é embarcado nos artefatos e
+  vendorizado no desenvolvimento. `sqlnet.ora`, wallet e `tnsnames.ora` são
+  globais em `userData/oracle-config` ou `TNS_ADMIN`.
+
+### 2.3 Debugger PL/SQL
+
+- O debugger usa sessão de destino e sessão supervisora dedicadas, com
+  identificação própria em `v$session`.
+- Breakpoints, steps, variáveis, pilha e `DBMS_OUTPUT` são controlados pela
+  sessão de debug, não pela sessão da aba.
+- Compilação com informações de debug preserva parâmetros e restaura o estado
+  ao finalizar.
+- Há guarda de transação e limite de sessões simultâneas; falhas de preflight
+  são explícitas.
+
+### 2.4 Conexões ativas e Kill Session
+
+- O painel lista `v$session.type = 'USER'`, ativas e inativas, com filtros de
+  programa (`program`/`module`/`action`), usuário do banco ou do SO
+  (`username`/`osuser`) e tempo mínimo.
+- A lista é ordenável em 3 estados; a ordem original é a da consulta.
+- Auto-refresh de 5 s enquanto visível, pausado durante confirmação ou Kill.
+- O Kill roda em conexão transitória, valida SID/serial, recusa a própria
+  sessão e compara `DBID`/`CON_NAME` antes do `ALTER SYSTEM KILL SESSION`.
+- Sessões do próprio app são identificadas por `CLIENT_IDENTIFIER`/`MODULE` e
+  podem ser mortas com aviso explícito.
+
+### 2.5 Explorer, objetos e diagramas
+
+- A árvore é organizada por tipo, com contagem, filtro por nome e carregamento
+  incremental.
+- Detalhes de tabelas, views, sequences, índices e packages abrem em abas:
+  estrutura, dados, constraints, índices, DDL, cabeçalho e corpo.
+- Editar, compilar e dropar objetos são ações explícitas; o Explorer é
+  atualizado após DDL.
+- Diagramas (DER, joins de views e chamadas PL/SQL) usam metadados read-only e
+  mantêm navegação/histórico próprios.
+
+## 3. UI e design
+
+- O design system, tipografia, cores, componentes e movimento estão em
+  [`DESIGN.md`](DESIGN.md).
+- O modelo de conexões, cores, pastas e diálogos está em
+  [`CONNECTIONS.md`](CONNECTIONS.md).
+- Cor nunca é o único indicador de estado; foco de teclado e `aria-*` são
+  obrigatórios.
+- Preferências de aparência e formatos de dados são aplicadas por tokens e
+  validadas por esquema.
+
+## 4. Documentação
+
+- [`README.md`](../README.md) — visão geral, setup, build e testes.
+- [`AGENTS.md`](../AGENTS.md) — regras de implementação e invariantes.
+- [`DESIGN.md`](DESIGN.md) — design system.
+- [`CONNECTIONS.md`](CONNECTIONS.md) — modelo de conexões.
+- [`thick-client/`](thick-client/) — thick mode, Instant Client e empacotamento.
+- [`plsql-debugger/`](plsql-debugger/) — PRDs e documentação do debugger.
+
+## 5. Registro de decisões recentes
+
+- **2026-11-16 — Conexões ativas:** painel com filtros, auto-refresh, detecção
+  de bloqueios e Kill Session protegido.
+- **2026-11-21 — Grid virtualizado:** paginação por cursor, 200 linhas por
+  página e preservação da ordenação ao anexar páginas.
+- **2026-12-09 — Preferências v3:** temas, formatos de dados e keymap
+  versionados.
+- **2026-12-10 — Filtros e ordenação de sessões:** filtro de usuário aceita
+  `username` e `osuser`; todas as colunas de dados são ordenáveis em 3 estados.

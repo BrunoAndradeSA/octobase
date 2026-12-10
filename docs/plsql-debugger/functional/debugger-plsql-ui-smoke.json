@@ -1,0 +1,591 @@
+{
+  "runId": "ui-smoke-1794767473059",
+  "startedAt": "2026-11-15T18:31:13.059Z",
+  "finishedAt": "2026-11-15T18:31:31.036Z",
+  "config": {
+    "user": "qc_debug_test",
+    "connectString": "127.0.0.1:1521/XEPDB1"
+  },
+  "environment": {
+    "node": "v26.10.0",
+    "electron": "33.x"
+  },
+  "checks": [
+    {
+      "name": "janela Electron + preload api",
+      "status": "pass",
+      "evidence": {
+        "ready": "complete",
+        "title": "OctoBase — Oracle IDE",
+        "rootChildren": 1,
+        "hasApi": true,
+        "hasSampleSql": false,
+        "bodyText": "OctoBase\nORACLE IDE · THICK MODE\nCommit\nRollback\nCONEXÕES\n0\n\nNenhuma conexão salva\n\nsalve os dados uma vez — depois é só duplo-clique\n\nNova conexão\nImportar…\n"
+      },
+      "elapsedMs": 514
+    },
+    {
+      "name": "connections:save + debug:preflight via IPC",
+      "status": "pass",
+      "evidence": {
+        "connectionId": "84013ef9-b7a7-4a4c-89cc-322580d4f39a",
+        "name": "UI Smoke 1794767474219",
+        "probe": "2.5",
+        "debugInfo": "yes"
+      },
+      "elapsedMs": 83
+    },
+    {
+      "name": "debug:* via IPC: start/continue/stepInto/stepOut/stop",
+      "status": "pass",
+      "evidence": {
+        "debugId": "dbg_a32a5966-ada7-41f8-a6e8-678f45c5d7fe",
+        "atCall": {
+          "unit": "DBG_SMOKE_CALLER",
+          "line": 5,
+          "reason": 3
+        },
+        "entered": {
+          "unit": "DBG_SMOKE_PKG",
+          "line": 2,
+          "reason": 6
+        },
+        "atInner": {
+          "unit": "DBG_SMOKE_PKG",
+          "line": 5,
+          "reason": 3
+        },
+        "stepOut": {
+          "unit": "DBG_SMOKE_CALLER",
+          "line": 6,
+          "reason": 8
+        },
+        "finished": true,
+        "stopped": {
+          "ok": true,
+          "aborted": false,
+          "targetClosed": true,
+          "supervisorClosed": true
+        }
+      },
+      "elapsedMs": 122
+    },
+    {
+      "name": "UI real: Step Into compila dependência e abre unit externa",
+      "status": "pass",
+      "evidence": {
+        "before": {
+          "debug": "FALSE",
+          "optimize": 2
+        },
+        "after": {
+          "debug": "TRUE",
+          "optimize": 1
+        },
+        "steps": 6,
+        "sourceActions": {
+          "edit": {
+            "height": 30,
+            "classes": "btn btn--action btn--accent",
+            "hasIcon": true
+          },
+          "debug": {
+            "height": 30,
+            "classes": "btn btn--action btn--debug",
+            "hasIcon": true
+          }
+        },
+        "toolbarActions": {
+          "count": 9,
+          "withIcon": 9,
+          "labels": [
+            "Continuar (F9)",
+            "Step Into (F11)",
+            "Step Over (F10)",
+            "Step Out (Shift+F11)",
+            "Run to Cursor",
+            "Stop (Shift+F5)",
+            "Run until Exception",
+            "Parar em erro",
+            "Ignorar código externo"
+          ]
+        },
+        "popupActions": {
+          "count": 5,
+          "withIcon": 5,
+          "labels": [
+            "Continuar (F9)",
+            "Step Into (F11)",
+            "Step Over (F10)",
+            "Step Out (Shift+F11)",
+            "Stop (Shift+F5)"
+          ]
+        },
+        "banner": {
+          "borderLeft": 1,
+          "borderRight": 1,
+          "borderTop": 1,
+          "borderBottom": 1,
+          "radiusTopLeft": 13,
+          "radiusTopRight": 13,
+          "radiusBottomLeft": 13,
+          "radiusBottomRight": 13,
+          "width": 1274,
+          "x": 358
+        },
+        "modal": "MODO DEBUG — QC_DEBUG_TEST.DBG_SMOKE_CHILD_NODEBUG (PROCEDURE)\ndepuração — somente leitura · o código externo não é editável nem compilável por esta janela.\n1\n2\n3\n4\n5\nprocedure dbg_smoke_child_nodebug(p_value in number) ",
+        "hover": "l_value 7\n\nframe atual (unit externa)",
+        "hoverGeometry": {
+          "point": {
+            "x": 389.5,
+            "y": 430.375
+          },
+          "rect": {
+            "x": 367,
+            "y": 356.875,
+            "width": 174,
+            "height": 62
+          },
+          "chain": [
+            {
+              "tag": "DIV",
+              "cls": "monaco-hover fade-in",
+              "position": "absolute",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "monaco-resizable-hover",
+              "position": "fixed",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "overflowingContentWidgets",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "monaco-editor no-user-select  showUnused showDeprecated vs-dark",
+              "position": "relative",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "SECTION",
+              "cls": "",
+              "position": "relative",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "debug-external__editor",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "dialog__body",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "dialog dialog--debug-external",
+              "position": "relative",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "overlay",
+              "position": "fixed",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "blur(9px) saturate(1.2)",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "app",
+              "position": "relative",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "DIV",
+              "cls": "",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "BODY",
+              "cls": "monaco-enable-motion underline-links",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            },
+            {
+              "tag": "HTML",
+              "cls": "",
+              "position": "static",
+              "transform": "none",
+              "filter": "none",
+              "backdropFilter": "none",
+              "contain": "none",
+              "willChange": "auto"
+            }
+          ]
+        },
+        "hoverDistance": 11.5,
+        "sessions": 0,
+        "parentNodebugCallLine": 5
+      },
+      "elapsedMs": 16510
+    }
+  ],
+  "result": {
+    "page": {
+      "title": "OctoBase — Oracle IDE"
+    },
+    "setup": {
+      "connectionId": "84013ef9-b7a7-4a4c-89cc-322580d4f39a",
+      "name": "UI Smoke 1794767474219",
+      "probe": "2.5",
+      "debugInfo": "yes"
+    },
+    "flow": {
+      "debugId": "dbg_a32a5966-ada7-41f8-a6e8-678f45c5d7fe",
+      "atCall": {
+        "unit": "DBG_SMOKE_CALLER",
+        "line": 5,
+        "reason": 3
+      },
+      "entered": {
+        "unit": "DBG_SMOKE_PKG",
+        "line": 2,
+        "reason": 6
+      },
+      "atInner": {
+        "unit": "DBG_SMOKE_PKG",
+        "line": 5,
+        "reason": 3
+      },
+      "stepOut": {
+        "unit": "DBG_SMOKE_CALLER",
+        "line": 6,
+        "reason": 8
+      },
+      "finished": true,
+      "stopped": {
+        "ok": true,
+        "aborted": false,
+        "targetClosed": true,
+        "supervisorClosed": true
+      }
+    },
+    "uiStepInto": {
+      "before": {
+        "debug": "FALSE",
+        "optimize": 2
+      },
+      "after": {
+        "debug": "TRUE",
+        "optimize": 1
+      },
+      "steps": 6,
+      "sourceActions": {
+        "edit": {
+          "height": 30,
+          "classes": "btn btn--action btn--accent",
+          "hasIcon": true
+        },
+        "debug": {
+          "height": 30,
+          "classes": "btn btn--action btn--debug",
+          "hasIcon": true
+        }
+      },
+      "toolbarActions": {
+        "count": 9,
+        "withIcon": 9,
+        "labels": [
+          "Continuar (F9)",
+          "Step Into (F11)",
+          "Step Over (F10)",
+          "Step Out (Shift+F11)",
+          "Run to Cursor",
+          "Stop (Shift+F5)",
+          "Run until Exception",
+          "Parar em erro",
+          "Ignorar código externo"
+        ]
+      },
+      "popupActions": {
+        "count": 5,
+        "withIcon": 5,
+        "labels": [
+          "Continuar (F9)",
+          "Step Into (F11)",
+          "Step Over (F10)",
+          "Step Out (Shift+F11)",
+          "Stop (Shift+F5)"
+        ]
+      },
+      "banner": {
+        "borderLeft": 1,
+        "borderRight": 1,
+        "borderTop": 1,
+        "borderBottom": 1,
+        "radiusTopLeft": 13,
+        "radiusTopRight": 13,
+        "radiusBottomLeft": 13,
+        "radiusBottomRight": 13,
+        "width": 1274,
+        "x": 358
+      },
+      "modal": "MODO DEBUG — QC_DEBUG_TEST.DBG_SMOKE_CHILD_NODEBUG (PROCEDURE)\ndepuração — somente leitura · o código externo não é editável nem compilável por esta janela.\n1\n2\n3\n4\n5\nprocedure dbg_smoke_child_nodebug(p_value in number) ",
+      "hover": "l_value 7\n\nframe atual (unit externa)",
+      "hoverGeometry": {
+        "point": {
+          "x": 389.5,
+          "y": 430.375
+        },
+        "rect": {
+          "x": 367,
+          "y": 356.875,
+          "width": 174,
+          "height": 62
+        },
+        "chain": [
+          {
+            "tag": "DIV",
+            "cls": "monaco-hover fade-in",
+            "position": "absolute",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "monaco-resizable-hover",
+            "position": "fixed",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "overflowingContentWidgets",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "monaco-editor no-user-select  showUnused showDeprecated vs-dark",
+            "position": "relative",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "SECTION",
+            "cls": "",
+            "position": "relative",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "debug-external__editor",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "dialog__body",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "dialog dialog--debug-external",
+            "position": "relative",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "overlay",
+            "position": "fixed",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "blur(9px) saturate(1.2)",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "app",
+            "position": "relative",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "DIV",
+            "cls": "",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "BODY",
+            "cls": "monaco-enable-motion underline-links",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          },
+          {
+            "tag": "HTML",
+            "cls": "",
+            "position": "static",
+            "transform": "none",
+            "filter": "none",
+            "backdropFilter": "none",
+            "contain": "none",
+            "willChange": "auto"
+          }
+        ]
+      },
+      "hoverDistance": 11.5,
+      "sessions": 0,
+      "parentNodebugCallLine": 5
+    }
+  },
+  "electronLog": [
+    "(electron:432848): Gtk-WARNING **: 15:31:13.399: Theme parsing error: gtk.css:328:23: 'var' is not a valid color name\n\n(electron:432848): Gtk-WARNING **: 15:31:13.399: Theme parsing error: gtk.css:329:12: 'var' is not a valid color name",
+    "(electron:432848): Gtk-WARNING **: 15:31:13.399: Theme parsing error: gtk.css:429:23: 'var' is not a valid color name",
+    "Fontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 19: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 20: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 23: invalid constant used : monospace",
+    "Fontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 42: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 43: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 46: invalid constant used : sans-serif\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 68: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 69: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 72: invalid constant used : serif\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 88: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 89: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 92: invalid constant used : emoji\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 108: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 109: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 112: invalid constant used : math\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 120: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 121: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 124: invalid constant used : system-ui\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 132: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 133: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 136: invalid constant used : cursive\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 144: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 145: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 148: invalid constant used : fantasy\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 156: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 157: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 160: invalid constant used : ui-sans-serif\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 168: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 169: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 172: invalid constant used : ui-serif",
+    "Fontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 180: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 181: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 184: invalid constant used : ui-monospace\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 192: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 193: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 196: invalid constant used : ui-rounded\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 204: invalid attribute 'xsi:nil'\nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 205: invalid constant used : \nFontconfig warning: \"/etc/fonts/conf.d/48-guessfamily.conf\", line 208: invalid constant used : fangsong",
+    "Fontconfig warning: \"/etc/fonts/conf.d/48-spacing.conf\", line 14: invalid constant used : monospace",
+    "Fontconfig warning: \"/etc/fonts/conf.d/49-sansserif.conf\", line 10: invalid constant used : serif\nFontconfig warning: \"/etc/fonts/conf.d/49-sansserif.conf\", line 18: invalid constant used : sans-serif",
+    "Fontconfig warning: \"/etc/fonts/conf.d/49-sansserif.conf\", line 26: invalid constant used : monospace",
+    "Fontconfig warning: \"/etc/fonts/conf.d/49-sansserif.conf\", line 34: invalid constant used : emoji\nFontconfig warning: \"/etc/fonts/conf.d/49-sansserif.conf\", line 42: invalid constant used : math",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 19: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 20: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 23: invalid constant used : monospace",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 42: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 43: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 46: invalid constant used : sans-serif\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 68: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 69: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 72: invalid constant used : serif\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 88: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 89: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 92: invalid constant used : emoji\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 108: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 109: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 112: invalid constant used : math",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 120: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 121: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 124: invalid constant used : system-ui\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 132: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 133: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 136: invalid constant used : cursive\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 144: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 145: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 148: invalid constant used : fantasy\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 156: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 157: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 160: invalid constant used : ui-sans-serif",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 168: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 169: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 172: invalid constant used : ui-serif\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 180:",
+    "invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 181: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 184: invalid constant used : ui-monospace\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 192: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 193: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 196: invalid constant used : ui-rounded",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 204: invalid attribute 'xsi:nil'\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 205: invalid constant used : \nFontconfig warning: \"/usr/share/fontconfig/conf.avail/48-guessfamily.conf\", line 208: invalid constant used : fangsong",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/48-spacing.conf\", line 14: invalid constant used : monospace",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/49-sansserif.conf\", line 10: invalid constant used : serif\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/49-sansserif.conf\", line 18: invalid constant used : sans-serif",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/49-sansserif.conf\", line 26: invalid constant used : monospace\nFontconfig warning: \"/usr/share/fontconfig/conf.avail/49-sansserif.conf\", line 34: invalid constant used : emoji",
+    "Fontconfig warning: \"/usr/share/fontconfig/conf.avail/49-sansserif.conf\", line 42: invalid constant used : math",
+    "DevTools listening on ws://127.0.0.1:9333/devtools/browser/eaa3f0eb-e19f-40dd-ab74-4474aacb4d66",
+    "[oracle] re-exec dispensado: re-exec já aplicado (OCTOBASE_CLIENT_REEXEC=1)",
+    "[oracle] thick mode enabled: 19.28.0.0.0 (vendor: /home/bruno/Projetos/Workspace/query_craft/vendor/instantclient/linux-x64; config: /home/bruno/Projetos/Workspace/query_craft/.tmp/ui-smoke-1794767473059/oracle-config; pasta: /home/bruno/Projetos/Workspace/query_craft/.tmp/ui-smoke-1794767473059/oracle-config)",
+    "[debug] detector de vazamento omitido para dbg_a32a5966-ada7-41f8-a6e8-678f45c5d7fe: conexão need-password.",
+    "[debug] detector de vazamento omitido para dbg_3f2d4aee-019d-4f0d-8665-87c11eb03b4c: conexão need-password.",
+    "[debug] E_DEBUG_NO_CONNECTION: A senha da conexão não está disponível; abra a conexão novamente antes de iniciar o debug.",
+    "[debug] transação aberta: checagem indisponível (A senha da conexão não está disponível; abra a conexão novamente antes de iniciar o debug.); aviso omitido.",
+    "[debug] detector de vazamento omitido para dbg_28e7ee63-2235-4a49-8c0d-4a3bd5199ad8: conexão need-password.",
+    "OctoBase encerrado: 2 sessões fechadas, 0 debugs abortados"
+  ],
+  "ok": true
+}
