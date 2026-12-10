@@ -11,6 +11,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  applySchemaDiagramPositions,
   buildSchemaDiagramLayout,
   CARD_W,
   HEADER_H,
@@ -307,13 +308,18 @@ export function SchemaDiagram({
   const lastPositionKeyRef = useRef(positionKey);
   const lastLayoutModeRef = useRef(layoutMode);
 
-  const layout = useMemo(
+  const baseLayout = useMemo(
     () => buildSchemaDiagramLayout(diagram, {
       expandedTables: expanded,
       layout: layoutMode,
-      positions: manualPositions.size > 0 ? manualPositions : undefined,
     }),
-    [diagram.tables, diagram.relations, expanded, layoutMode, manualPositions],
+    [diagram.tables, diagram.relations, expanded, layoutMode],
+  );
+  const layout = useMemo(
+    () => manualPositions.size > 0
+      ? applySchemaDiagramPositions(baseLayout, diagram.relations, manualPositions)
+      : baseLayout,
+    [baseLayout, diagram.relations, manualPositions],
   );
   const [view, setView] = useState<View>(
     () => fitView(layout.bounds, stageSize, FIT_PADDING, 1),
