@@ -45,7 +45,7 @@
     "test:grid-virtualization": "tsc src/results/gridVirtualization.ts --outDir .tmp/gridvirt --rootDir src --module commonjs --target es2020 --strict && node electron/tests/grid-virtualization.test.js",
     "test:paging": "npm run test:result-cursor && npm run test:result-paging && npm run test:grid-virtualization",
     "test:object-completion": "tsc src/editor/objectCompletionCore.ts src/editor/sqlAliases.ts src/editor/oracleName.ts --outDir .tmp/objcompletion --rootDir . --module commonjs --target es2020 --strict && node electron/tests/object-completion.test.js",
-    "test:program-doc": "tsc src/services/programDocument.ts --outDir .tmp/progdoc --module commonjs --target es2020 --strict && node electron/tests/program-doc.test.js",
+    "test:program-doc": "tsc src/services/programDocument.ts --outDir .tmp/progdoc --rootDir . --module commonjs --target es2020 --strict && node electron/tests/program-doc.test.js",
     "test:debug-client": "tsc electron/debug/shared.ts electron/debug/debugClient.ts --outDir .tmp/debugclient --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-client.test.js",
     "test:params": "tsc electron/debug/params.ts electron/debug/preflight.ts --outDir .tmp/debugparams --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-params.test.js",
     "test:debug-session": "tsc electron/debug/debugRegistry.ts electron/debug/debugSession.ts electron/debug/target.ts --outDir .tmp/debugsession --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/debug-session.test.js",

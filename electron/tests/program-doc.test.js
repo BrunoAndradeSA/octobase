@@ -8,7 +8,7 @@ const {
   createProgramDoc, compileOrder, applyUnitCompile,
   programHasDirtyUnits, programMatchesTarget, normalizeCompileErrors,
   unitPathKey,
-} = require('../../.tmp/progdoc/programDocument.js');
+} = require('../../.tmp/progdoc/src/services/programDocument.js');
 
 const base = (over = {}) => ({
   connectionId: 'conn1',
