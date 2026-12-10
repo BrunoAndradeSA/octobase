@@ -142,6 +142,8 @@ import {
   RESULT_PAGE_SIZE,
   ResultCursorRegistry,
   ResultPager,
+  iteratePagerRows,
+  type CursorEntry,
 } from './resultCursor';
 
 /* O app é iniciado em dev como `electron dist-electron/main.js`, sem carregar o
@@ -3145,7 +3147,26 @@ type ResultExportRequest = {
   includeHeader?: unknown;
   /** Token de results:pickExportPath (destino escolhido antes da formatação). */
   token?: unknown;
+  /** Exporta todas as linhas do cursor em vez do array já carregado. */
+  cursorId?: unknown;
+  sessionId?: unknown;
 };
+
+/** Exportações em voo por token; `results:cancelExport` aborta o stream. */
+const exportCancels = new Map<string, AbortController>();
+
+/** Itera o cursor do servidor em páginas, sanitizando cada lote como o grid. */
+async function* cursorExportRows(
+  sessionId: string,
+  entry: CursorEntry,
+): AsyncGenerator<Record<string, unknown>> {
+  yield* iteratePagerRows(entry.pager, RESULT_PAGE_SIZE, rows => {
+    const sanitized = sanitizeResultRows(rows, sessionId, entry.meta ?? [], entry.lobBudget);
+    normalizeFkNumbers(sanitized, entry.numericFk ?? []);
+    extractRowIdentity(sanitized, entry.rowIdAlias ?? null, entry.rowIdRemove !== false);
+    return sanitized;
+  });
+}
 
 /* Destino de exportação escolhido antes de formatar as linhas. O renderer só
    recebe um token opaco; o caminho nunca volta pelo IPC (evita path cru). */
@@ -3181,6 +3202,14 @@ handleIpc('results:pickExportPath', async (_e, request: { format?: string }) => 
   exportTargets.set(token, { path: target, format, at: now });
   return { canceled: false, token };
 });
+handleIpc('results:cancelExport', async (_e, request: { token?: unknown }) => {
+  const token = String(request?.token ?? '');
+  const controller = exportCancels.get(token);
+  if (!controller) return { canceled: false };
+  controller.abort();
+  exportCancels.delete(token);
+  return { canceled: true };
+});
 handleIpc('results:exportFile', async (_e, request: ResultExportRequest) => {
   const format = String(request?.format ?? '').toLowerCase();
   if (!isExportFormat(format)) {
@@ -3188,11 +3217,23 @@ handleIpc('results:exportFile', async (_e, request: ResultExportRequest) => {
   }
   const columns = Array.isArray(request?.columns) ? request.columns.map(column => String(column)) : [];
   if (!columns.length) throw new Error('O resultado não possui colunas para exportar.');
-  const rows = Array.isArray(request?.rows)
-    ? request.rows
-        .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
-        .map(row => row as Record<string, unknown>)
-    : [];
+  const cursorId = String(request?.cursorId ?? '');
+  const sessionId = String(request?.sessionId ?? '');
+  let cursorEntry: CursorEntry | null = null;
+  let cursorSessionId = '';
+  if (cursorId) {
+    if (!sessionId) throw new Error('Sessão do cursor não informada.');
+    const session = sessionOf(sessionId);
+    cursorSessionId = session.id;
+    cursorEntry = resultCursors.get(cursorId, session.id);
+  }
+  const rows = cursorEntry
+    ? []
+    : Array.isArray(request?.rows)
+      ? request.rows
+          .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
+          .map(row => row as Record<string, unknown>)
+      : [];
 
   let target: string;
   if (request?.token) {
@@ -3207,13 +3248,58 @@ handleIpc('results:exportFile', async (_e, request: ResultExportRequest) => {
     if (!picked) return { canceled: true };
     target = picked;
   }
-  const summary = await writeResultFile(target, {
-    format,
-    columns,
-    rows,
-    includeHeader: request.includeHeader !== false,
-  });
-  return { canceled: false, format, path: target, ...summary };
+
+  const token = request?.token ? String(request.token) : '';
+  const controller = new AbortController();
+  let closeCursor = Boolean(cursorEntry);
+  if (token) exportCancels.set(token, controller);
+  const onProgress = (count: number, bytes: number) => {
+    if (!token || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('results:exportProgress', { token, rows: count, bytes });
+  };
+  try {
+    const summary = cursorEntry
+      ? await cursorEntry.pager.runExclusive(async () => {
+          const entry = cursorEntry as CursorEntry;
+          return writeResultFile(
+            target,
+            {
+              format,
+              columns,
+              rows: cursorExportRows(cursorSessionId, entry),
+              includeHeader: request.includeHeader !== false,
+            },
+            { signal: controller.signal, onProgress },
+          );
+        })
+      : await writeResultFile(
+          target,
+          {
+            format,
+            columns,
+            rows,
+            includeHeader: request.includeHeader !== false,
+          },
+          { signal: controller.signal, onProgress },
+        );
+    return {
+      canceled: false,
+      format,
+      path: target,
+      ...summary,
+      cursorConsumed: Boolean(cursorEntry),
+    };
+  } catch (error) {
+    if (String((error as any)?.name) === 'AbortError') return { canceled: true };
+    if (cursorEntry) {
+      if (isCursorBusy(error)) closeCursor = false;
+      throw cursorFailure(error);
+    }
+    throw error;
+  } finally {
+    if (token) exportCancels.delete(token);
+    if (cursorEntry && closeCursor) await resultCursors.close(cursorId);
+  }
 });
 
 /* LOB sob demanda — o renderer recebe só descritores. `lobRead` devolve o

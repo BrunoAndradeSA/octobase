@@ -60,6 +60,10 @@ export interface OctoBaseApi {
   resultPage(sessionId: string, cursorId: string, pageSize?: number): Promise<any>;
   pickExportPath(p: { format: string }): Promise<PickExportPathResult>;
   exportResults(p: any): Promise<any>;
+  cancelExport(p: { token: string }): Promise<{ canceled: boolean }>;
+  onExportProgress(
+    listener: (event: { token: string; rows: number; bytes: number }) => void,
+  ): () => void;
   readLob(p: any): Promise<any>;
   previewLob(p: any): Promise<any>;
   saveLob(p: any): Promise<any>;

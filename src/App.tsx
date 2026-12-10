@@ -1342,9 +1342,11 @@ export function ResultGrid({
   incomplete,
   more,
   cursorId,
+  sessionId,
   loadingMore,
   onLoadMore,
   onExportEvent,
+  onCursorConsumed,
   onLinkedQuery,
   onLobAction,
   resetToken,
@@ -1375,10 +1377,14 @@ export function ResultGrid({
   /** Há mais linhas no cursor; o scroll pede a próxima página. */
   more?: boolean;
   cursorId?: string;
+  /** Sessão dona do cursor; habilita exportação por cursor no main. */
+  sessionId?: string;
   loadingMore?: boolean;
   /** Pede a próxima página de 200 ao chegar perto do fim. */
   onLoadMore?: () => void;
   onExportEvent?: (event: ResultExportEvent) => void;
+  /** Cursor consumido pela exportação; limpa `more` na aba. */
+  onCursorConsumed?: () => void;
   onLinkedQuery?: (req: LinkedQueryRequest) => void;
   onLobAction?: (ref: LobRef, column: string, row?: number) => void;
   /** Muda quando uma nova execução começa; páginas anexadas não resetam o sort. */
@@ -2105,9 +2111,12 @@ export function ResultGrid({
                   : formatRowsForExport(sorted, cols, c => metaOf(c)?.type, formats)
               }
               columns={cols}
+              sessionId={sessionId}
+              cursorId={cursorId}
               incomplete={incomplete}
               more={more}
               beforeExport={commitDraft}
+              onCursorConsumed={onCursorConsumed}
               onEvent={onExportEvent}
             />
           </div>
@@ -7321,6 +7330,20 @@ export default function App() {
       );
     }
   }
+  function markCursorConsumed(tabId: string, index: number) {
+    patchTab(tabId, prev => {
+      const target = prev.execTabs[index];
+      if (!target) return {};
+      return {
+        execTabs: prev.execTabs.map((stmt, i) =>
+          i === index
+            ? { ...stmt, cursorId: undefined, more: false, incomplete: false }
+            : stmt,
+        ),
+        status: { tone: 'ok', text: 'Resultado completo exportado.' },
+      };
+    });
+  }
 
   /* CLOB/NCLOB abre no modal com preview de texto; BLOB abre o mesmo modal
      com preview binário/textual e mantém o download no rodapé. */
@@ -11040,9 +11063,9 @@ export default function App() {
   /* Handlers do painel de Saída com identidade estável (Task 5 do plano):
      openLob/openLobEdit/postCellEdit/handleResultExport são `function`
      declaradas no App — trampolines sobre ref sincronizado. */
-  const resultsHandlersRef = useRef({ openLob, openLobEdit, postCellEdit, handleResultExport, loadObjectSection });
+  const resultsHandlersRef = useRef({ openLob, openLobEdit, postCellEdit, handleResultExport, markCursorConsumed, loadObjectSection });
   useEffect(() => {
-    resultsHandlersRef.current = { openLob, openLobEdit, postCellEdit, handleResultExport, loadObjectSection };
+    resultsHandlersRef.current = { openLob, openLobEdit, postCellEdit, handleResultExport, markCursorConsumed, loadObjectSection };
   });
   const resultsActions = useMemo<ResultsActions>(
     () => ({
@@ -11053,6 +11076,8 @@ export default function App() {
       postCellEdit: (tabId, statementIndex, args) =>
         resultsHandlersRef.current.postCellEdit(tabId, statementIndex, args),
       handleResultExport: event => resultsHandlersRef.current.handleResultExport(event),
+      markCursorConsumed: (tabId, statementIndex) =>
+        resultsHandlersRef.current.markCursorConsumed(tabId, statementIndex),
       loadSection: (objectPanel, bottom) => resultsHandlersRef.current.loadObjectSection(objectPanel, bottom),
     }),
     [],

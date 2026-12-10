@@ -176,3 +176,8 @@ motivo aqui.
   (clique/arraste, Shift+clique, Shift+setas e Ctrl+A), cópia TSV/CSV com ou sem
   cabeçalho (`Ctrl+C`, `Ctrl+Shift+C` ou menu Copiar) e congelamento de colunas
   até o cursor com `position: sticky`; o rownum acompanha o freeze.
+- **2026-12-10 — G4 exportação por cursor:** quando há cursor aberto, o menu de
+  exportação envia `sessionId`/`cursorId` e o main itera o `ResultPager` em
+  páginas, sanitiza cada lote e grava em streaming, sem enviar as linhas pelo
+  IPC. O progresso vai por `results:exportProgress`; `results:cancelExport`
+  aborta a escrita, remove o `.part`, fecha o cursor e o grid limpa `more`.
