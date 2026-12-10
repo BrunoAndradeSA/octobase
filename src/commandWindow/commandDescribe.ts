@@ -12,7 +12,8 @@ export type DescribeExecutor = (
 ) => Promise<DescribeRow[]>;
 
 function ownerOf(target: CommandWindowTarget, currentUser: string): string {
-  return (target.owner || currentUser).toUpperCase();
+  /* Unquoted já vem maiúsculo do parser; citado preserva a caixa. */
+  return target.owner || currentUser.toUpperCase();
 }
 
 function targetLabel(owner: string, target: CommandWindowTarget): string {
@@ -26,8 +27,13 @@ function tableLines(columns: string[], rows: DescribeRow[]): CommandOutputLine[]
 function argumentLines(rows: DescribeRow[]): CommandOutputLine[] {
   if (!rows.length) return [{ tone: 'meta', text: '(sem argumentos)' }];
   return tableLines(
-    ['ARGUMENTO', 'TIPO', 'MODO', 'POSIÇÃO'],
+    ['SOBRECARGA', 'ARGUMENTO', 'TIPO', 'MODO', 'POSIÇÃO'],
     rows.map(row => [
+      row.OVERLOAD == null
+        ? row.SUBPROGRAM_ID == null
+          ? '-'
+          : String(row.SUBPROGRAM_ID)
+        : String(row.OVERLOAD),
       row.ARGUMENT_NAME == null ? '(retorno)' : String(row.ARGUMENT_NAME),
       String(row.DATA_TYPE ?? ''),
       String(row.IN_OUT ?? 'IN'),
@@ -90,16 +96,17 @@ export async function describeObject(
 
   if (target.subname) {
     const args = await exec(
-      `select a.argument_name, a.data_type, a.in_out, a.position
+      `select a.overload, a.subprogram_id, a.argument_name, a.data_type,
+              a.in_out, a.position
          from all_arguments a
         where a.owner = :owner and a.object_name = :name
-          and a.subprogram_id = (
-            select p.subprogram_id from all_procedures p
-             where p.owner = :owner and p.object_name = :name
-               and upper(p.procedure_name) = upper(:subname)
-               and rownum = 1
+          and exists (
+            select 1 from all_procedures p
+             where p.owner = a.owner and p.object_name = a.object_name
+               and p.subprogram_id = a.subprogram_id
+               and p.procedure_name = :subname
           )
-        order by a.position`,
+        order by a.subprogram_id, a.overload nulls first, a.position`,
       { ...binds, subname: target.subname },
     );
     lines.push(...argumentLines(args));
@@ -128,10 +135,10 @@ export async function describeObject(
   }
 
   const args = await exec(
-    `select argument_name, data_type, in_out, position
+    `select overload, subprogram_id, argument_name, data_type, in_out, position
        from all_arguments
       where owner = :owner and object_name = :name
-      order by position`,
+      order by subprogram_id, overload nulls first, position`,
     binds,
   );
   lines.push(...argumentLines(args));

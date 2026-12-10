@@ -101,6 +101,33 @@ const { pushCommandHistory, historyStep } = require('../../.tmp/commandwindow/sr
 assert.deepStrictEqual(pushCommandHistory([], '  '), []);
 assert.deepStrictEqual(pushCommandHistory([], 'select 1 from dual'), ['select 1 from dual']);
 assert.deepStrictEqual(
+  pushCommandHistory([], 'alter user scott identified by "tiger"'),
+  [],
+  'histórico não pode guardar DDL de senha',
+);
+assert.deepStrictEqual(
+  pushCommandHistory([], 'connect scott/tiger@orcl'),
+  [],
+  'histórico não pode guardar CONNECT com senha',
+);
+const { redactCommandText } = require('../../.tmp/commandwindow/src/commandWindow/commandHistory.js');
+assert.strictEqual(
+  redactCommandText('alter user scott identified by "tiger"'),
+  'alter user scott identified by ****',
+);
+assert.strictEqual(
+  redactCommandText("alter user scott identified by 'tiger'"),
+  'alter user scott identified by ****',
+);
+assert.strictEqual(
+  redactCommandText('connect scott/tiger@orcl'),
+  'connect scott/****',
+);
+assert.strictEqual(
+  redactCommandText('select 1 from dual'),
+  'select 1 from dual',
+);
+assert.deepStrictEqual(
   pushCommandHistory(['select 1 from dual'], 'select 1 from dual'),
   ['select 1 from dual'],
 );

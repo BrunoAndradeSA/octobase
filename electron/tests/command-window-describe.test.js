@@ -66,8 +66,9 @@ const executor = responses => async (sql, binds) => {
       [
         'from all_arguments',
         [
-          { ARGUMENT_NAME: 'P_ID', DATA_TYPE: 'NUMBER', IN_OUT: 'IN', POSITION: 1 },
-          { ARGUMENT_NAME: null, DATA_TYPE: 'NUMBER', IN_OUT: 'OUT', POSITION: 2 },
+          { OVERLOAD: '1', SUBPROGRAM_ID: 10, ARGUMENT_NAME: 'P_ID', DATA_TYPE: 'NUMBER', IN_OUT: 'IN', POSITION: 1 },
+          { OVERLOAD: '1', SUBPROGRAM_ID: 10, ARGUMENT_NAME: null, DATA_TYPE: 'NUMBER', IN_OUT: 'OUT', POSITION: 2 },
+          { OVERLOAD: '2', SUBPROGRAM_ID: 11, ARGUMENT_NAME: 'P_ID', DATA_TYPE: 'VARCHAR2', IN_OUT: 'IN', POSITION: 1 },
         ],
       ],
     ]),
@@ -76,9 +77,25 @@ const executor = responses => async (sql, binds) => {
   );
   const argsCall = calls.find(call => call.sql.includes('from all_arguments'));
   assert.strictEqual(argsCall.binds.subname, 'RUN');
+  assert.ok(!/rownum\s*=\s*1/i.test(argsCall.sql), 'não pode escolher uma única sobrecarga');
+  assert.ok(/a\.overload/i.test(argsCall.sql), 'deve projetar a sobrecarga');
   assert.ok(memberLines.some(line => line.text.includes('APP.PKG.RUN')));
   assert.ok(memberLines.some(line => /P_ID\s+NUMBER\s+IN\s+1/.test(line.text)));
   assert.ok(memberLines.some(line => /\(retorno\)\s+NUMBER\s+OUT\s+2/.test(line.text)));
+  assert.ok(memberLines.some(line => /P_ID\s+VARCHAR2\s+IN\s+1/.test(line.text)), 'segunda sobrecarga');
+  assert.ok(memberLines.some(line => /SOBRECARGA/.test(line.text)));
+
+  /* Owner citado preserva a caixa; não força maiúsculas no dicionário. */
+  calls.length = 0;
+  await describeObject(
+    executor([
+      ['from all_objects', [{ OBJECT_TYPE: 'TABLE' }]],
+      ['from all_tab_columns', []],
+    ]),
+    { owner: 'Mixed', name: 'Tab' },
+    'SCOTT',
+  );
+  assert.deepStrictEqual(calls[0].binds, { owner: 'Mixed', name: 'Tab' });
 
   /* Package inteiro sem membro: lista os subprogramas via ALL_PROCEDURES. */
   calls.length = 0;

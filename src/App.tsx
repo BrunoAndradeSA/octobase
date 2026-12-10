@@ -53,9 +53,9 @@ import { useActiveTabField, useTabsSelector } from './state/useTabs';
 import { CommandWindow } from './commandWindow/CommandWindow';
 import { commandWindowHelp } from './commandWindow/commandRegistry';
 import { parseCommandWindowInput } from './commandWindow/commandParser';
-import { formatStatementOutput, type CommandOutputLine } from './commandWindow/commandFormat';
+import { formatStatementOutput } from './commandWindow/commandFormat';
 import { describeObject } from './commandWindow/commandDescribe';
-import { historyStep, pushCommandHistory } from './commandWindow/commandHistory';
+import { historyStep, pushCommandHistory, redactCommandText } from './commandWindow/commandHistory';
 import {
   emptyCommandWindowState,
   type CommandWindowLine,
@@ -6127,7 +6127,7 @@ export default function App() {
       if (action.kind === 'empty') return;
 
       const history = pushCommandHistory(command.history, raw);
-      const inputEntry: CommandEntry = { tone: 'input', text: raw.trim() };
+      const inputEntry: CommandEntry = { tone: 'input', text: redactCommandText(raw).trim() };
       let serverOutput = command.serverOutput;
       const local: CommandEntry[] = [];
       let asyncAction = false;
@@ -6223,23 +6223,42 @@ export default function App() {
       try {
         switch (action.kind) {
           case 'commit':
-            await api().commit(tabId);
-            finish([{ tone: 'meta', text: 'Commit aplicado na sessão desta aba.' }], {
-              txPending: false,
-              editJournal: {},
-              status: { tone: 'ok', text: 'Command Window: commit aplicado.' },
-              lastError: null,
-            });
+          case 'rollback': {
+            const label = action.kind === 'commit' ? 'COMMIT' : 'ROLLBACK';
+            const tx = commandTxRef.current;
+            const live = tabsRef.current.find(tab => tab.id === tabId);
+            if (tx.confirm && live?.txPending) {
+              tx.setTxConfirm({
+                action: action.kind,
+                tabId,
+                label: live.connectionName,
+              });
+              finish(
+                [{ tone: 'meta', text: `Confirmação de ${label} pendente no diálogo.` }],
+                {
+                  status: {
+                    tone: 'warn',
+                    text: `Command Window: confirme o ${label} no diálogo.`,
+                  },
+                },
+              );
+              break;
+            }
+            if (action.kind === 'commit') await tx.commitFor(tabId);
+            else await tx.rollbackFor(tabId);
+            const after = tabsRef.current.find(tab => tab.id === tabId);
+            if (after?.lastError) {
+              finish([{ tone: 'error', text: `Erro: ${after.lastError}` }]);
+            } else {
+              finish([
+                {
+                  tone: 'meta',
+                  text: `${label === 'COMMIT' ? 'Commit' : 'Rollback'} aplicado na sessão desta aba.`,
+                },
+              ]);
+            }
             break;
-          case 'rollback':
-            await api().rollback(tabId);
-            finish([{ tone: 'meta', text: 'Rollback aplicado na sessão desta aba.' }], {
-              txPending: false,
-              editJournal: {},
-              status: { tone: 'ok', text: 'Command Window: rollback aplicado.' },
-              lastError: null,
-            });
-            break;
+          }
           case 'describe': {
             const lines = await describeObject(
               async (sql, binds) => {
@@ -11096,6 +11115,15 @@ export default function App() {
   const saveSqlRef = useRef(saveSqlFile);
   const openCommandWindowRef = useRef(openCommandWindow);
   const runCommandWindowRef = useRef(runCommandWindow);
+  /* Command Window envia COMMIT/ROLLBACK pelas mesmas guardas da IDE
+     (confirmação configurável, LOBs, edição em voo). O ref guarda a versão
+     mais recente dos handlers declarados mais abaixo neste componente. */
+  const commandTxRef = useRef({
+    confirm: prefs.behavior.confirmCommitRollback,
+    commitFor,
+    rollbackFor,
+    setTxConfirm,
+  });
   const commitRef = useRef(commit);
   const rollbackRef = useRef(rollback);
   const dispatchDebugCommandRef = useRef(dispatchDebugCommand);
@@ -11107,6 +11135,12 @@ export default function App() {
     saveSqlRef.current = saveSqlFile;
     openCommandWindowRef.current = openCommandWindow;
     runCommandWindowRef.current = runCommandWindow;
+    commandTxRef.current = {
+      confirm: prefs.behavior.confirmCommitRollback,
+      commitFor,
+      rollbackFor,
+      setTxConfirm,
+    };
     commitRef.current = commit;
     rollbackRef.current = rollback;
     dispatchDebugCommandRef.current = dispatchDebugCommand;
