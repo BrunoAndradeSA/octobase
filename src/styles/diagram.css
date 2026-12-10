@@ -52,10 +52,6 @@
 
 /* ---------- Arestas ---------- */
 
-.der-edge {
-  animation: der-edge-in 260ms var(--ease-soft) 120ms backwards;
-}
-
 .der-edge__hit {
   fill: none;
   stroke: transparent;
@@ -104,9 +100,18 @@
 .der-card {
   cursor: pointer;
   outline: none;
+  transition: opacity var(--t-fast) var(--ease-soft);
+}
+
+/* Entrada só no primeiro paint do stage; cards que voltam do culling não
+   reanimam. */
+.der-stage[data-intro='true'] .der-card {
   animation: der-card-in var(--t-slow) var(--ease-spring) backwards;
   animation-delay: calc(var(--i, 0) * 18ms);
-  transition: opacity var(--t-fast) var(--ease-soft);
+}
+
+.der-stage[data-intro='true'] .der-edge {
+  animation: der-edge-in 260ms var(--ease-soft) 120ms backwards;
 }
 
 .der-card__bg {
@@ -483,7 +488,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .der-card,
-  .der-edge {
+  .der-edge,
+  .der-stage[data-intro='true'] .der-card,
+  .der-stage[data-intro='true'] .der-edge {
     animation: none;
   }
 

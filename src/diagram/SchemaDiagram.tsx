@@ -282,6 +282,13 @@ export function SchemaDiagram({
   const [easing, setEasing] = useState(false);
   const [panning, setPanning] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [intro, setIntro] = useState(true);
+
+  useEffect(() => {
+    if (!intro) return;
+    const timer = window.setTimeout(() => setIntro(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [intro]);
 
   const easingTimerRef = useRef<number | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -1595,6 +1602,7 @@ export function SchemaDiagram({
     <div
       ref={stageRef}
       className={stageClass}
+      data-intro={intro ? 'true' : undefined}
       data-layout={layoutMode}
       role="region"
       aria-label={stageLabel}

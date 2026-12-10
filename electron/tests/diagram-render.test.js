@@ -103,6 +103,7 @@ function cardTag(markup, name) {
 }
 
 assert.match(html, /class="der-stage"/);
+assert.match(html, /data-intro="true"/);
 assert.match(html, /role="region"/);
 assert.match(html, /aria-label="Diagrama ER do schema SCOTT"/);
 assert.match(html, /aria-describedby="/);
