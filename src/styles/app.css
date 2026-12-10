@@ -1681,6 +1681,31 @@ select.input {
   color: var(--text-muted);
 }
 
+.grid-freeze-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.grid-freeze-btn {
+  height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.grid-freeze-btn:hover svg {
+  color: var(--text-secondary);
+}
+
+.grid-copy-note {
+  color: var(--ok);
+  white-space: nowrap;
+}
+
 .grid-wrap:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1px var(--accent-line);
@@ -1891,6 +1916,74 @@ select.input {
 
 .grid tbody tr:hover td {
   background: var(--accent-soft);
+}
+
+/* Seleção retangular: fundo próprio e nada de seleção nativa de texto. */
+.grid tbody td {
+  user-select: none;
+  cursor: cell;
+}
+
+.grid tbody td.cell--selected {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.grid tbody tr:hover td.cell--selected {
+  background: color-mix(in srgb, var(--accent) 21%, transparent);
+}
+
+.grid tbody td.cell--null.cell--selected {
+  background: color-mix(in srgb, var(--accent) 16%, var(--null-bg));
+}
+
+/* Congelamento de colunas: o rownum e as colunas à esquerda ficam sticky. */
+.grid thead th.is-frozen {
+  position: sticky;
+  z-index: 4;
+  background: var(--surface-solid);
+}
+
+.grid tbody td.is-frozen,
+.grid tbody td.cell--frozen {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface-solid);
+  box-shadow: 1px 0 0 var(--grid-line);
+}
+
+.grid tbody tr.row-alt td.is-frozen,
+.grid tbody tr.row-alt td.cell--frozen {
+  background: var(--row-alt);
+}
+
+.grid tbody td.cell--null.is-frozen,
+.grid tbody td.cell--null.cell--frozen {
+  background: var(--null-bg);
+}
+
+.grid tbody tr:hover td.is-frozen,
+.grid tbody tr:hover td.cell--frozen {
+  background: var(--accent-soft);
+}
+
+.grid tbody td.cell--selected.is-frozen,
+.grid tbody td.cell--selected.cell--frozen {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.grid tbody tr:hover td.cell--selected.is-frozen,
+.grid tbody tr:hover td.cell--selected.cell--frozen {
+  background: color-mix(in srgb, var(--accent) 21%, transparent);
+}
+
+.grid tbody td.cell--null.cell--selected.is-frozen,
+.grid tbody td.cell--null.cell--selected.cell--frozen {
+  background: color-mix(in srgb, var(--accent) 16%, var(--null-bg));
+}
+
+.grid input,
+.grid textarea {
+  user-select: text;
 }
 
 .grid .rownum {

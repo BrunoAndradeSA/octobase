@@ -172,3 +172,7 @@ motivo aqui.
   das posições manuais; posições reutilizam cards não movidos e recalculam apenas
   as arestas. A animação de entrada ocorre só no primeiro paint, então cards que
   voltam do culling não reanimam.
+- **2026-12-10 — G3 seleção, cópia e freeze:** o grid tem seleção retangular
+  (clique/arraste, Shift+clique, Shift+setas e Ctrl+A), cópia TSV/CSV com ou sem
+  cabeçalho (`Ctrl+C`, `Ctrl+Shift+C` ou menu Copiar) e congelamento de colunas
+  até o cursor com `position: sticky`; o rownum acompanha o freeze.
