@@ -1038,3 +1038,47 @@ export function buildSchemaDiagramLayout(
     },
   };
 }
+
+/** Aplica posições manuais sobre um layout base já calculado. Reutiliza os
+    objetos dos cards que não mudaram (memoização do renderer) e reconstrói
+    apenas as arestas internas. Não recalcula colunas, seções nem o layout. */
+export function applySchemaDiagramPositions(
+  layout: SchemaDiagramLayout,
+  relations: readonly SchemaDiagramRelation[],
+  positions: ReadonlyMap<string, { x: number; y: number }>,
+): SchemaDiagramLayout {
+  if (positions.size === 0) return layout;
+  let changed = false;
+  const tables = new Map(layout.tables);
+  for (const [name, position] of positions) {
+    const table = tables.get(name);
+    if (!table) continue;
+    if (table.rect.x === position.x && table.rect.y === position.y) continue;
+    tables.set(name, {
+      ...table,
+      rect: { ...table.rect, x: position.x, y: position.y },
+    });
+    changed = true;
+  }
+  if (!changed) return layout;
+  const internal = relations.filter(
+    relation => tables.has(relation.source) && tables.has(relation.target),
+  );
+  const drafts = buildEdges(internal, tables);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const table of tables.values()) {
+    minX = Math.min(minX, table.rect.x);
+    minY = Math.min(minY, table.rect.y);
+    maxX = Math.max(maxX, table.rect.x + table.rect.w);
+    maxY = Math.max(maxY, table.rect.y + table.rect.h);
+  }
+  return {
+    tables,
+    edges: drafts.map(draft => draft.edge),
+    sections: [],
+    bounds: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
+  };
+}

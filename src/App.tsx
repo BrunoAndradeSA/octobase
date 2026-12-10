@@ -16,6 +16,16 @@ import { shouldBlockRunShortcut } from './editor/runShortcutGuard';
 import { compareNumberText } from './results/numberText';
 import { getOctoBaseApi } from './services/api';
 import { clampGridCursor, moveGridCursor, type GridCursor } from './results/gridCursor';
+import {
+  clampGridSelection,
+  extendGridSelection,
+  gridSelectionRange,
+  isGridCellSelected,
+  selectAllGrid,
+  selectionDelimitedText,
+  startGridSelection,
+  type GridSelection,
+} from './results/gridSelection';
 import { splitScript } from '../electron/sqlSplit';
 import { scanSqlParameters, substituteSql, type SqlParameter } from './services/sqlParameters';
 import { SqlParametersDialog } from './editor/SqlParametersDialog';
@@ -139,6 +149,7 @@ import {
 import { Combobox, type ComboOption } from './ui/Combobox';
 import { ActionButton } from './ui/ActionButton';
 import { ExportMenu, type ResultExportEvent } from './results/ExportMenu';
+import { CopyMenu } from './results/CopyMenu';
 import {
   applyResultPage,
   canLoadMore,
@@ -1088,6 +1099,8 @@ function Cell({
   editable,
   posted,
   active,
+  selected,
+  frozenLeft,
   readOnlyReason,
 }: {
   value: any;
@@ -1099,6 +1112,8 @@ function Cell({
   editable?: boolean;
   posted?: boolean;
   active?: boolean;
+  selected?: boolean;
+  frozenLeft?: number;
   readOnlyReason?: string;
 }) {
   const start = onStartEdit
@@ -1117,9 +1132,18 @@ function Cell({
       }
     : undefined;
   const classes = (base?: string) =>
-    [base, editable ? 'cell--editable' : '', active ? 'cell--active' : '', posted ? 'cell--posted' : '']
+    [
+      base,
+      editable ? 'cell--editable' : '',
+      active ? 'cell--active' : '',
+      selected ? 'cell--selected' : '',
+      posted ? 'cell--posted' : '',
+      frozenLeft !== undefined ? 'cell--frozen' : '',
+    ]
       .filter(Boolean)
       .join(' ') || undefined;
+  const cellStyle = frozenLeft !== undefined ? { left: frozenLeft } : undefined;
+  const selectedAttr = selected ? 'true' : undefined;
   const mark = posted ? (
     <span className="cell-post-dot" aria-label="alteração nesta transação" title="alteração gravada nesta transação" />
   ) : null;
@@ -1132,6 +1156,8 @@ function Cell({
         className={classes('cell--null')}
         title={editable ? 'NULL — clique para editar' : `NULL${reasonSuffix}`}
         tabIndex={focusable}
+        style={cellStyle}
+        aria-selected={selectedAttr}
         onClick={editable ? start : undefined}
       >
         NULL
@@ -1145,7 +1171,13 @@ function Cell({
     const handler = onStartEdit ? start : onLobAction ? () => onLobAction(value) : undefined;
     if (!handler) {
       return (
-        <td className={classes('cell--lob')} title={`${value.kind}${reasonSuffix}`} tabIndex={focusable}>
+        <td
+          className={classes('cell--lob')}
+          title={`${value.kind}${reasonSuffix}`}
+          tabIndex={focusable}
+          style={cellStyle}
+          aria-selected={selectedAttr}
+        >
           {label}
           {mark}
         </td>
@@ -1156,6 +1188,8 @@ function Cell({
         className={classes('cell--lob')}
         title={`${value.kind} — ${editable ? 'editar conteúdo' : 'visualizar conteúdo'}${reasonSuffix}`}
         tabIndex={focusable}
+        style={cellStyle}
+        aria-selected={selectedAttr}
       >
         <button
           type="button"
@@ -1223,6 +1257,8 @@ function Cell({
         className={classes(className)}
         title={`${title} — ${link.title}${reasonSuffix}`}
         tabIndex={focusable}
+        style={cellStyle}
+        aria-selected={selectedAttr}
       >
         <span className="cell-link-wrap">
           <button type="button" className="cell-link" title={link.title} onClick={link.onClick}>
@@ -1252,6 +1288,8 @@ function Cell({
       className={classes(className)}
       title={editable ? `${title} — clique para editar` : `${title}${reasonSuffix}`}
       tabIndex={focusable}
+      style={cellStyle}
+      aria-selected={selectedAttr}
       onClick={editable ? start : undefined}
     >
       {content}
@@ -1352,6 +1390,12 @@ export function ResultGrid({
   const [sort, setSort] = useState<SortState>(null);
   /** Cursor de célula (linha absoluta em `sorted`, coluna em `cols`). */
   const [cursor, setCursor] = useState<GridCursor | null>(null);
+  /** Intervalo selecionado; null = só o cursor (ou nada). */
+  const [selection, setSelection] = useState<GridSelection | null>(null);
+  const selectionDragRef = useRef(false);
+  const copyNoticeTimerRef = useRef<number | null>(null);
+  const [frozenCols, setFrozenCols] = useState(0);
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const firstRowRef = useRef<HTMLTableRowElement | null>(null);
   const rafRef = useRef(0);
@@ -1380,6 +1424,10 @@ export function ResultGrid({
     pendingPageScrollRef.current = null;
     setSort(null);
     setCursor(null);
+    setSelection(null);
+    setFrozenCols(0);
+    setCopyNotice(null);
+    selectionDragRef.current = false;
     setDraft(null);
     draftRef.current = null;
     const el = wrapRef.current;
@@ -1524,6 +1572,20 @@ export function ResultGrid({
     draftRef.current = null;
   }, []);
 
+  useEffect(() => {
+    const endSelection = () => {
+      selectionDragRef.current = false;
+    };
+    window.addEventListener('mouseup', endSelection);
+    return () => {
+      window.removeEventListener('mouseup', endSelection);
+      if (copyNoticeTimerRef.current) {
+        window.clearTimeout(copyNoticeTimerRef.current);
+        copyNoticeTimerRef.current = null;
+      }
+    };
+  }, []);
+
   useLayoutEffect(() => {
     if (!gridRef) return;
     gridRef.current = { commitDraft, cancelDraft };
@@ -1594,7 +1656,11 @@ export function ResultGrid({
   /* Cursor não pode apontar para linha/coluna que sumiu (sort/página nova). */
   useEffect(() => {
     setCursor(current => clampGridCursor(current, sorted.length, cols.length));
+    setSelection(current => clampGridSelection(current, sorted.length, cols.length));
   }, [sorted.length, cols.length]);
+  useEffect(() => {
+    setFrozenCols(current => Math.min(current, cols.length));
+  }, [cols.length]);
   /* Viewport do scroll: ResizeObserver cobre troca de painel/altura da janela. */
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -1637,6 +1703,54 @@ export function ResultGrid({
     const el = wrapRef.current;
     if (el) setContentHeight(el.scrollHeight);
   }, [rows.length, rowHeight, viewportHeight, widthsFor]);
+
+  const selectionRange = useMemo(() => gridSelectionRange(selection), [selection]);
+  /* Offsets sticky: índice 0 é o rownum; 1..N são as colunas congeladas. */
+  const frozenOffsets = useMemo(() => {
+    if (!widthsFor || frozenCols <= 0) return null;
+    const offsets = [0];
+    let left = widthsFor[0] ?? 0;
+    for (let index = 0; index < frozenCols; index += 1) {
+      offsets.push(left);
+      left += widthsFor[index + 1] ?? 0;
+    }
+    return offsets;
+  }, [widthsFor, frozenCols]);
+
+  const copySelection = useCallback(
+    async (format: 'tsv' | 'csv', header: boolean) => {
+      const range = selection
+        ? gridSelectionRange(selection)
+        : cursor
+          ? { top: cursor.row, bottom: cursor.row, left: cursor.col, right: cursor.col }
+          : null;
+      if (!range) return;
+      const text = selectionDelimitedText(sorted, cols, range, { format, header });
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+      const count = (range.bottom - range.top + 1) * (range.right - range.left + 1);
+      setCopyNotice(
+        `${count} célula(s) copiada(s) — ${format.toUpperCase()}${header ? ' com' : ' sem'} cabeçalho`,
+      );
+      if (copyNoticeTimerRef.current) window.clearTimeout(copyNoticeTimerRef.current);
+      copyNoticeTimerRef.current = window.setTimeout(() => {
+        copyNoticeTimerRef.current = null;
+        setCopyNotice(null);
+      }, 2400);
+    },
+    [selection, cursor, sorted, cols],
+  );
 
   const virtual = useMemo(
     () =>
@@ -1736,10 +1850,59 @@ export function ResultGrid({
     }
   };
 
-  const moveCursor = (deltaRow: number, deltaCol: number) => {
-    setCursor(current =>
-      moveGridCursor(current, deltaRow, deltaCol, sorted.length, cols.length, visibleStart),
+  const cellAtEvent = (target: EventTarget | null): GridCursor | null => {
+    const td = (target as HTMLElement | null)?.closest('td') as HTMLTableCellElement | null;
+    const tr = td?.closest('tr[data-row]') as HTMLTableRowElement | null;
+    if (!td || !tr) return null;
+    const row = Number(tr.dataset.row);
+    const col = td.cellIndex - 1;
+    if (!Number.isFinite(row) || col < 0 || col >= cols.length) return null;
+    return { row, col };
+  };
+
+  const handleGridMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const cell = cellAtEvent(event.target);
+    if (!cell) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, input, textarea, select')) return;
+    wrapRef.current?.focus({ preventScroll: true });
+    selectionDragRef.current = true;
+    setCursor(cell);
+    setSelection(current => {
+      if (event.shiftKey) {
+        return extendGridSelection(current ?? startGridSelection(cursor ?? cell), cell);
+      }
+      return startGridSelection(cell);
+    });
+  };
+
+  const handleGridMouseOver = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!selectionDragRef.current || (event.buttons & 1) === 0) return;
+    const cell = cellAtEvent(event.target);
+    if (!cell) return;
+    setCursor(cell);
+    setSelection(current => current ? { ...current, focus: cell } : startGridSelection(cell));
+  };
+
+  const moveCursor = (deltaRow: number, deltaCol: number, extend = false) => {
+    const next = moveGridCursor(
+      cursor,
+      deltaRow,
+      deltaCol,
+      sorted.length,
+      cols.length,
+      visibleStart,
     );
+    if (!next) return;
+    setCursor(next);
+    setSelection(current => extend ? extendGridSelection(current, next) : null);
+  };
+  const moveCursorTo = (row: number, col: number, extend: boolean) => {
+    const next = clampGridCursor({ row, col }, sorted.length, cols.length);
+    if (!next) return;
+    setCursor(next);
+    setSelection(current => extend ? extendGridSelection(current, next) : null);
   };
   const activateCursor = () => {
     const current = cursor;
@@ -1757,7 +1920,24 @@ export function ResultGrid({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(target.tagName)) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      void copySelection(event.altKey ? 'csv' : 'tsv', !event.shiftKey);
+      return;
+    }
+    if (mod && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      const all = selectAllGrid(sorted.length, cols.length);
+      setSelection(all);
+      if (all) setCursor(all.anchor);
+      return;
+    }
+    if (event.key === 'Escape') {
+      setSelection(null);
+      return;
+    }
+    if (event.altKey || mod) return;
     if (event.key === 'PageDown') {
       event.preventDefault();
       pageBy('down');
@@ -1766,22 +1946,22 @@ export function ResultGrid({
       pageBy('up');
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      moveCursor(1, 0);
+      moveCursor(1, 0, event.shiftKey);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      moveCursor(-1, 0);
+      moveCursor(-1, 0, event.shiftKey);
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      moveCursor(0, 1);
+      moveCursor(0, 1, event.shiftKey);
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      moveCursor(0, -1);
+      moveCursor(0, -1, event.shiftKey);
     } else if (event.key === 'Home') {
       event.preventDefault();
-      setCursor(current => ({ row: current?.row ?? visibleStart, col: 0 }));
+      moveCursorTo(cursor?.row ?? visibleStart, 0, event.shiftKey);
     } else if (event.key === 'End') {
       event.preventDefault();
-      setCursor(current => ({ row: current?.row ?? visibleStart, col: cols.length - 1 }));
+      moveCursorTo(cursor?.row ?? visibleStart, cols.length - 1, event.shiftKey);
     } else if (event.key === 'Enter' || event.key === 'F2') {
       event.preventDefault();
       activateCursor();
@@ -1815,6 +1995,10 @@ export function ResultGrid({
 
   const toggle = (c: string) =>
     setSort(s => (s?.col !== c ? { col: c, dir: 'asc' } : s.dir === 'asc' ? { col: c, dir: 'desc' } : null));
+  const freezeToCursor = () => {
+    const column = cursor?.col ?? 0;
+    setFrozenCols(Math.max(1, Math.min(cols.length, column + 1)));
+  };
 
   return (
     <div className={dim ? 'grid-scroll is-dim' : 'grid-scroll'}>
@@ -1824,6 +2008,11 @@ export function ResultGrid({
             {rows.length} linha(s)
             {incomplete ? ' · incompleto' : ''}
             {sort ? ` · ordenado por ${sort.col} (${sort.dir})` : ''}
+            {copyNotice && (
+              <span className="grid-copy-note" role="status" aria-live="polite">
+                {' '}· {copyNotice}
+              </span>
+            )}
           </span>
           <span className="grid-toolbar__state">
             {edit && !edit.expired && (
@@ -1854,6 +2043,34 @@ export function ResultGrid({
             )}
           </span>
           <div className="grid-toolbar__actions">
+            <div className="grid-freeze-actions" role="group" aria-label="Congelamento de colunas">
+              <button
+                type="button"
+                className="btn btn--ghost grid-freeze-btn"
+                onClick={freezeToCursor}
+                title="Congelar colunas até a coluna do cursor (ou a primeira)"
+                aria-label="Congelar colunas até a coluna do cursor"
+              >
+                <IconLock size={13} />
+                <span>Congelar</span>
+              </button>
+              {frozenCols > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost grid-freeze-btn"
+                  onClick={() => setFrozenCols(0)}
+                  title="Descongelar todas as colunas"
+                  aria-label="Descongelar colunas"
+                >
+                  <IconX size={13} />
+                  <span>Descongelar</span>
+                </button>
+              )}
+            </div>
+            <CopyMenu
+              disabled={!selection && !cursor}
+              onCopy={(format, header) => void copySelection(format, header)}
+            />
             <div className="grid-page-actions" role="group" aria-label="Rolagem por página">
               <button
                 type="button"
@@ -1901,6 +2118,8 @@ export function ResultGrid({
         ref={wrapRef}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
+        onMouseDown={handleGridMouseDown}
+        onMouseOver={handleGridMouseOver}
         onClickCapture={event => {
           const target = event.target as HTMLElement | null;
           const td = target?.closest('td') as HTMLTableCellElement | null;
@@ -1928,13 +2147,20 @@ export function ResultGrid({
           )}
           <thead>
             <tr>
-              <th className="rownum" scope="col">
+              <th
+                className={`rownum${frozenOffsets ? ' is-frozen' : ''}`}
+                scope="col"
+                style={frozenOffsets ? { left: 0 } : undefined}
+              >
                 #
               </th>
-              {cols.map(c => {
+              {cols.map((c, ci) => {
                 const m = metaOf(c);
                 const dir = sort?.col === c ? sort.dir : null;
                 const columnEdit = edit?.columns[c];
+                const frozenLeft = frozenOffsets && ci < frozenCols
+                  ? frozenOffsets[ci + 1]
+                  : undefined;
                 const readOnly = Boolean(
                   columnEdit && !columnEdit.editable && !edit?.expired,
                 );
@@ -1954,10 +2180,15 @@ export function ResultGrid({
                     scope="col"
                     aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
                     className={
-                      [kindOf(c) === 'number' ? 'is-num' : '', dir ? 'is-sorted' : '']
+                      [
+                        kindOf(c) === 'number' ? 'is-num' : '',
+                        dir ? 'is-sorted' : '',
+                        frozenLeft !== undefined ? 'is-frozen' : '',
+                      ]
                         .filter(Boolean)
                         .join(' ') || undefined
                     }
+                    style={frozenLeft !== undefined ? { left: frozenLeft } : undefined}
                   >
                     <button
                       type="button"
@@ -2010,7 +2241,10 @@ export function ResultGrid({
                   style={{ height: rowHeight }}
                   aria-rowindex={absolute + 2}
                 >
-                  <td className="rownum">
+                  <td
+                    className={`rownum${frozenOffsets ? ' is-frozen' : ''}`}
+                    style={frozenOffsets ? { left: 0 } : undefined}
+                  >
                     {absolute + 1}
                     {postedRow && (
                       <span
@@ -2022,6 +2256,10 @@ export function ResultGrid({
                   </td>
                   {cols.map((c, ci) => {
                     const column = metaOf(c);
+                    const selected = isGridCellSelected(selectionRange, absolute, ci);
+                    const frozenLeft = frozenOffsets && ci < frozenCols
+                      ? frozenOffsets[ci + 1]
+                      : undefined;
                     const columnEdit =
                       edit?.editable && !edit.expired ? edit.columns[c] : undefined;
                     const editable = Boolean(columnEdit?.editable && rowId);
@@ -2044,7 +2282,18 @@ export function ResultGrid({
                         columnEdit.kind === 'raw')
                     ) {
                       return (
-                        <td key={c} className="cell--editing">
+                        <td
+                          key={c}
+                          className={[
+                            'cell--editing',
+                            selected ? 'cell--selected' : '',
+                            frozenLeft !== undefined ? 'cell--frozen' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={frozenLeft !== undefined ? { left: frozenLeft } : undefined}
+                          aria-selected={selected ? 'true' : undefined}
+                        >
                           <CellEditor
                             ref={cellEditorRef}
                             column={c}
@@ -2075,6 +2324,8 @@ export function ResultGrid({
                         editable={editable}
                         posted={posted}
                         active={isEditing || (cursor?.row === absolute && cursor?.col === ci)}
+                        selected={selected}
+                        frozenLeft={frozenLeft}
                         readOnlyReason={
                           !editable && columnEdit ? columnEdit.reason : undefined
                         }

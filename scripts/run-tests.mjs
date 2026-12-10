@@ -27,6 +27,7 @@ const scripts = [
   'test:result-paging',
   'test:number-text',
   'test:grid-cursor',
+  'test:grid-selection',
   'test:grid-virtualization',
   'test:object-completion',
   'test:program-doc',

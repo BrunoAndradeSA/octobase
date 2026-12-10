@@ -11,6 +11,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  applySchemaDiagramPositions,
   buildSchemaDiagramLayout,
   CARD_W,
   HEADER_H,
@@ -281,6 +282,13 @@ export function SchemaDiagram({
   const [easing, setEasing] = useState(false);
   const [panning, setPanning] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [intro, setIntro] = useState(true);
+
+  useEffect(() => {
+    if (!intro) return;
+    const timer = window.setTimeout(() => setIntro(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [intro]);
 
   const easingTimerRef = useRef<number | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -307,13 +315,18 @@ export function SchemaDiagram({
   const lastPositionKeyRef = useRef(positionKey);
   const lastLayoutModeRef = useRef(layoutMode);
 
-  const layout = useMemo(
+  const baseLayout = useMemo(
     () => buildSchemaDiagramLayout(diagram, {
       expandedTables: expanded,
       layout: layoutMode,
-      positions: manualPositions.size > 0 ? manualPositions : undefined,
     }),
-    [diagram.tables, diagram.relations, expanded, layoutMode, manualPositions],
+    [diagram.tables, diagram.relations, expanded, layoutMode],
+  );
+  const layout = useMemo(
+    () => manualPositions.size > 0
+      ? applySchemaDiagramPositions(baseLayout, diagram.relations, manualPositions)
+      : baseLayout,
+    [baseLayout, diagram.relations, manualPositions],
   );
   const [view, setView] = useState<View>(
     () => fitView(layout.bounds, stageSize, FIT_PADDING, 1),
@@ -1589,6 +1602,7 @@ export function SchemaDiagram({
     <div
       ref={stageRef}
       className={stageClass}
+      data-intro={intro ? 'true' : undefined}
       data-layout={layoutMode}
       role="region"
       aria-label={stageLabel}

@@ -4,6 +4,7 @@ const {
   visibleColumns,
   buildAnchorColumns,
   buildSchemaDiagramLayout,
+  applySchemaDiagramPositions,
   MAX_VISIBLE_COLUMNS,
   CARD_W,
   HEADER_H,
@@ -525,5 +526,31 @@ const vertical = buildSchemaDiagramLayout(
 );
 assert.strictEqual(vertical.edges.length, 1);
 assert.strictEqual(vertical.edges[0].labelAxis, 'x');
+
+/* ---------- Posições manuais sem refazer o layout base (G2) ---------- */
+
+const positionBase = buildSchemaDiagramLayout(dgm(
+  [
+    tbl('A', [col('ID', { pk: true })], { primaryKey: ['ID'] }),
+    tbl('B', [col('A_ID', { fk: true })]),
+  ],
+  [rel('FK_B_A', 'B', 'A', ['A_ID'], ['ID'])],
+));
+const positionRelations = [rel('FK_B_A', 'B', 'A', ['A_ID'], ['ID'])];
+const movedA = applySchemaDiagramPositions(
+  positionBase,
+  positionRelations,
+  new Map([['A', { x: 500, y: 120 }]]),
+);
+assert.strictEqual(movedA.tables.get('A').rect.x, 500);
+assert.strictEqual(movedA.tables.get('A').rect.y, 120);
+assert.strictEqual(movedA.tables.get('B'), positionBase.tables.get('B'));
+assert.notStrictEqual(movedA.tables.get('A'), positionBase.tables.get('A'));
+assert.notStrictEqual(positionBase.tables.get('A').rect.x, 500);
+assert.strictEqual(movedA.sections.length, 0);
+assert.strictEqual(movedA.edges.length, 1);
+assert.notStrictEqual(movedA.edges[0].path, positionBase.edges[0].path);
+const unchangedPositions = applySchemaDiagramPositions(positionBase, [], new Map());
+assert.strictEqual(unchangedPositions, positionBase);
 
 console.log('diagram-layout: ok');
