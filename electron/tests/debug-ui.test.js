@@ -29,7 +29,7 @@ const {
   debugOerStop,
   debugExceptionLabel,
   probeSupportsOer,
-} = require('../../.tmp/debugui/debug/programDebug.js');
+} = require('../../.tmp/debugui/src/debug/programDebug.js');
 const {
   resolveDebugCommand,
   resolveDebugChord,
@@ -38,7 +38,7 @@ const {
   monacoKeyName,
   DEBUG_COMMANDS,
   DEBUG_KEYMAP,
-} = require('../../.tmp/debugui/debug/commands.js');
+} = require('../../.tmp/debugui/src/debug/commands.js');
 
 const tests = [];
 function test(name, fn) {

@@ -8,7 +8,7 @@ const {
   EDITABLE_TYPES, isEditableObjectType, resolveObjectAt,
   encodeObjectUri, parseObjectUri,
   buildEditableWordMap, wordRangesInLine, markableSpans,
-} = require('../../.tmp/nav/objectNavigationCore.js');
+} = require('../../.tmp/nav/editor/objectNavigationCore.js');
 
 const propria = (type, name) => ({ name, type, owner: 'SCHEMA1', self: true });
 const outro = (owner, type, name) => ({ name, type, owner, self: false });
@@ -75,6 +75,12 @@ const TESTS = [
     assert.deepStrictEqual(
       parseObjectUri(encodeObjectUri({ owner: 'ScEmA', name: 'Pr_MiXo Ç', type: 'PACKAGE' })),
       { owner: 'ScEmA', name: 'Pr_MiXo Ç', type: 'PACKAGE' },
+    );
+    assert.deepStrictEqual(
+      parseObjectUri(encodeObjectUri({
+        owner: 'S1', name: 'PKG', type: 'PACKAGE', subname: 'PROC Ç',
+      })),
+      { owner: 'S1', name: 'PKG', type: 'PACKAGE', subname: 'PROC Ç' },
     );
   }],
   ['parse rejeita scheme estranho e uri malformado', () => {

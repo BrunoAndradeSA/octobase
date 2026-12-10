@@ -8,9 +8,9 @@ const {
   tableRefContextAt,
   tableAlias,
   objectInsertText,
-} = require('../../.tmp/objcompletion/editor/objectCompletionCore.js');
-const { parseStatementAt, maskSql, literalAt, hasQualifierBeforeCaret } = require('../../.tmp/objcompletion/editor/sqlAliases.js');
-const { oracleName } = require('../../.tmp/objcompletion/editor/oracleName.js');
+} = require('../../.tmp/objcompletion/src/editor/objectCompletionCore.js');
+const { parseStatementAt, maskSql, literalAt, hasQualifierBeforeCaret } = require('../../.tmp/objcompletion/src/editor/sqlAliases.js');
+const { oracleName } = require('../../.tmp/objcompletion/src/editor/oracleName.js');
 
 const reserved = new Set([
   'SELECT', 'FROM', 'IS', 'ON', 'AS', 'IN', 'OR', 'AND', 'UPDATE', 'TABLE', 'VIEW',

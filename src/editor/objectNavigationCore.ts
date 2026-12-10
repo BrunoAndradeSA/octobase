@@ -3,8 +3,10 @@
    docs/GUIDELINES.md.
    O conjunto editável segue o "Editar" do Explorer. */
 
-export type NavigationObject = { name: string; type: string; owner: string; self: boolean };
-export type ObjectTarget = { owner: string; name: string; type: string };
+import type { ObjectRef } from '../types/objectRef';
+
+export type NavigationObject = ObjectRef & { self: boolean };
+export type ObjectTarget = ObjectRef;
 
 /** Só tipos com fonte editável navegam (isCompilableSourceType do app). */
 export const EDITABLE_TYPES: ReadonlySet<string> = new Set([
@@ -124,9 +126,13 @@ export function markableSpans(
 }
 
 /** URI sintético do opener: qcraft-obj://o/<owner>/<type>/<name> — cada parte
-    percent-encoded (nomes citados podem ter espaço; $ # _ não se escapam). */
+    percent-encoded (nomes citados podem ter espaço; $ # _ não se escapam).
+    `subname`, quando presente, vai em `?sub=`. */
 export function encodeObjectUri(o: ObjectTarget): string {
-  return `qcraft-obj://o/${encodeURIComponent(o.owner)}/${encodeURIComponent(o.type)}/${encodeURIComponent(o.name)}`;
+  const base = `qcraft-obj://o/${encodeURIComponent(o.owner)}/${encodeURIComponent(o.type)}/${encodeURIComponent(o.name)}`;
+  return o.subname == null || o.subname === ''
+    ? base
+    : `${base}?sub=${encodeURIComponent(o.subname)}`;
 }
 
 const URI_PREFIX = 'qcraft-obj://';
@@ -151,14 +157,20 @@ function preferenceBetter(
 export function parseObjectUri(uri: string): ObjectTarget | null {
   const raw = String(uri ?? '');
   if (!raw.startsWith(URI_PREFIX)) return null;
-  const parts = raw.slice(URI_PREFIX.length).split('/');
+  const queryAt = raw.indexOf('?');
+  const path = queryAt >= 0 ? raw.slice(0, queryAt) : raw;
+  const query = queryAt >= 0 ? raw.slice(queryAt + 1) : '';
+  const parts = path.slice(URI_PREFIX.length).split('/');
   if (parts.length !== 4 || parts[0] !== 'o') return null;
   try {
-    return {
+    const target: ObjectTarget = {
       owner: decodeURIComponent(parts[1]),
       type: decodeURIComponent(parts[2]),
       name: decodeURIComponent(parts[3]),
     };
+    const subname = new URLSearchParams(query).get('sub');
+    if (subname) target.subname = subname;
+    return target;
   } catch {
     return null;
   }
