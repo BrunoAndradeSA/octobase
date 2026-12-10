@@ -75,6 +75,7 @@ type Props = {
     privilege: PrivilegeKey;
   } | null) => void;
   openDiagramTab: () => void;
+  openCommandWindow: () => void;
   editExplorerObject: (o: ObjectTarget, opts?: { debug?: boolean }) => Promise<void>;
   onBreak: () => void;
   onOpenSql: () => void;
@@ -92,6 +93,7 @@ function SqlWorkspaceInner({
   setSql,
   setSessionsDialog,
   openDiagramTab,
+  openCommandWindow,
   editExplorerObject,
   onBreak,
   onOpenSql,
@@ -270,6 +272,17 @@ function SqlWorkspaceInner({
             >
               <IconDiagram />
               Modelo
+            </button>
+            <button
+              className="btn"
+              onClick={openCommandWindow}
+              disabled={!tabId || programActive || diagramActive || serverKilled || clientBlocked}
+              title={`Nova Command Window — console SQL*Plus-like com sessão própria${
+                chordFor('app.newCommandWindow') ? ` (${chordFor('app.newCommandWindow')})` : ''
+              }`}
+            >
+              <IconTerminal size={13} />
+              Command
             </button>
             {
               (privilege === 'sysdba' || privilege === 'sysoper') && (

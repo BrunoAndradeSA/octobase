@@ -99,4 +99,17 @@ assert.strictEqual(lastSqlTabForConnection([diagram('d', 'A', 9)], 'A'), null);
 // Sem nenhuma aberta com openSeq, o fallback é a última do array.
 assert.strictEqual(lastSqlTabForConnection([sql('x', 'A'), sql('y', 'A')], 'A').id, 'y');
 
+// Command Window é sessão própria, mas não é SQL Window: não recebe #N nem
+// rouba o "voltar para a última SQL Window" do DER.
+const command = (id, connectionId) => ({
+  id,
+  connectionId,
+  program: null,
+  command: {},
+});
+assert.strictEqual(sqlOrdinals([sql('a', 'A', 1), command('c', 'A')]).get('c'), undefined);
+assert.strictEqual(lastSqlTabForConnection([sql('a', 'A', 1), command('c', 'A')], 'A').id, 'a');
+assert.strictEqual(lastSqlTabForConnection([command('c', 'A')], 'A'), null);
+assert.strictEqual(nextOpenSeq([command('c', 'A')], 'A'), 1);
+
 console.log('tab-order: ok');

@@ -6,6 +6,8 @@ export type TabOrderItem = {
   program: unknown | null;
   /** Presente só na aba DER (Diagram Window); não é SQL Window. */
   diagram?: unknown | null;
+  /** Presente só na Command Window; sessão própria, mas não é SQL Window. */
+  command?: unknown | null;
   /** Sequência de abertura por conexão; ausente em Program Windows e no DER. */
   openSeq?: number;
 };
@@ -32,12 +34,12 @@ export function insertionIndex(midpoints: readonly number[], x: number): number 
 /** Próximo número de abertura da conexão (máximo atual + 1).
     Abas DER não são SQL Windows e não consomem a numeração. */
 export function nextOpenSeq(
-  tabs: readonly Pick<TabOrderItem, 'connectionId' | 'openSeq' | 'diagram'>[],
+  tabs: readonly Pick<TabOrderItem, 'connectionId' | 'openSeq' | 'diagram' | 'command'>[],
   connectionId: string,
 ): number {
   let max = 0;
   for (const tab of tabs) {
-    if (tab.connectionId !== connectionId || tab.diagram) continue;
+    if (tab.connectionId !== connectionId || tab.diagram || tab.command) continue;
     max = Math.max(max, tab.openSeq ?? 0);
   }
   return max + 1;
@@ -55,7 +57,7 @@ export function lastSqlTabForConnection<T extends TabOrderItem & { serverKilled?
   let bestSeq = -1;
   let bestIndex = -1;
   tabs.forEach((tab, index) => {
-    if (tab.connectionId !== connectionId || tab.program || tab.diagram || tab.serverKilled) return;
+    if (tab.connectionId !== connectionId || tab.program || tab.diagram || tab.command || tab.serverKilled) return;
     const seq = tab.openSeq ?? Number.MAX_SAFE_INTEGER;
     if (seq > bestSeq || (seq === bestSeq && index > bestIndex)) {
       best = tab;
@@ -70,7 +72,7 @@ export function lastSqlTabForConnection<T extends TabOrderItem & { serverKilled?
 export function sqlOrdinals(tabs: readonly TabOrderItem[]): Map<string, number> {
   const groups = new Map<string, { tab: TabOrderItem; index: number }[]>();
   tabs.forEach((tab, index) => {
-    if (tab.program || tab.diagram) return;
+    if (tab.program || tab.diagram || tab.command) return;
     const group = groups.get(tab.connectionId) ?? [];
     group.push({ tab, index });
     groups.set(tab.connectionId, group);

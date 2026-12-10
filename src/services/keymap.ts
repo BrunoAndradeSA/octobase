@@ -12,7 +12,8 @@ export type AppCommandId =
   | 'app.settings'
   | 'app.commit'
   | 'app.rollback'
-  | 'app.break';
+  | 'app.break'
+  | 'app.newCommandWindow';
 
 export type CommandId = AppCommandId | DebugCommandId;
 
@@ -33,6 +34,12 @@ export const APP_COMMANDS: CommandDef[] = [
   { id: 'app.commit', label: 'Commit', group: 'Transação', defaultChords: ['Ctrl+Shift+F10'] },
   { id: 'app.rollback', label: 'Rollback', group: 'Transação', defaultChords: ['Ctrl+Shift+F11'] },
   { id: 'app.settings', label: 'Preferências', group: 'Aplicação', defaultChords: ['Ctrl+,'] },
+  {
+    id: 'app.newCommandWindow',
+    label: 'Nova Command Window',
+    group: 'Aplicação',
+    defaultChords: ['Ctrl+Shift+N'],
+  },
   ...DEBUG_COMMANDS.map(command => ({
     id: command.id,
     label: command.label,

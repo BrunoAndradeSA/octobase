@@ -105,6 +105,15 @@ assert.throws(
 );
 assert.doesNotThrow(() => validateIpcArgs('oracle:objectsInvalidate', [null]));
 
+/* Command Window abre sessão própria identificada no v$session. */
+assert.doesNotThrow(() =>
+  validateIpcArgs('connections:open', [{ id: 'c-1', role: 'command' }]),
+);
+assert.throws(
+  () => validateIpcArgs('connections:open', [{ id: 'c-1', role: 'spool' }]),
+  error => error instanceof IpcSchemaError && /enum permitido/.test(error.message),
+);
+
 /* Enums e inteiros positivos. */
 assert.throws(
   () => validateIpcArgs('results:pickExportPath', [{ format: 'pdf' }]),
