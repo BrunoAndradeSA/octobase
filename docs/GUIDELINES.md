@@ -232,4 +232,7 @@ motivo aqui.
   2.800 linhas e a existência dos módulos; qualquer novo domínio deve sair do
   App, não voltar para ele. A ordem dos hooks foi preservada por hooks/fábricas
   chamados na posição original; dependências cruzadas tardias (ex.:
-  `refreshAfterExecution` no `runCommandWindow`) usam refs estáveis.
+  `refreshAfterExecution` no `runCommandWindow`) usam refs estáveis. O smoke
+  opt-in `npm run test:g1-ui` (Electron/CDP + Oracle de testes) conecta pela UI,
+  expande TABLE no Explorer, digita um SELECT no Monaco, executa e confere o
+  grid; roda com `xvfb-run -a npm run test:g1-ui`.

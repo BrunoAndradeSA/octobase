@@ -117,6 +117,7 @@
     "test:view-model-tabs": "tsc src/results/detailTypes.ts src/results/detailTabs.ts src/results/viewPreload.ts src/ui/icons.tsx --outDir .tmp/viewmodeltabs --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/view-model-tabs.test.js",
     "test:view-model:live": "npm run build:electron && electron scripts/view-model-smoke.cjs --no-sandbox",
     "test:view-model:ui": "node scripts/view-model-ui-smoke.cjs",
+    "test:g1-ui": "node scripts/g1-ui-smoke.cjs",
     "test:thick": "npm run test:oracle-client && npm run test:connection-target && npm run test:tns && npm run test:oracle-config && npm run test:connections-store && npm run test:smoke-checks && npm run test:native-deps && npm run test:scripts",
     "smoke:thick": "npm run build:electron && node scripts/smoke-thick.mjs",
     "smoke:debug": "npm run build:electron && node scripts/debug-smoke.mjs",

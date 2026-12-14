@@ -152,8 +152,12 @@
     tipagem por um `any`; o render fica no App até haver um contrato tipado
     gerado. Registrado em `docs/GUIDELINES.md`.
 - [x] **Step 2: Baixar o teto do `App.tsx` para 2.800 linhas** (atingido: ~2.519).
-- [ ] **Step 3: `npm test`, `npm run build`, smoke Electron.**
-- [ ] **Step 4: `docs/GUIDELINES.md` + merge na `main`.**
+- [x] **Step 3: `npm test`, `npm run build`, smoke Electron.**
+  - Smoke CDP de boot/render: 0 exceções.
+  - Smoke E2E opt-in `test:g1-ui` contra Oracle Docker: conexão pela UI,
+    Explorer (76 objetos; TABLE 9), `SELECT 42 ... FROM dual` no Monaco e grid
+    com `1 42`; 0 erros no renderer.
+- [x] **Step 4: `docs/GUIDELINES.md` + merge na `main`.**
 
 ---
 
