@@ -15,6 +15,7 @@ import type {
   PrivilegeKey,
   PublicConnection,
   SaveDraft,
+  StoreMeta,
 } from '../connections/types';
 import type { SqlFileRef } from '../editor/sqlDocument';
 import type { EditJournal } from '../results/cellEdit';
@@ -24,6 +25,7 @@ import type { CommandWindowState } from '../commandWindow/types';
 import type { DebugTabState } from '../debug/programDebug';
 import type { FkRef } from '../results/linkedQuery';
 import type { StatementOutcome } from '../services/statementFeedback';
+import type { SqlParameter } from '../services/sqlParameters';
 
 
 /* ------------------------------- Tipos --------------------------------- */
@@ -338,6 +340,37 @@ export type PatchTab = (
   id: string,
   patch: Partial<SessionTab> | ((tab: SessionTab) => Partial<SessionTab>),
 ) => void;
+
+/** Prompt de parâmetros SQL de uma execução (motor único). */
+export type SqlParamPromptState = {
+  tabId: string;
+  script: string;
+  scope: string;
+  lowerHead: boolean;
+  parameters: SqlParameter[];
+  initial: Record<string, string>;
+};
+
+/** Popup de joins do DER aberto a partir de uma tabela. */
+export type JoinPopupState = {
+  tabId: string;
+  owner: string;
+  name: string;
+};
+
+/** Confirmação de commit/rollback pendente na UI. */
+export type TxConfirmState = {
+  action: 'commit' | 'rollback';
+  tabId: string;
+  label: string;
+};
+
+/** Cadastro salvo de conexões/pastas + metadados do keyring. */
+export type ConnectionsStore = {
+  connections: PublicConnection[];
+  folders: FolderRecord[];
+  meta: StoreMeta;
+};
 
 /* Aba de execução = uma sessão Oracle própria.
    A mesma conexão salva pode originar várias abas; abrir outra nunca fecha a anterior. */

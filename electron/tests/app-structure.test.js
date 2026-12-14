@@ -11,9 +11,10 @@ const appPath = path.join(root, 'src', 'App.tsx');
 const app = fs.readFileSync(appPath, 'utf8');
 const lineCount = app.split('\n').length;
 
-/* Orçamento do G1 fase 1 (componentes/tipos/helpers fora do App). As fases 2
- * e 3 baixam o teto ao extrair hooks e seções de render. */
-const MAX_APP_LINES = 8500;
+/* Orçamento do G1: componentes, tipos, helpers e hooks de domínio fora do App.
+ * O render principal permanece no App de propósito (view-model de 87 campos
+ * traria perda de tipos); o teto trava regressões. */
+const MAX_APP_LINES = 2800;
 assert.ok(
   lineCount <= MAX_APP_LINES,
   `src/App.tsx tem ${lineCount} linhas (teto ${MAX_APP_LINES}); extraia o domínio para módulos.`,
@@ -48,6 +49,15 @@ const modules = {
   'src/results/ObjectDetailView.tsx': ['export function ObjectDetailView'],
   'src/app/AppChrome.tsx': ['export function TopbarActions'],
   'src/app/AppMounts.tsx': ['export function SessionTabMount'],
+  'src/app/useStatusFeed.ts': ['export function useStatusFeed'],
+  'src/editor/useCompletion.ts': ['export function useCompletion'],
+  'src/editor/useSqlDocuments.ts': ['export function useSqlDocuments'],
+  'src/editor/useProgramController.ts': ['export function useProgramController'],
+  'src/sessions/useTabsController.ts': ['export function useTabsController'],
+  'src/explorer/explorerController.ts': ['export function createExplorerController'],
+  'src/debug/debugController.ts': ['export function createDebugController'],
+  'src/connections/useConnectionsController.ts': ['export function useConnectionsController'],
+  'src/results/resultsController.ts': ['export function createResultsController'],
 };
 for (const [relative, markers] of Object.entries(modules)) {
   const full = path.join(root, relative);

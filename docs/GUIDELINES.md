@@ -216,3 +216,20 @@ motivo aqui.
   `fd-slicer`), regravando `path.txt`; com a instalação íntegra é no-op. Sem
   cache, falha com a URL do release e aceita `OCTOBASE_ELECTRON_ZIP` para
   reparo manual. O instalador oficial continua sendo a fonte do ZIP/checksum.
+- **2026-12-14 — G1 (decomposição do App):** `src/App.tsx` caiu de 12.266 para
+  ~2.500 linhas. Tipos e helpers vivem em `src/app/` (`types`, `helpers`,
+  `objectMeta`, `pure`, `useStatusFeed`); o grid em `src/results/ResultGrid.tsx`
+  e `gridModel.ts`; detalhe em `src/results/ObjectDetailView.tsx`; fonte/programa
+  em `src/editor/SourceView.tsx`, `ProgramWindow.tsx`, `useProgramController` e
+  `useSqlDocuments`; abas em `src/sessions/SessionTabBar.tsx` e
+  `useTabsController`; chrome/mounts em `src/app/AppChrome.tsx` e `AppMounts.tsx`;
+  Explorer, debug, conexões e resultados em controladores injetados
+  (`createExplorerController`, `createDebugController`,
+  `useConnectionsController`, `createResultsController`); completion em
+  `src/editor/useCompletion.ts`. O render principal permanece no App de
+  propósito: o view-model teria 87 campos e a extração custaria a tipagem sem
+  ganho de isolamento. `electron/tests/app-structure.test.js` trava o teto de
+  2.800 linhas e a existência dos módulos; qualquer novo domínio deve sair do
+  App, não voltar para ele. A ordem dos hooks foi preservada por hooks/fábricas
+  chamados na posição original; dependências cruzadas tardias (ex.:
+  `refreshAfterExecution` no `runCommandWindow`) usam refs estáveis.

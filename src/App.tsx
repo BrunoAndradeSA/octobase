@@ -12,6 +12,10 @@ import {
 import { isCompilableSourceType } from './editor/sourceType';
 import { monacoRuntime } from './editor/monacoRuntime';
 import { SqlWorkspace } from './editor/SqlWorkspace';
+import { useCompletion } from './editor/useCompletion';
+import { useProgramController } from './editor/useProgramController';
+import { useTabsController } from './sessions/useTabsController';
+import { useSqlDocuments } from './editor/useSqlDocuments';
 import { shouldBlockRunShortcut } from './editor/runShortcutGuard';
 import { compareNumberText } from './results/numberText';
 import { getOctoBaseApi } from './services/api';
@@ -93,6 +97,8 @@ import { ConnectionSidebar, type ConnectionActions } from './connections/Connect
 import { ExplorerPanel, type ExplorerActions } from './explorer/ExplorerPanel';
 import { createExplorerController } from './explorer/explorerController';
 import { createDebugController } from './debug/debugController';
+import { useConnectionsController } from './connections/useConnectionsController';
+import { createResultsController } from './results/resultsController';
 import { ResultsPanel, type ResultsActions } from './results/ResultsPanel';
 import { detailTabs, firstDetailTab, isDetailTab, OBJECT_KIND_LABEL } from './results/detailTabs';
 import { isCurrentSequence, pendingAfter } from './results/viewPreload';
@@ -317,6 +323,7 @@ import type {
   ColumnInfo,
   CommandEntry,
   ConfirmState,
+  ConnectionsStore,
   DebugDialogState,
   DebugExternalState,
   DebugExternalTarget,
@@ -327,6 +334,7 @@ import type {
   DebugSubprogramDescriptor,
   DialogState,
   DropCascadeMode,
+  JoinPopupState,
   LobDialogState,
   ObjectActionJob,
   ObjectDetails,
@@ -341,6 +349,7 @@ import type {
   ScriptStatement,
   Session,
   SessionTab,
+  SqlParamPromptState,
   SourceEditTarget,
   SourceRef,
   Status,
@@ -348,6 +357,7 @@ import type {
   TableData,
   TableSection,
   Tone,
+  TxConfirmState,
 } from './app/types';
 import { asDate, numericColumns } from './results/gridModel';
 import { ResultGrid } from './results/ResultGrid';
@@ -388,6 +398,7 @@ import {
   toObjectRow,
   withUiTimeout,
 } from './app/helpers';
+import { useStatusFeed } from './app/useStatusFeed';
 import type {
   BlobEditState,
   CellCommitArgs,
@@ -402,6 +413,7 @@ import type {
 /* Janelas secundárias fora do bundle inicial (React.lazy + Suspense): cada uma
    vira um chunk próprio buscado no primeiro uso — a 1ª abertura (SQL Editor,
    Explorer, abas) não paga o download/parse delas. */
+
 const SettingsDialog = React.lazy(() =>
   import('./settings/SettingsDialog').then(m => ({ default: m.SettingsDialog })),
 );
@@ -436,10 +448,6 @@ const DEFAULT_STATUS: Status = {
 const EMPTY_STRING_LIST: string[] = [];
 const EMPTY_NUMBER_RECORD: Record<string, number> = {};
 const EMPTY_STRING_RECORD: Record<string, string> = {};
-/** DDL muda o dicionário: a lista do Code Assistant é recarregada na próxima vez. */
-const DDL_RE = /\b(?:create|alter|drop|rename|comment|grant|revoke|truncate)\b/i;
-/** DDL estrutural que invalida o DER; os demais verbos ficam a cargo do Atualizar. */
-const STRUCTURAL_DDL_VERBS = new Set(['CREATE', 'ALTER', 'DROP', 'RENAME', 'COMMENT']);
 
 
 export default function App() {
@@ -492,7 +500,7 @@ export default function App() {
   const clientBlocked = Boolean(oracleClient && !oracleClient.ok);
 
   // Conexões salvas (CONNECTIONS.md — Fase 1)
-  const [store, setStore] = useState<{ connections: PublicConnection[]; folders: FolderRecord[]; meta: StoreMeta }>({
+  const [store, setStore] = useState<ConnectionsStore>({
     connections: [],
     folders: [],
     meta: { keyringAvailable: true, keyringBackend: null, lastUsedId: null },
@@ -534,11 +542,7 @@ export default function App() {
   } | null>(null);
   /* CLOB/NCLOB no visualizador; o requestId descarta respostas antigas. */
   const [lobDialog, setLobDialog] = useState<LobDialogState | null>(null);
-  const [joinPopup, setJoinPopup] = useState<{
-    tabId: string;
-    owner: string;
-    name: string;
-  } | null>(null);
+  const [joinPopup, setJoinPopup] = useState<JoinPopupState | null>(null);
   const lobRequestRef = useRef(0);
   const [clobEdit, setClobEdit] = useState<ClobEditState | null>(null);
   const [blobEdit, setBlobEdit] = useState<BlobEditState | null>(null);
@@ -581,19 +585,8 @@ export default function App() {
   const [folderError, setFolderError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [txConfirm, setTxConfirm] = useState<{
-    action: 'commit' | 'rollback';
-    tabId: string;
-    label: string;
-  } | null>(null);
-  const [sqlParamPrompt, setSqlParamPrompt] = useState<{
-    tabId: string;
-    script: string;
-    scope: string;
-    lowerHead: boolean;
-    parameters: SqlParameter[];
-    initial: Record<string, string>;
-  } | null>(null);
+  const [txConfirm, setTxConfirm] = useState<TxConfirmState | null>(null);
+  const [sqlParamPrompt, setSqlParamPrompt] = useState<SqlParamPromptState | null>(null);
   /** Últimos valores por aba: reabrir o diálogo não perde o que já foi digitado. */
   const sqlParamValuesRef = useRef<Record<string, Record<string, string>>>({});
   const [sqlHistory, setSqlHistory] = useState<SqlHistoryEntry[]>(loadSqlHistory);
@@ -797,73 +790,12 @@ export default function App() {
       do DDL não pode limpar o `stale` marcado durante o voo (§9.6). */
   const ddlEpochRef = useRef<Record<string, number>>({});
 
-  const okFor = useCallback(
-    (id: string, text: string) => patchTab(id, { status: { tone: 'ok', text }, lastError: null }),
-    [patchTab],
-  );
-  const infoFor = useCallback(
-    (id: string, text: string) => patchTab(id, { status: { tone: 'neutral', text } }),
-    [patchTab],
-  );
-  /** Alerta de alteração externa no .sql, sem sobrescrever/descartar sozinho. */
-  const noteExternalSqlChange = useCallback(
-    (tabId: string, name: string, mtimeMs: number | null) => {
-      if (mtimeMs == null) {
-        infoFor(
-          tabId,
-          `O arquivo ${name} foi removido do disco — salve para recriá-lo ou abra outro arquivo.`,
-        );
-        return;
-      }
-      infoFor(
-        tabId,
-        `O arquivo ${name} foi alterado no disco — abra novamente (Ctrl+O) para recarregar ou salve para sobrescrever.`,
-      );
-      /* Marca o mtime visto: o alerta não se repete a cada foco/evento. */
-      patchTab(tabId, current =>
-        current.sqlFile ? { sqlFile: { ...current.sqlFile, mtimeMs } } : {},
-      );
-    },
-    [infoFor, patchTab],
-  );
-  const failFor = useCallback(
-    (id: string, prefix: string, e: any) => {
-      const msg = ipcMessage(e);
-      patchTab(id, { status: { tone: 'danger', text: `${prefix}: ${msg}` }, lastError: msg });
-    },
-    [patchTab],
-  );
-  const ok = useCallback(
-    (text: string) => {
-      const id = activeTabIdRef.current;
-      if (id) okFor(id, text);
-      else setGlobalStatus({ tone: 'ok', text });
-    },
-    [okFor],
-  );
-  const info = useCallback(
-    (text: string) => {
-      const id = activeTabIdRef.current;
-      if (id) infoFor(id, text);
-      else setGlobalStatus({ tone: 'neutral', text });
-    },
-    [infoFor],
-  );
-  const fail = useCallback(
-    (prefix: string, e: any, tabId?: string | null) => {
-      /* Conexão/CRUD não pertencem à aba ativa: sem tabId explícito, o erro vai
-         para a status global e não aparece na aba errada após uma troca. */
-      if (tabId) failFor(tabId, prefix, e);
-      else {
-        const msg = ipcMessage(e);
-        setGlobalStatus({ tone: 'danger', text: `${prefix}: ${msg}` });
-      }
-    },
-    [failFor],
-  );
+  const { okFor, infoFor, noteExternalSqlChange, failFor, ok, info, fail } = useStatusFeed({
+    activeTabIdRef,
+    patchTab,
+    setGlobalStatus,
+  });
 
-  /* Alteração externa do .sql: o watcher do main é o caminho principal; o foco
-     da janela continua como fallback (fs.watch pode falhar em alguns mounts). */
   useEffect(() => {
     const check = () => {
       const tab = tabsRef.current.find(item => item.id === activeTabIdRef.current);
@@ -1029,140 +961,30 @@ export default function App() {
   );
 
   /* Setters da aba ativa — o Explorer e o editor sempre editam a aba em foco. */
-  const setSql = useCallback(
-    (value: string) => {
-      const id = activeTabIdRef.current;
-      if (id) patchTab(id, { sql: value });
-      else setDraftSql(value);
-    },
-    [patchTab],
-  );
+  const {
+    setSql,
+    applySqlCommit,
+    flushSqlCommit,
+    discardSqlCommit,
+    commitSqlThrottled,
+    openSqlFile,
+    saveSqlForTab,
+    saveSqlFile,
+    openSqlFileStable,
+    saveSqlFileStable,
+  } = useSqlDocuments({
+    activeTabIdRef,
+    tabsRef,
+    draftSqlRef,
+    sqlEditorRef,
+    patchTab,
+    setTabs,
+    setDraftSql,
+    okFor,
+    failFor,
+    info,
+  });
 
-  /* Commit do texto com throttle. O SQL Editor é não-controlado: o modelo do
-     Monaco é a fonte de verdade e `onChange` só reflete o texto no estado do
-     React em lotes. Propagar a cada tecla chamava `patchTab` → `setTabs` e
-     re-renderizava o App inteiro (grid, explorer, árvore de conexões), travando
-     a thread principal e derrubando/desordenando teclas em máquinas Windows.
-     O id da aba é capturado na tecla (não no disparo do timer) para não gravar
-     o texto na aba errada após uma troca rápida de aba. */
-  const applySqlCommit = useCallback(
-    (pending: { id: string | null; value: string }) => {
-      if (pending.id) patchTab(pending.id, { sql: pending.value });
-      else setDraftSql(pending.value);
-    },
-    [patchTab],
-  );
-  /* Scheduler puro do throttle (src/editor/sqlCommit.ts). O commit pendente
-     carrega o id capturado na tecla; o scheduler faz flush do pendente de outra
-     aba antes de armar a nova janela. */
-  const sqlCommitSchedulerRef = useRef<SqlCommitScheduler | null>(null);
-  if (!sqlCommitSchedulerRef.current) {
-    sqlCommitSchedulerRef.current = createSqlCommitScheduler({ apply: applySqlCommit });
-  }
-  /* Flush síncrono do pending: usado ao trocar de aba dentro da janela do
-     throttle para não sobrescrever o commit da aba anterior. */
-  const flushSqlCommit = useCallback(() => sqlCommitSchedulerRef.current!.flush(), []);
-  /* Descarta o pending sem aplicar: usado ao fechar a última aba, quando o
-     modelo vivo já é a fonte do rascunho. */
-  const discardSqlCommit = useCallback(() => sqlCommitSchedulerRef.current!.discard(), []);
-  const commitSqlThrottled = useCallback(
-    (value: string) => {
-      const id = activeTabIdRef.current;
-      /* Scratch (sem aba): reflete o rascunho já, para a primeira aba nascer com
-         o texto recém-digitado mesmo que conecte antes do throttle disparar. */
-      if (!id) draftSqlRef.current = value;
-      sqlCommitSchedulerRef.current!.commit({ id, value });
-    },
-    [],
-  );
-  /** Abre um .sql na aba ativa (M10). Só SQL Window: Program/DER têm modelo próprio. */
-  async function openSqlFile(): Promise<void> {
-    const tabId = activeTabIdRef.current;
-    const tab = tabId ? tabsRef.current.find(item => item.id === tabId) : null;
-    if (!tabId || !tab) {
-      info('Abra uma SQL Window antes de carregar um arquivo .sql.');
-      return;
-    }
-    if (tab.program || tab.diagram || tab.command) {
-      info('Troque para uma SQL Window para abrir um arquivo .sql.');
-      return;
-    }
-    flushSqlCommit();
-    let result: any;
-    try {
-      result = await api().openSqlFile();
-    } catch (e: any) {
-      failFor(tabId, 'Falha ao abrir o arquivo SQL', e);
-      return;
-    }
-    if (result?.canceled) return;
-    if (activeTabIdRef.current !== tabId) {
-      info('A aba ativa mudou — abra o arquivo novamente.');
-      return;
-    }
-    const text = String(result.text ?? '');
-    const file: SqlFileRef = {
-      path: String(result.path ?? ''),
-      name: String(result.name ?? sqlFileNameFromPath(result.path ?? '')),
-      baseline: text,
-      mtimeMs: Number(result.mtimeMs) || undefined,
-    };
-    const model = sqlEditorRef.current?.getModel();
-    if (model) model.setValue(text);
-    else setSql(text);
-    patchTab(tabId, { sql: text, sqlFile: file });
-    okFor(tabId, `SQL carregado de ${file.path}.`);
-  }
-  /** Salva a aba em arquivo; `asNew` força o diálogo Salvar como. */
-  async function saveSqlForTab(tabId: string, asNew = false): Promise<boolean> {
-    if (activeTabIdRef.current === tabId) flushSqlCommit();
-    const tab = tabsRef.current.find(item => item.id === tabId);
-    if (!tab || tab.program || tab.diagram || tab.command) {
-      info('A aba ativa não é uma SQL Window.');
-      return false;
-    }
-    const text = tab.sql;
-    let result: any;
-    try {
-      result = await api().saveSqlFile({
-        path: asNew ? null : tab.sqlFile?.path ?? null,
-        text,
-        suggestedName: tab.sqlFile?.name ?? `query-${tab.session.user || 'sql'}.sql`,
-      });
-    } catch (e: any) {
-      failFor(tabId, 'Falha ao salvar o arquivo SQL', e);
-      return false;
-    }
-    if (result?.canceled) return false;
-    const file: SqlFileRef = {
-      path: String(result.path ?? ''),
-      name: String(result.name ?? sqlFileNameFromPath(result.path ?? '')),
-      baseline: text,
-      mtimeMs: Number(result.mtimeMs) || undefined,
-    };
-    patchTab(tabId, { sqlFile: file });
-    okFor(tabId, `SQL salvo em ${file.path}.`);
-    return true;
-  }
-  async function saveSqlFile(asNew = false): Promise<void> {
-    const tabId = activeTabIdRef.current;
-    if (!tabId) {
-      info('Abra uma SQL Window antes de salvar.');
-      return;
-    }
-    await saveSqlForTab(tabId, asNew);
-  }
-  const openSqlFileStable = useCallback(() => {
-    void openSqlFile();
-  }, []);
-  const saveSqlFileStable = useCallback((asNew = false) => {
-    void saveSqlFile(asNew);
-  }, []);
-  useEffect(() => {
-    return () => {
-      sqlCommitSchedulerRef.current?.dispose();
-    };
-  }, []);
   const setBottom = useCallback(
     (value: BottomTab | ((prev: BottomTab) => BottomTab)) => {
       const id = activeTabIdRef.current;
@@ -1185,2825 +1007,133 @@ export default function App() {
     [patchTab],
   );
   /** Descarta a lista em voo e a cacheada; a próxima consulta vem do dicionário. */
-  const clearCompletionCache = useCallback(() => {
-    completionGenRef.current++;
-    completionCacheRef.current = null;
-    completionPromiseRef.current = null;
-    columnCacheRef.current.clear();
-    columnPromiseRef.current.clear();
-    packageCacheRef.current.clear();
-    packagePromiseRef.current.clear();
-  }, []);
-
-  const completionKey = activeTabId ?? '';
-  const loadCompletionObjects = useCallback(async (): Promise<NavigationObject[]> => {
-    const sessionId = activeTabIdRef.current;
-    if (!sessionId) return [];
-    if (completionCacheRef.current?.key === sessionId) return completionCacheRef.current.items;
-    if (completionPromiseRef.current) return completionPromiseRef.current;
-
-    /* Uma consulta por sessão; chamadas concorrentes do provider reutilizam a
-       mesma promise. Se a aba mudar no meio, a geração invalida o resultado. */
-    const gen = completionGenRef.current;
-    let p: Promise<NavigationObject[]> = Promise.resolve([]);
-    p = api()
-      .completionObjects(sessionId)
-      .then((raw: any) => {
-        const list: NavigationObject[] = (Array.isArray(raw) ? raw : [])
-          .map((o: any) => ({
-            name: String(o?.name ?? ''),
-            type: String(o?.type ?? '').toUpperCase(),
-            owner: String(o?.owner ?? ''),
-            self: Boolean(o?.self),
-          }))
-          .filter(o => o.name && o.type);
-        if (gen !== completionGenRef.current || activeTabIdRef.current !== sessionId) return [];
-        completionCacheRef.current = { key: sessionId, items: list };
-        return list;
-      })
-      .finally(() => {
-        if (completionPromiseRef.current === p) completionPromiseRef.current = null;
-      });
-    completionPromiseRef.current = p;
-    return p;
-  }, []);
-
-  /* Colunas do alias: uma consulta por tabela/sessão; chamadas concorrentes do
-     provider (trigger + digitação) compartilham a mesma promise. */
-  const loadCompletionColumns = useCallback<CompletionColumnsLoader>(
-    async (owner, table) => {
-      const sessionId = activeTabIdRef.current;
-      if (!sessionId || !table) return [];
-      const key = `${sessionId}:${owner ?? ''}.${table}`;
-      const cached = columnCacheRef.current.get(key);
-      if (cached) return cached;
-      const pending = columnPromiseRef.current.get(key);
-      if (pending) return pending;
-
-      const gen = completionGenRef.current;
-      let p: Promise<CompletionColumn[]> = Promise.resolve([]);
-      p = api()
-        .completionColumns(sessionId, owner ?? '', table)
-        .then((raw: any) => {
-          const list: CompletionColumn[] = (Array.isArray(raw) ? raw : [])
-            .map((c: any) => ({
-              name: String(c?.name ?? ''),
-              type: String(c?.type ?? ''),
-              nullable: typeof c?.nullable === 'boolean' ? c.nullable : undefined,
-              comment: c?.comment == null ? null : String(c.comment),
-            }))
-            .filter(c => c.name);
-          if (gen !== completionGenRef.current || activeTabIdRef.current !== sessionId) return [];
-          columnCacheRef.current.set(key, list);
-          return list;
-        })
-        .finally(() => {
-          if (columnPromiseRef.current.get(key) === p) columnPromiseRef.current.delete(key);
-        });
-      columnPromiseRef.current.set(key, p);
-      return p;
-    },
-    [],
-  );
-
-  /* Membros de package: uma consulta por sessão + owner.package. O teste de
-     `completionObjects` evita consultar o dicionário em todo `alias.`; se o
-     package não está na lista do schema/sinônimos, não há o que completar. */
-  const loadCompletionPackageMembers = useCallback<CompletionPackageMembersLoader>(
-    async (owner, name) => {
-      const sessionId = activeTabIdRef.current;
-      if (!sessionId || !name) return [];
-      if (!owner) {
-        const objects = await loadCompletionObjects().catch(() => []);
-        const known = objects.some(o => o.type === 'PACKAGE' && o.name === name);
-        if (!known) return [];
-      }
-
-      const key = `${sessionId}:${owner ?? ''}.${name}`;
-      const cached = packageCacheRef.current.get(key);
-      if (cached) return cached;
-      const pending = packagePromiseRef.current.get(key);
-      if (pending) return pending;
-
-      const gen = completionGenRef.current;
-      let p: Promise<CompletionPackageMember[]> = Promise.resolve([]);
-      p = api()
-        .completionPackageMembers(sessionId, owner ?? '', name)
-        .then((raw: any) => {
-          const list: CompletionPackageMember[] = (Array.isArray(raw) ? raw : [])
-            .map((m: any) => {
-              const kind = String(m?.kind ?? '').toUpperCase() as CompletionPackageMember['kind'];
-              const parameters: CompletionPackageMember['parameters'] = (
-                Array.isArray(m?.parameters) ? m.parameters : []
-              )
-                .map((p: any) => ({
-                  name: String(p?.name ?? ''),
-                  type: String(p?.type ?? ''),
-                  mode: String(p?.mode ?? 'IN'),
-                  position: Number(p?.position) || 0,
-                }))
-                .filter((p: CompletionPackageMember['parameters'][number]) => p.name);
-              return {
-                name: String(m?.name ?? ''),
-                kind,
-                signature: String(m?.signature ?? ''),
-                detail: m?.detail == null ? undefined : String(m.detail),
-                parameters,
-                returnType: m?.returnType == null ? undefined : String(m.returnType),
-                overload: m?.overload == null ? null : String(m.overload),
-              };
-            })
-            .filter(
-              (m: CompletionPackageMember) =>
-                m.name &&
-                m.signature &&
-                ['PROCEDURE', 'FUNCTION', 'TYPE', 'VARIABLE', 'CONSTANT', 'EXCEPTION'].includes(
-                  m.kind,
-                ),
-            );
-          if (gen !== completionGenRef.current || activeTabIdRef.current !== sessionId) return [];
-          packageCacheRef.current.set(key, list);
-          return list;
-        })
-        .finally(() => {
-          if (packagePromiseRef.current.get(key) === p) packagePromiseRef.current.delete(key);
-        });
-      packagePromiseRef.current.set(key, p);
-      return p;
-    },
-    [loadCompletionObjects],
-  );
-
-  useEffect(() => {
-    completionLoaderRef.current = loadCompletionObjects;
-    columnLoaderRef.current = loadCompletionColumns;
-    packageLoaderRef.current = loadCompletionPackageMembers;
-    completionCacheRef.current = null;
-    completionPromiseRef.current = null;
-    columnCacheRef.current.clear();
-    columnPromiseRef.current.clear();
-    packageCacheRef.current.clear();
-    packagePromiseRef.current.clear();
-    if (completionKey) void loadCompletionObjects().catch(() => {});
-    /* A lista da sessão chegou/trocou: as marcas do glue ressinchronizam já
-       (o load ainda vazio do primeiro install não deixa buraco eterno). */
-    objectDecorRef.current?.rescan();
-  }, [
-    completionKey,
+  const {
+    clearCompletionCache,
     loadCompletionObjects,
     loadCompletionColumns,
     loadCompletionPackageMembers,
-  ]);
+  } = useCompletion({
+    activeTabId,
+    activeTabIdRef,
+    objectDecorRef,
+    completionCacheRef,
+    completionPromiseRef,
+    completionGenRef,
+    completionLoaderRef,
+    columnCacheRef,
+    columnPromiseRef,
+    columnLoaderRef,
+    packageCacheRef,
+    packagePromiseRef,
+    packageLoaderRef,
+  });
 
-  const removeTabState = useCallback((sessionId: string) => {
-    clearCallGraphTab(sessionId);
-    const prev = tabsRef.current;
-    const idx = prev.findIndex(tab => tab.id === sessionId);
-    if (idx < 0) return;
-    /* Invalida Start/Continue em voo: a aba não pode ressuscitar depois de
-       removida (FR-10). */
-    debugStartSeqRef.current[sessionId] =
-      (debugStartSeqRef.current[sessionId] ?? 0) + 1;
-    debugOpSeqRef.current[sessionId] =
-      (debugOpSeqRef.current[sessionId] ?? 0) + 1;
-    setDebugExternal(current => (current?.tabId === sessionId ? null : current));
-    setJoinPopup(current => (current?.tabId === sessionId ? null : current));
-    const closing = prev[idx];
-    const next = prev.filter(tab => tab.id !== sessionId);
-    setTabs(next);
-    delete listSeqRef.current[sessionId];
-    delete detailSeqRef.current[sessionId];
-    delete diagramSeqRef.current[sessionId];
-    if (activeTabIdRef.current === sessionId) {
-      const nextActive = next[Math.min(idx, next.length - 1)] ?? null;
-      setActiveTabId(nextActive?.id ?? null);
-      if (!nextActive) {
-        /* O texto digitado pode ainda não ter sido commitado (throttle de 150ms);
-           lê o modelo vivo do editor para não perder as últimas teclas no rascunho. */
-        const live = sqlEditorRef.current?.getModel()?.getValue();
-        const draft = live ?? closing.sql;
-        /* Descarta um commit pendente do scratch: a leitura do modelo vivo já
-           cobre o conteúdo; sem isso o timer sobrescreveria o rascunho. */
-        discardSqlCommit();
-        draftSqlRef.current = draft;
-        setDraftSql(draft);
-        /* O modelo do scratch (path 'scratch.sql') é reusado pelo monaco-react e
-           o defaultValue só semeia na CRIAÇÃO do modelo: sincroniza o modelo com
-           o rascunho para o editor não exibir o buffer velho ao voltar. */
-        const monaco = sqlMonacoRef.current;
-        const scratchUri = monaco?.Uri.parse('scratch.sql');
-        const scratchModel = scratchUri ? monaco?.editor.getModel(scratchUri) : null;
-        if (
-          scratchModel &&
-          scratchModel !== sqlEditorRef.current?.getModel() &&
-          scratchModel.getValue() !== draft
-        ) {
-          scratchModel.setValue(draft);
-        }
-      }
-    }
-  }, [discardSqlCommit]);
-
-  const removeConnectionTabs = useCallback(
-    (connectionId: string) => {
-      const ids = tabsRef.current.filter(tab => tab.connectionId === connectionId).map(tab => tab.id);
-      for (const id of ids) removeTabState(id);
-    },
-    [removeTabState],
+  const refreshAfterExecutionRef = useRef<(tabId: string, list: ScriptStatement[]) => void>(
+    () => {},
   );
 
-  /** Base comum às SQL Windows e Program Windows: uma aba = uma sessão. */
-  const makeSessionTab = useCallback(
-    (args: { sessionId: string; connectionId: string; user: string; db: string; sql: string; status: Status }): SessionTab => {
-      const conn = storeRef.current.connections.find(c => c.id === args.connectionId);
-      return {
-        id: args.sessionId,
-        connectionId: args.connectionId,
-        connectionName: conn?.name ?? args.connectionId,
-        color: conn?.color ?? 'amethyst',
-        privilege: conn?.privilege ?? 'normal',
-        session: { user: args.user, db: args.db },
-        sql: args.sql,
-        sqlFile: null,
-        execTabs: [],
-        execIdx: 0,
-        lastRun: null,
-        txPending: false,
-        editJournal: {},
-        objType: '%',
-        nameFilter: '',
-        listedFilter: null,
-        objects: [],
-        expandedTypes: [],
-        groupLimits: {},
-        groupSqlTypes: {},
-        loadingTypes: [],
-        objectCounts: {},
-        objectTotal: 0,
-        source: '',
-        sourceErrors: [],
-        sourceErrorsAt: null,
-        sourceRef: null,
-        program: null,
-        diagram: null,
-        command: null,
-        debug: null,
-        selected: null,
-        objectPanel: null,
-        bottom: 'results',
-        busy: null,
-        lastError: null,
-        status: args.status,
-      };
-    },
-    [],
-  );
+  const {
+    removeTabState,
+    removeConnectionTabs,
+    makeSessionTab,
+    activateSessionTab,
+    reorderTabs,
+    executeSqlInTab,
+    loadResultRows,
+    openConnection,
+    openDiagramTab,
+    openLinkedQuery,
+    openCommandWindow,
+    appendCommandLines,
+    setCommandInput,
+    commandHistoryStep,
+    clearCommandWindow,
+    runCommandWindow,
+  } = useTabsController({
+    activeTabIdRef,
+    tabsRef,
+    storeRef,
+    draftSqlRef,
+    sqlEditorRef,
+    sqlMonacoRef,
+    resultPagesInFlight,
+    resultRunSeqRef,
+    listSeqRef,
+    detailSeqRef,
+    diagramSeqRef,
+    debugStartSeqRef,
+    debugOpSeqRef,
+    oracleClient,
+    confirm,
+    setTabs,
+    setActiveTabId,
+    setDraftSql,
+    setGlobalStatus,
+    setConnError,
+    setPwPrompt,
+    setPwError,
+    setSqlHistory,
+    setTxConfirm,
+    setDebugExternal,
+    setJoinPopup,
+    beginBusyConn,
+    endBusyConn,
+    discardSqlCommit,
+    loadDiagram,
+    patchTab,
+    ok,
+    info,
+    fail,
+    okFor,
+    failFor,
+    refreshAfterExecution: (tabId, list) => refreshAfterExecutionRef.current(tabId, list),
+    getCommandTx: () => commandTxRef.current,
+  });
+
+  const {
+    closeTabWithSqlSave,
+    closeTabWithCommit,
+    patchProgramOrigin,
+    patchExplorerObjectStatus,
+    createSourceTab,
+    setProgramUnit,
+    openSourceEditor,
+    changeProgramSource,
+    flushProgramCommit,
+    commitProgramThrottled,
+    compileProgram,
+    closeTab,
+    disconnectConnection,
+  } = useProgramController({
+    tabsRef,
+    setTabs,
+    setActiveTabId,
+    makeSessionTab,
+    activateSessionTab,
+    removeTabState,
+    removeConnectionTabs,
+    saveSqlForTab,
+    flushSqlCommit,
+    clearCompletionCache,
+    patchTab,
+    ok,
+    infoFor,
+    fail,
+    failFor,
+    beginBusyConn,
+    endBusyConn,
+    setGlobalStatus,
+    setConnError,
+    setPwPrompt,
+    setPwError,
+    setConfirm,
+    setConfirmBusy,
+    pendingProgramOpenRef,
+    compileSeqRef,
+    debugStartSeqRef,
+    debugOpSeqRef,
+  });
 
-  const activateSessionTab = useCallback((tab: SessionTab) => {
-    const next = [...tabsRef.current, tab];
-    setTabs(next);
-    setActiveTabId(tab.id);
-  }, []);
-
-  /** Move a aba no array `tabs`; a posição é só visual, a sessão não muda. */
-  const reorderTabs = useCallback((id: string, toIndex: number) => {
-    setTabs(prev => {
-      const from = prev.findIndex(tab => tab.id === id);
-      if (from < 0) return prev;
-      const next = moveTab(prev, from, toIndex);
-      return next;
-    });
-  }, []);
-
-  /** Cauda comum de execução: usada pelo Ctrl+Enter e pela linked query de FK.
-      O chamador cuida do contexto da aba (Program Window, detalhe, DDL). */
-  const executeSqlInTab = useCallback(
-    async (
-      tabId: string,
-      script: string,
-      scope = '',
-      lowerHead = false,
-      options?: { binds?: Record<string, unknown> },
-    ): Promise<ScriptStatement[]> => {
-      const t0 = performance.now();
-      patchTab(tabId, { busy: 'run', bottom: 'results' });
-      try {
-        const res = (await api().executeScript(tabId, script, options)) ?? {};
-        /* Token monotônico: o grid reinicia a ordenação local só numa nova
-           execução; páginas anexadas preservam o sort. */
-        const runAt = ++resultRunSeqRef.current;
-        const list: ScriptStatement[] = (res.statements ?? []).map((s: ScriptStatement) => ({
-          ...s,
-          runAt,
-        }));
-        const connectionName =
-          tabsRef.current.find(item => item.id === tabId)?.connectionName ?? '';
-        const succeeded = list.filter(statement => statement.ok && statement.sql?.trim());
-        if (succeeded.length) {
-          setSqlHistory(previous => {
-            let next = previous;
-            const at = Date.now();
-            for (const statement of succeeded) {
-              next = addSqlHistory(next, { sql: statement.sql, at, connectionName });
-            }
-            saveSqlHistory(next);
-            return next;
-          });
-        }
-        const failed = list.findIndex(s => !s.ok);
-        const returned = list.reduce((acc, s) => acc + (s.rows?.length ?? 0), 0);
-        const affected = list.reduce((acc, s) => acc + (s.rowsAffected ?? 0), 0);
-        const hasMore = list.some(s => s.ok && s.more);
-        const patch: Partial<SessionTab> = {
-          txPending: Boolean(res.pendingTx),
-          execTabs: list,
-          execIdx: failed >= 0 ? failed : 0,
-          lastRun: { ms: Math.round(performance.now() - t0), rows: returned, affected },
-          busy: null,
-          lastError: null,
-        };
-        if (res.txClosed) patch.editJournal = {};
-        if (!list.length) {
-          patch.status = { tone: 'warn', text: 'Nada para executar — o buffer não tem statements.' };
-        } else if (failed >= 0) {
-          const msg = list[failed]?.error ?? 'erro no statement';
-          patch.lastError = msg;
-          patch.status = {
-            tone: list.length === 1 ? 'danger' : 'warn',
-            text:
-              list.length === 1
-                ? `Erro na execução: ${msg}`
-                : `${scope || 'Script '}interrompido no statement ${failed + 1}: ${msg}`,
-          };
-        } else {
-          const feedback = list
-            .filter(s => s.ok)
-            .map(s => statementFeedback(s)?.summary)
-            .filter((s): s is string => Boolean(s));
-          const parts = [
-            returned ? `${returned} linha(s) retornada(s)` : null,
-            hasMore ? 'mais linhas sob demanda' : null,
-            ...feedback,
-            !feedback.length && affected ? `${affected} linha(s) afetada(s)` : null,
-          ].filter(Boolean);
-          const detail = parts.length ? parts.join(', ') : 'sem linhas';
-          const head =
-            list.length === 1 ? 'Statement executado' : `${list.length} statements executados`;
-          patch.status = {
-            tone: 'ok',
-            text: `${scope}${lowerHead ? head.charAt(0).toLowerCase() + head.slice(1) : head} — ${detail}.`,
-          };
-        }
-        patchTab(tabId, patch);
-        return list;
-      } catch (e: any) {
-        patchTab(tabId, { busy: null, execTabs: [] });
-        failFor(tabId, 'Erro na execução', e);
-        return [];
-      }
-    },
-    [failFor, patchTab],
-  );
-
-  /** Próxima página (200 linhas) do resultado da SQL Window:
-      o statement já rodou; o scroll só consome o cursor do main. */
-  const loadResultRows = useCallback(
-    async (tabId: string, index: number) => {
-      const tab = tabsRef.current.find(item => item.id === tabId);
-      const current = tab?.execTabs[index];
-      if (!current?.cursorId || !canLoadMore(current)) return;
-      const cursorId = current.cursorId;
-      if (resultPagesInFlight.current.has(cursorId)) return;
-      resultPagesInFlight.current.add(cursorId);
-      patchTab(tabId, prev => {
-        const target = prev.execTabs[index];
-        if (!target || target.cursorId !== cursorId) return {};
-        return {
-          execTabs: prev.execTabs.map((stmt, i) =>
-            i === index ? { ...stmt, loadingMore: true } : stmt,
-          ),
-          status: { tone: 'neutral', text: 'Carregando a próxima página…' },
-        };
-      });
-      try {
-        const page = await api().resultPage(tabId, cursorId, current.pageSize);
-        patchTab(tabId, prev => {
-          const target = prev.execTabs[index];
-          /* Outra execução pode ter substituído as abas enquanto a página vinha. */
-          if (!target || target.cursorId !== cursorId) return {};
-          const next = applyResultPage(target, {
-            rows: page?.rows ?? [],
-            fetched: Number(page?.fetched) || 0,
-            more: Boolean(page?.more),
-          });
-          const loaded = next.fetched ?? next.rows?.length ?? 0;
-          return {
-            execTabs: prev.execTabs.map((stmt, i) => (i === index ? next : stmt)),
-            status: {
-              tone: 'ok',
-              text: next.more
-                ? `${loaded} linha(s) carregada(s) — (mais…).`
-                : `${loaded} linha(s) carregada(s) — fim do resultado.`,
-            },
-          };
-        });
-      } catch (error) {
-        const message = ipcMessage(error);
-        /* Concorrência transitória (runExclusive/NJS-017) não invalida o cursor:
-           só libera o carregamento e deixa o usuário tentar de novo. */
-        const busy = /já está sendo carregado|está em uso/i.test(message);
-        patchTab(tabId, prev => {
-          const target = prev.execTabs[index];
-          /* Resposta de uma execução antiga: não derruba o cursor do resultado novo. */
-          if (!target || target.cursorId !== cursorId) return {};
-          if (busy) {
-            return {
-              execTabs: prev.execTabs.map((stmt, i) =>
-                i === index ? { ...stmt, loadingMore: false } : stmt,
-              ),
-              status: { tone: 'warn', text: message },
-            };
-          }
-          return {
-            execTabs: prev.execTabs.map((stmt, i) =>
-              i === index ? markResultIncomplete(stmt) : stmt,
-            ),
-            status: { tone: 'danger', text: `Falha ao buscar mais linhas: ${message}` },
-            lastError: message,
-          };
-        });
-      } finally {
-        resultPagesInFlight.current.delete(cursorId);
-      }
-    },
-    [patchTab],
-  );
-
-  const openConnection = useCallback(
-    async (id: string, password?: string, opts: OpenConnectionOptions = {}) => {
-      if (oracleClient && !oracleClient.ok) {
-        setGlobalStatus({
-          tone: 'danger',
-          text: 'Oracle Instant Client indisponível — conexões desabilitadas. Veja o diagnóstico no topo.',
-        });
-        return;
-      }
-      const busyOp = beginBusyConn(id);
-      try {
-        const r: OpenResult = await api().connectionsOpen({
-          id,
-          password,
-          role:
-            opts.mode === 'diagram'
-              ? 'diagram'
-              : opts.mode === 'command'
-                ? 'command'
-                : undefined,
-        });
-        if (r.status === 'connected') {
-          const sessionId = r.sessionId;
-          if (!sessionId) throw new Error('O main não devolveu a sessão da nova aba.');
-          const tab = makeSessionTab({
-            sessionId,
-            connectionId: id,
-            user: r.user ?? '',
-            db: r.db ?? '',
-            sql: opts.sql ?? (opts.mode || tabsRef.current.length ? DEFAULT_SQL : draftSqlRef.current),
-            /* docs/GUIDELINES.md: o "Default user selection" do Object Browser aceita
-               <CURRENT USER>, <ALL USERS> e <CURRENT SCHEMA>. O OctoBase fixa o
-               owner no usuário da conexão (decisão local em docs/GUIDELINES.md) e abre o
-               Tipo em `%`; o tipo default é `%` por decisão local, para não
-               esconder objetos na primeira listagem. */
-            status: { tone: 'ok', text: `Conectado como ${r.user}@${r.db} — aba de execução pronta.` },
-          });
-          if (opts.mode === 'diagram') {
-            /* Dono sempre da sessão: o renderer não manda owner (§9.2). */
-            const owner = String(r.user ?? '').toUpperCase();
-            tab.diagram = {
-              owner,
-              data: null,
-              loading: false,
-              error: null,
-              fetchedAt: null,
-              stale: false,
-              selected: null,
-              focusToken: 0,
-            };
-            tab.status = { tone: 'ok', text: `Modelo de ${owner} — consultando o dicionário…` };
-          } else if (opts.mode === 'command') {
-            tab.command = emptyCommandWindowState();
-            tab.status = {
-              tone: 'ok',
-              text: `Command Window conectada como ${r.user}@${r.db} — digite HELP para os comandos.`,
-            };
-          } else {
-            /* Abas DER/Command não entram na numeração #N das SQL Windows. */
-            tab.openSeq = nextOpenSeq(tabsRef.current, id);
-          }
-          activateSessionTab(tab);
-          setConnError(prev => {
-            const nextErrors = { ...prev };
-            delete nextErrors[id];
-            return nextErrors;
-          });
-          if (opts.mode === 'diagram') {
-            void loadDiagram(tab.id);
-          } else if (opts.mode === 'command') {
-            okFor(tab.id, `Command Window pronta — ${r.user}@${r.db}. Digite HELP para os comandos.`);
-          } else if (opts.autoRun && opts.sql) {
-            await executeSqlInTab(tab.id, opts.sql, opts.scope ?? 'Linked query — ', false);
-          } else {
-            okFor(tab.id, `Conectado como ${r.user}@${r.db} — sessão thick ativa.`);
-          }
-        } else if (r.status === 'need-password') {
-          setPwError(null);
-          /* `mode` também precisa sobreviver ao prompt: sem isso o DER viraria SQL Window. */
-          setPwPrompt({ id, ...(opts.sql || opts.mode ? { open: opts } : {}) });
-        } else {
-          const msg = r.message ?? 'falha desconhecida';
-          setConnError(prev => ({ ...prev, [id]: msg }));
-          fail('Falha ao conectar', new Error(msg));
-        }
-      } catch (e: any) {
-        fail('Falha ao conectar', e);
-      } finally {
-        endBusyConn(busyOp);
-      }
-    },
-    [activateSessionTab, executeSqlInTab, fail, loadDiagram, makeSessionTab, okFor, oracleClient],
-  );
-
-  /** Abre (ou reativa) o DER da conexão/owner da SQL Window ativa (§5.1/§9.2).
-      Dedupe só entre abas vivas: uma DER `serverKilled` não bloqueia uma nova. */
-  const openDiagramTab = useCallback(() => {
-    const source = tabsRef.current.find(t => t.id === activeTabIdRef.current);
-    if (!source || source.program || source.diagram || source.command) return;
-    const owner = source.session.user.toUpperCase();
-    const existing = tabsRef.current.find(
-      t =>
-        t.diagram &&
-        !t.serverKilled &&
-        t.connectionId === source.connectionId &&
-        t.diagram.owner.toUpperCase() === owner,
-    );
-    if (existing) {
-      setActiveTabId(existing.id);
-      if (existing.diagram && (existing.diagram.stale || existing.diagram.error)) {
-        void loadDiagram(existing.id);
-      }
-      return;
-    }
-    void openConnection(source.connectionId, undefined, { mode: 'diagram' });
-  }, [loadDiagram, openConnection]);
-
-  /** Abre uma nova sessão da conexão de origem já com o SELECT do registro pai
-      e executa na sequência. A aba de origem permanece intacta. */
-  const openLinkedQuery = useCallback(
-    (req: LinkedQueryRequest) => {
-      const source = tabsRef.current.find(t => t.id === activeTabIdRef.current);
-      if (!source) {
-        info('Conecte uma conexão antes de abrir o registro vinculado.');
-        return;
-      }
-      void openConnection(source.connectionId, undefined, {
-        sql: req.sql,
-        autoRun: true,
-        scope: 'Linked query — ',
-      });
-    },
-    [info, openConnection],
-  );
-
-  /** Abre uma Command Window para a conexão da aba ativa. A nova aba tem sessão
-      própria, como qualquer outra janela de execução (docs/GUIDELINES.md §2.1). */
-  const openCommandWindow = useCallback(() => {
-    const source = tabsRef.current.find(tab => tab.id === activeTabIdRef.current);
-    if (!source) {
-      info('Conecte uma conexão antes de abrir a Command Window.');
-      return;
-    }
-    void openConnection(source.connectionId, undefined, { mode: 'command' });
-  }, [info, openConnection]);
-
-  const appendCommandLines = useCallback(
-    (tabId: string, entries: CommandEntry[]) => {
-      if (!entries.length) return;
-      patchTab(tabId, tab => {
-        if (!tab.command) return {};
-        let seq = tab.command.seq;
-        const lines: CommandWindowLine[] = entries.map(entry => ({
-          id: ++seq,
-          tone: entry.tone,
-          text: entry.text,
-        }));
-        return {
-          command: {
-            ...tab.command,
-            seq,
-            lines: [...tab.command.lines, ...lines],
-          },
-        };
-      });
-    },
-    [patchTab],
-  );
-
-  const setCommandInput = useCallback(
-    (tabId: string, value: string) => {
-      patchTab(tabId, tab =>
-        tab.command
-          ? { command: { ...tab.command, input: value, historyIndex: null } }
-          : {},
-      );
-    },
-    [patchTab],
-  );
-
-  const commandHistoryStep = useCallback(
-    (tabId: string, delta: -1 | 1) => {
-      patchTab(tabId, tab => {
-        if (!tab.command) return {};
-        const step = historyStep(tab.command.history, tab.command.historyIndex, delta);
-        return {
-          command: {
-            ...tab.command,
-            input: step.value,
-            historyIndex: step.index,
-          },
-        };
-      });
-    },
-    [patchTab],
-  );
-
-  const clearCommandWindow = useCallback(
-    (tabId: string) => {
-      patchTab(tabId, tab =>
-        tab.command
-          ? {
-              command: {
-                ...tab.command,
-                lines: [],
-                historyIndex: null,
-              },
-            }
-          : {},
-      );
-    },
-    [patchTab],
-  );
-
-  /** Executa o que está no prompt da Command Window. Comandos locais não vão
-      ao banco; SQL/EXEC/DESCRIBE/COMMIT/ROLLBACK usam a sessão da aba. */
-  const runCommandWindow = useCallback(
-    async (tabId: string) => {
-      const currentTab = tabsRef.current.find(tab => tab.id === tabId);
-      const command = currentTab?.command;
-      if (!currentTab || !command || command.busy) return;
-      if (currentTab.serverKilled) {
-        appendCommandLines(tabId, [
-          { tone: 'error', text: 'Sessão encerrada pelo servidor — abra uma nova aba.' },
-        ]);
-        return;
-      }
-
-      const raw = command.input;
-      const action = parseCommandWindowInput(raw);
-      if (action.kind === 'empty') return;
-
-      const history = pushCommandHistory(command.history, raw);
-      const inputEntry: CommandEntry = { tone: 'input', text: redactCommandText(raw).trim() };
-      let serverOutput = command.serverOutput;
-      const local: CommandEntry[] = [];
-      let asyncAction = false;
-
-      switch (action.kind) {
-        case 'error':
-          local.push({ tone: 'error', text: action.message });
-          break;
-        case 'help':
-          for (const text of commandWindowHelp(action.topic)) {
-            local.push({ tone: 'output', text });
-          }
-          break;
-        case 'prompt':
-          local.push({ tone: 'output', text: action.text });
-          break;
-        case 'clear':
-          patchTab(tabId, tab =>
-            tab.command
-              ? {
-                  command: {
-                    ...tab.command,
-                    lines: [],
-                    input: '',
-                    history,
-                    historyIndex: null,
-                  },
-                }
-              : {},
-          );
-          return;
-        case 'setServerOutput':
-          serverOutput = action.enabled;
-          local.push({ tone: 'meta', text: `SERVEROUTPUT ${serverOutput ? 'ON' : 'OFF'}` });
-          break;
-        case 'showServerOutput':
-          local.push({ tone: 'meta', text: `SERVEROUTPUT ${serverOutput ? 'ON' : 'OFF'}` });
-          break;
-        case 'commit':
-        case 'rollback':
-        case 'describe':
-        case 'sql':
-          asyncAction = true;
-          break;
-      }
-
-      patchTab(tabId, tab => {
-        if (!tab.command) return {};
-        let seq = tab.command.seq;
-        const lines: CommandWindowLine[] = [inputEntry, ...local].map(entry => ({
-          id: ++seq,
-          tone: entry.tone,
-          text: entry.text,
-        }));
-        return {
-          ...(asyncAction ? { busy: 'run' as const } : {}),
-          command: {
-            ...tab.command,
-            input: '',
-            history,
-            historyIndex: null,
-            serverOutput,
-            busy: asyncAction,
-            seq,
-            lines: [...tab.command.lines, ...lines],
-          },
-        };
-      });
-      if (!asyncAction) return;
-
-      const finish = (entries: CommandEntry[], extra: Partial<SessionTab> = {}) => {
-        patchTab(tabId, tab => {
-          if (!tab.command) return {};
-          let seq = tab.command.seq;
-          const lines: CommandWindowLine[] = entries.map(entry => ({
-            id: ++seq,
-            tone: entry.tone,
-            text: entry.text,
-          }));
-          return {
-            ...extra,
-            busy: null,
-            command: {
-              ...tab.command,
-              busy: false,
-              seq,
-              lines: [...tab.command.lines, ...lines],
-            },
-          };
-        });
-      };
-
-      try {
-        switch (action.kind) {
-          case 'commit':
-          case 'rollback': {
-            const label = action.kind === 'commit' ? 'COMMIT' : 'ROLLBACK';
-            const tx = commandTxRef.current;
-            const live = tabsRef.current.find(tab => tab.id === tabId);
-            if (tx.confirm && live?.txPending) {
-              tx.setTxConfirm({
-                action: action.kind,
-                tabId,
-                label: live.connectionName,
-              });
-              finish(
-                [{ tone: 'meta', text: `Confirmação de ${label} pendente no diálogo.` }],
-                {
-                  status: {
-                    tone: 'warn',
-                    text: `Command Window: confirme o ${label} no diálogo.`,
-                  },
-                },
-              );
-              break;
-            }
-            if (action.kind === 'commit') await tx.commitFor(tabId);
-            else await tx.rollbackFor(tabId);
-            const after = tabsRef.current.find(tab => tab.id === tabId);
-            if (after?.lastError) {
-              finish([{ tone: 'error', text: `Erro: ${after.lastError}` }]);
-            } else {
-              finish([
-                {
-                  tone: 'meta',
-                  text: `${label === 'COMMIT' ? 'Commit' : 'Rollback'} aplicado na sessão desta aba.`,
-                },
-              ]);
-            }
-            break;
-          }
-          case 'describe': {
-            const lines = await describeObject(
-              async (sql, binds) => {
-                const res: any = await api().execute(tabId, sql, binds);
-                if (res?.ok === false) {
-                  throw new Error(String(res?.error ?? 'falha ao consultar o dicionário'));
-                }
-                return Array.isArray(res?.rows) ? res.rows : [];
-              },
-              action.target,
-              currentTab.session.user,
-            );
-            const failed = lines.some(line => line.tone === 'error');
-            finish(lines, {
-              status: {
-                tone: failed ? 'warn' : 'ok',
-                text: failed
-                  ? `DESCRIBE ${action.target.name}: objeto não encontrado.`
-                  : `DESCRIBE ${action.target.name} concluído.`,
-              },
-              lastError: failed ? `Objeto ${action.target.name} não encontrado.` : null,
-            });
-            break;
-          }
-          case 'sql': {
-            const res: any = (await api().executeScript(tabId, action.sql)) ?? {};
-            const statements: ScriptStatement[] = Array.isArray(res.statements)
-              ? res.statements
-              : [];
-            const lines: CommandEntry[] = [];
-            for (const statement of statements) {
-              lines.push(
-                ...formatStatementOutput(statement, { serverOutput: command.serverOutput }),
-              );
-            }
-            if (!statements.length) {
-              lines.push({ tone: 'meta', text: 'Nenhum statement executado.' });
-            }
-            const failed = statements.find(statement => !statement.ok);
-            finish(lines, {
-              txPending: Boolean(res.pendingTx),
-              ...(res.txClosed ? { editJournal: {} } : {}),
-              status: failed
-                ? {
-                    tone: 'danger',
-                    text: `Erro na execução: ${failed.error ?? 'falha desconhecida'}`,
-                  }
-                : { tone: 'ok', text: 'Command Window: comando executado.' },
-              lastError: failed ? String(failed.error ?? 'falha desconhecida') : null,
-            });
-            refreshAfterExecution(tabId, statements);
-            break;
-          }
-        }
-      } catch (error: any) {
-        const message = ipcMessage(error);
-        finish([{ tone: 'error', text: `Erro: ${message}` }], {
-          status: { tone: 'danger', text: `Erro na Command Window: ${message}` },
-          lastError: message,
-        });
-      }
-    },
-    [appendCommandLines, patchTab],
-  );
-
-  /** Sincroniza a origem com o resultado do DDL. `text` só é enviado quando o
-      Oracle recebeu a fonte (inclusive inválida); `errors` alimenta os markers
-      da aba Fonte/Cabeçalho/Corpo. Falha de transporte mantém origem e erros.
-      Assinatura estrutural mínima: nem todo caller tem doc/unit completos
-      (Recompile do Explorer passa o ref direto). A unit é quem carrega
-      origem/tipo/fonte (documento multi-unit). */
-  const patchProgramOrigin = useCallback(
-    (
-      originTabId: string | null,
-      doc: { owner: string; name: string },
-      unit: Pick<ProgramUnit, 'origin' | 'type'>,
-      outcome: { text?: string; errors?: CompileError[]; errorsAt?: number | null } = {},
-    ) => {
-      if (!originTabId) return;
-      const errors = outcome.errors ?? [];
-      const errorsAt = outcome.errorsAt ?? null;
-      const text = outcome.text;
-      const hasText = text !== undefined;
-      const originLabel =
-        unit.origin === 'source'
-          ? `Fonte de ${doc.owner}.${doc.name}`
-          : `${unit.origin === 'package-spec' ? 'Cabeçalho' : 'Corpo'} de ${doc.owner}.${doc.name}`;
-      const firstError = errors.find(e => e.line > 0);
-      const nextStatus: Status | null = errors.length
-        ? {
-            tone: 'danger',
-            text: `${originLabel}: ${errors.length} erro(s) de compilação${
-              firstError ? ` · primeira linha ${firstError.line}` : ''
-            }.`,
-          }
-        : hasText
-          ? { tone: 'ok', text: `${originLabel} atualizada após a compilação.` }
-          : null;
-      patchTab(originTabId, tab => {
-        if (tab.program) return {};
-        if (unit.origin === 'source') {
-          const ref = tab.sourceRef;
-          if (!ref || ref.owner !== doc.owner || ref.name !== doc.name || ref.type !== unit.type) {
-            return {};
-          }
-          return {
-            ...(hasText ? { source: text as string } : {}),
-            sourceErrors: errors,
-            sourceErrorsAt: errorsAt,
-            ...(nextStatus ? { status: nextStatus } : {}),
-          };
-        }
-        const panel = tab.objectPanel;
-        if (
-          !panel ||
-          panel.kind !== 'PACKAGE' ||
-          panel.owner !== doc.owner ||
-          panel.name !== doc.name ||
-          !panel.details
-        ) {
-          return {};
-        }
-        return {
-          objectPanel: {
-            ...panel,
-            details: hasText
-              ? {
-                  ...panel.details,
-                  ...(unit.origin === 'package-spec'
-                    ? { spec: text as string }
-                    : { body: text as string }),
-                }
-              : panel.details,
-            ...(unit.origin === 'package-spec'
-              ? { specErrors: errors, errorsAt }
-              : { bodyErrors: errors, errorsAt }),
-          },
-          ...(nextStatus ? { status: nextStatus } : {}),
-        };
-      });
-    },
-    [patchTab],
-  );
-
-  /** O Explorer lista STATUS do dicionário e guarda a listagem
-      em memória por aba. Sem este patch a linha só ficaria vermelha depois de
-      reconsultar o dicionário (Enter, troca de filtro ou reabertura do app). O
-      objeto é atualizado em todas as abas SQL da mesma conexão, não só na
-      origem; vermelho + chip é decisão local de UI, não uma cor documentada. */
-  const patchExplorerObjectStatus = useCallback(
-    (connectionId: string, owner: string, name: string, type: string, invalid: boolean) => {
-      setTabs(prev => {
-        let changed = false;
-        const next = prev.map(tab => {
-          if (tab.connectionId !== connectionId || tab.program || tab.diagram || tab.command) return tab;
-          let rowChanged = false;
-          const objects = tab.objects.map(row => {
-            /* O Explorer representa o package como um único objeto; compilar o
-               corpo deve marcar a linha PACKAGE como inválida. */
-            const sameType =
-              row.type === type || (type === 'PACKAGE BODY' && row.type === 'PACKAGE');
-            if (row.owner !== owner || row.name !== name || !sameType || row.invalid === invalid) {
-              return row;
-            }
-            rowChanged = true;
-            return { ...row, invalid };
-          });
-          if (!rowChanged) return tab;
-          changed = true;
-          return { ...tab, objects };
-        });
-        if (!changed) return prev;
-        return next;
-      });
-    },
-    [],
-  );
-
-  /** Abre a sessão própria do Program Window. Uma sessão separada garante que o
-      commit implícito do DDL de compilação não confirme a transação da SQL Window. */
-  const createSourceTab = useCallback(
-    async (target: SourceEditTarget, password?: string) => {
-      /* FR-2: package sem corpo não entra no modo debug — nada executável no
-         Probe. Só bloqueia quando a ausência é conhecida (companion presente e
-         vazio); alvo vindo da aba Fonte sem companion é completado antes. */
-      if (target.debug && debugBlockedForPackage(target)) {
-        infoFor(target.originTabId, `Package sem corpo — nada a depurar em ${target.owner}.${target.name}.`);
-        return;
-      }
-      if (target.debug) {
-        /* P3/Decisão 2: o v1 só depura o próprio schema. */
-        const origin = tabsRef.current.find(item => item.id === target.originTabId);
-        const user = origin?.session.user;
-        if (user && target.owner.toUpperCase() !== user.toUpperCase()) {
-          infoFor(
-            target.originTabId,
-            `Debug v1 só no próprio schema (${user}); ${target.owner}.${target.name} é externo.`,
-          );
-          return;
-        }
-      }
-
-      /* FR-3: dedupe também neste caminho (popmenu do Explorer, Ctrl+Click e
-         retomada por senha). `openSourceEditor` já deduplica, mas o fluxo
-         direto do Explorer não passava por lá. */
-      const existing = tabsRef.current.find(
-        item =>
-          item.program &&
-          item.connectionId === target.connectionId &&
-          programMatchesTarget(item.program, {
-            owner: target.owner,
-            name: target.name,
-            type: target.type,
-          }),
-      );
-      if (existing) {
-        if (target.debug) {
-          const body = existing.program?.units.find(unit => unit.type === 'PACKAGE BODY');
-          if (target.type === 'PACKAGE' && (!body || !body.enabled)) {
-            infoFor(target.originTabId, `Package sem corpo — nada a depurar em ${target.owner}.${target.name}.`);
-            return;
-          }
-          if (!existing.debug) {
-            patchTab(existing.id, {
-              debug: createDebugState({
-                owner: target.owner,
-                name: target.name,
-                type: target.type,
-              }),
-            });
-          }
-        }
-        if (target.origin === 'package-body') {
-          patchTab(existing.id, item => {
-            const idx = item.program?.units.findIndex(
-              unit => unit.type === 'PACKAGE BODY' && unit.enabled,
-            ) ?? -1;
-            return idx > 0 && item.program
-              ? { program: { ...item.program, unitIdx: idx } }
-              : {};
-          });
-        }
-        setActiveTabId(existing.id);
-        return;
-      }
-
-      const openKey = `${target.connectionId}|${target.owner}|${target.name}`;
-      const pending = pendingProgramOpenRef.current.get(openKey);
-      if (pending) {
-        /* Duplo clique ou Editar→Debug enquanto a conexão abre: não abre uma
-           segunda janela; atualiza a intenção e avisa o usuário. */
-        pending.debug = pending.debug || Boolean(target.debug);
-        if (target.origin === 'package-body') pending.origin = 'package-body';
-        infoFor(
-          target.originTabId,
-          `Abrindo ${target.owner}.${target.name} — aguarde a conexão da janela.`,
-        );
-        return;
-      }
-      pendingProgramOpenRef.current.set(openKey, {
-        debug: Boolean(target.debug),
-        origin: target.origin,
-      });
-
-      const busyOp = beginBusyConn(target.connectionId);
-      try {
-        const r: OpenResult = await api().connectionsOpen({
-          id: target.connectionId,
-          password,
-          role: 'program',
-        });
-        if (r.status === 'connected') {
-          const sessionId = r.sessionId;
-          if (!sessionId) throw new Error('O main não devolveu a sessão do editor.');
-          const tab = makeSessionTab({
-            sessionId,
-            connectionId: target.connectionId,
-            user: r.user ?? '',
-            db: r.db ?? '',
-            sql: DEFAULT_SQL,
-            status: {
-              tone: 'ok',
-              text: `Program Window: ${target.owner}.${target.name} (${target.type}) aberto para edição.`,
-            },
-          });
-          tab.program = createProgramDoc(
-            {
-              origin: target.origin,
-              owner: target.owner,
-              name: target.name,
-              type: target.type,
-              source: target.source,
-              originTabId: target.originTabId,
-            },
-            target.companion,
-          );
-          const intent = pendingProgramOpenRef.current.get(openKey);
-          if (intent?.debug) {
-            tab.debug = createDebugState({
-              owner: target.owner,
-              name: target.name,
-              type: target.type,
-            });
-          }
-          if (intent?.origin === 'package-body' && tab.program) {
-            const bodyIdx = tab.program.units.findIndex(
-              unit => unit.type === 'PACKAGE BODY' && unit.enabled,
-            );
-            if (bodyIdx > 0) tab.program = { ...tab.program, unitIdx: bodyIdx };
-          }
-          activateSessionTab(tab);
-          setConnError(prev => {
-            const nextErrors = { ...prev };
-            delete nextErrors[target.connectionId];
-            return nextErrors;
-          });
-        } else if (r.status === 'need-password') {
-          setPwError(null);
-          setPwPrompt({ id: target.connectionId, source: target });
-          infoFor(target.originTabId, 'Informe a senha para abrir a sessão do editor de fonte.');
-        } else {
-          const msg = r.message ?? 'falha desconhecida';
-          setConnError(prev => ({ ...prev, [target.connectionId]: msg }));
-          failFor(target.originTabId, 'Falha ao abrir o editor de fonte', new Error(msg));
-        }
-      } catch (e: any) {
-        failFor(target.originTabId, 'Falha ao abrir o editor de fonte', e);
-      } finally {
-        pendingProgramOpenRef.current.delete(openKey);
-        endBusyConn(busyOp);
-      }
-    },
-    [activateSessionTab, failFor, infoFor, makeSessionTab, patchTab],
-  );
-
-  /** Troca a sub-aba de unit ativa do documento.
-      Declarada antes de openSourceEditor/compileProgram, que a consomem. */
-  const setProgramUnit = useCallback(
-    (tabId: string, idx: number) => {
-      patchTab(tabId, tab => {
-        if (!tab.program) return {};
-        const unit = tab.program.units[idx];
-        if (!unit || !unit.enabled || idx === tab.program.unitIdx) return {};
-        return { program: { ...tab.program, unitIdx: idx } };
-      });
-    },
-    [patchTab],
-  );
-
-  const openSourceEditor = useCallback(
-    (target: SourceEditTarget) => {
-      /* Dedupe pelo documento, não pelo type: a janela multi-unit do package casa
-         com pedido PACKAGE ou PACKAGE BODY; procedure não casa com spec. */
-      const existing = tabsRef.current.find(
-        t =>
-          t.program &&
-          t.connectionId === target.connectionId &&
-          programMatchesTarget(t.program, { owner: target.owner, name: target.name, type: target.type }),
-      );
-      if (existing) {
-        if (target.debug) {
-          /* FR-2/FR-3: a mesma janela é reusada; se ela foi aberta só para
-             edição, passa a modo debug sem perder o buffer. Package sem corpo
-             nunca é promovido. */
-          const body = existing.program?.units.find(unit => unit.type === 'PACKAGE BODY');
-          if (target.type === 'PACKAGE' && (!body || !body.enabled)) {
-            infoFor(target.originTabId, `Package sem corpo — nada a depurar em ${target.owner}.${target.name}.`);
-            return;
-          }
-          if (!existing.debug) {
-            patchTab(existing.id, {
-              debug: createDebugState({
-                owner: target.owner,
-                name: target.name,
-                type: target.type,
-              }),
-            });
-          }
-        }
-        /* Fonte já aberta recebe o foco; pedido vindo do Corpo posiciona a
-           sub-aba do Corpo (a abertura só decide o foco uma vez, §4.1). */
-        if (target.origin === 'package-body') setProgramUnit(existing.id, 1);
-        setActiveTabId(existing.id);
-        return;
-      }
-      /* Pedido de package SEM companion (Editar da aba Fonte: só uma parte
-         carregada) é completado aqui — §7.8 exige montar o documento com as
-         DUAS unidades; assim a fonte já aberta nunca congela uma janela 1-unit.
-         A parte vinda da aba Fonte preserva o foco pela origem. */
-      if ((target.type === 'PACKAGE' || target.type === 'PACKAGE BODY') && !target.companion) {
-        void (async () => {
-          try {
-            patchTab(target.originTabId, { busy: 'source' });
-            const otherType = target.type === 'PACKAGE' ? 'PACKAGE BODY' : 'PACKAGE';
-            const other = String((await api().source(target.originTabId, target.owner, target.name, otherType)) ?? '');
-            if (target.type === 'PACKAGE') {
-              /* A Fonte tinha o Cabeçalho: ele continua primary, com o foco. */
-              await createSourceTab({ ...target, companion: { type: otherType, source: other } });
-            } else {
-              /* A Fonte tinha o Corpo: Cabeçalho vem do fetch e o foco segue. */
-              await createSourceTab({
-                ...target,
-                origin: 'package-body',
-                type: 'PACKAGE',
-                source: other,
-                companion: { type: 'PACKAGE BODY', source: target.source },
-              });
-            }
-          } catch (e: any) {
-            failFor(target.originTabId, 'Falha ao abrir o editor de fonte', e);
-          } finally {
-            patchTab(target.originTabId, { busy: null });
-          }
-        })();
-        return;
-      }
-      void createSourceTab(target);
-    },
-    [createSourceTab, failFor, patchTab, setProgramUnit],
-  );
-
-  /** Editar invalida uma compilação em voo e limpa marcadores antigos — só da
-      unit alterada (multi-unit, docs/GUIDELINES.md). */
-  const changeProgramSource = useCallback(
-    (tabId: string, unitIdx: number, value: string) => {
-      const tab = tabsRef.current.find(t => t.id === tabId);
-      if (!tab?.program) return;
-      compileSeqRef.current[tabId] = (compileSeqRef.current[tabId] ?? 0) + 1;
-      const changed = tab.program.units[unitIdx];
-      if (!changed) return;
-      const dirty = value !== changed.original;
-      const unitLabel = programUnitLabel(changed.type);
-      /* Breakpoint que ficou depois do fim do buffer é descartado (não
-         reposicionado): o estado e a decoração não podem divergir (M1). */
-      const debugUnit = debugUnitForEditor(tab.program, unitIdx);
-      const lineCount = value.split('\n').length;
-      const prunedDebug =
-        tab.debug && debugUnit
-          ? pruneBreakpoints(tab.debug, debugUnit, lineCount)
-          : tab.debug;
-      const debugPatch =
-        prunedDebug && prunedDebug !== tab.debug ? { debug: prunedDebug } : {};
-      patchTab(tabId, {
-        program: {
-          ...tab.program,
-          compiling: false,
-          units: tab.program.units.map((u, i) =>
-            i === unitIdx
-              ? { ...u, text: value, dirty, errors: [], errorsAt: null, notice: null }
-              : u,
-          ),
-        },
-        ...debugPatch,
-        lastError: null,
-        status: {
-          tone: 'neutral',
-          text: dirty
-            ? `${unitLabel} de ${tab.program.owner}.${tab.program.name} alterada — não compilada.`
-            : `${unitLabel} de ${tab.program.owner}.${tab.program.name} sem alterações.`,
-        },
-      });
-    },
-    [patchTab],
-  );
-
-  /* Commit throttled do Program Window — mesmo scheduler puro do SQL Editor
-     (src/editor/sqlCommit.ts): o Monaco edita livre e o estado só re-renderiza
-     ~150ms depois (antes, cada tecla rodava changeProgramSource → patchTab →
-     re-render do App inteiro). O id composto `aba|unit` é capturado na tecla:
-     trocar de unit/aba muda o id e o scheduler faz flush do pendente anterior,
-     então o texto digitado nunca se perde. */
-  const programCommitSchedulerRef = useRef<SqlCommitScheduler | null>(null);
-  if (!programCommitSchedulerRef.current) {
-    programCommitSchedulerRef.current = createSqlCommitScheduler({
-      apply: pending => {
-        const target = parseProgramCommitId(pending.id);
-        if (target) changeProgramSource(target.tabId, target.unitIdx, pending.value);
-      },
-    });
-  }
-  /* Flush síncrono do pendente: usado antes de compilar/fechar, quando o
-     estado precisa refletir a última tecla (guardas de dirty, `original`). */
-  const flushProgramCommit = useCallback(() => programCommitSchedulerRef.current!.flush(), []);
-  const commitProgramThrottled = useCallback((tabId: string, unitIdx: number, value: string) => {
-    programCommitSchedulerRef.current!.commit({ id: makeProgramCommitId(tabId, unitIdx), value });
-  }, []);
-  useEffect(() => {
-    return () => {
-      programCommitSchedulerRef.current?.dispose();
-    };
-  }, []);
-
-  /** Compila o DOCUMENTO: todas as units habilitadas em sequência
-      (spec primeiro), independente da unit ativa; em erro a compilação termina,
-      o foco vai à unit falha e a linha é revelada. Sem salvar: o DDL sai da
-      sessão própria da janela. */
-  const compileProgram = useCallback(
-    async (tabId: string, opts?: { forDebug?: boolean }): Promise<boolean> => {
-      /* Aplica o commit pendente (~150ms) antes de ler o documento: `original`,
-         dirty e as units precisam da última tecla. */
-      flushProgramCommit();
-      const tab = tabsRef.current.find(t => t.id === tabId);
-      const start = tab?.program;
-      if (!tab || !start) return false;
-      if (tab.serverKilled) {
-        infoFor(tabId, 'Conexão encerrada pelo servidor — abra uma nova aba.');
-        return false;
-      }
-      if (!compileOrder(start).length) return false;
-      const gen = (compileSeqRef.current[tabId] ?? 0) + 1;
-      compileSeqRef.current[tabId] = gen;
-      const label = (u: ProgramUnit) => `${start.owner}.${start.name} (${programUnitLabel(u.type)})`;
-      /* Índice da unit em voo: o catch de IPC sabe responder a quem falhou. */
-      let flyingIdx = -1;
-      /* Submissões concluídas no ciclo: difere "concluído com sucesso" de
-         "nada foi submetido" (todas as units vazias — status honesto). */
-      let submittedCount = 0;
-
-      /* O ciclo recomeça sem erros nas units habilitadas; Corpo ausente preserva estado. */
-      patchTab(tabId, {
-        program: {
-          ...start,
-          compiling: true,
-          units: start.units.map((u, i) =>
-            compileOrder(start).some(r => r.idx === i) ? { ...u, errors: [], errorsAt: null, notice: null } : u,
-          ),
-        },
-        lastError: null,
-      });
-
-      try {
-        for (const { idx, unit } of compileOrder(start)) {
-          if (compileSeqRef.current[tabId] !== gen) return false;
-          /* Texto vivo do modelo (o estado é throttled): a unit exibida tem
-             modelo aberto; as demais caem no estado — só mudam ao serem exibidas,
-             e então já passam a ter modelo com o texto certo. */
-          const runtimeMonaco = monacoRuntime.current;
-          const unitUri = runtimeMonaco?.Uri.parse(programModelPath(tabId, unitPathKey(unit)));
-          const unitModel = runtimeMonaco && unitUri ? runtimeMonaco.editor.getModel(unitUri) : null;
-          const liveText = resolveProgramUnitText(unitModel, unit.text);
-          if (!liveText.trim()) {
-            patchTab(tabId, cur => {
-              if (!cur.program) return {};
-              return {
-                program: {
-                  ...cur.program,
-                  units: cur.program.units.map((u, i) =>
-                    i === idx
-                      ? {
-                          ...u,
-                          notice: {
-                            tone: 'warn',
-                            title: 'Fonte vazia',
-                            detail: `O ${programUnitLabel(u.type)} está vazio — não foi compilado.`,
-                          },
-                        }
-                      : u,
-                  ),
-                },
-                status: { tone: 'warn', text: `${label(unit)} está vazio — não compilado.` },
-              };
-            });
-            continue;
-          }
-
-          const sourceAtCompile = liveText;
-          flyingIdx = idx;
-          patchTab(tabId, {
-            lastError: null,
-            status: { tone: 'neutral', text: `Compilando ${label(unit)}…` },
-          });
-          const res: any = await api().compile(tabId, {
-            owner: start.owner,
-            name: start.name,
-            type: unit.type,
-            source: sourceAtCompile,
-            forDebug: Boolean(opts?.forDebug),
-          });
-          if (compileSeqRef.current[tabId] !== gen) return false;
-          flyingIdx = -1;
-
-          const current = tabsRef.current.find(t => t.id === tabId);
-          const cur = current?.program;
-          if (!current || !cur) return false;
-          const curUnit = cur.units[idx];
-          /* Sem drift por unit: uma edição durante o ciclo troca o gen por aba —
-             o guard acima descarta a resposta e cancela as units restantes
-             (invalidação por geração, §7.8). */
-          const nextUnit = applyUnitCompile(curUnit, res, label(unit), Date.now());
-          const errors = nextUnit.errors;
-          const firstError = errors.find(e => e.line > 0);
-          const summary = errors.length
-            ? ` · ${errors.length} erro(s)${firstError ? `, primeira linha ${firstError.line}` : ''}`
-            : '';
-          const detail = String(res?.error ?? '').trim();
-          const submitted = res?.executed === true;
-          const ok = res?.ok === true;
-          patchTab(tabId, {
-            program: { ...cur, units: cur.units.map((u, i) => (i === idx ? nextUnit : u)) },
-            lastError: ok ? null : detail,
-            status: ok
-              ? { tone: 'ok', text: `Compilado: ${label(unit)}.` }
-              : {
-                  tone: 'danger',
-                  text: submitted
-                    ? `Compilação com erros em ${label(unit)}${summary}`
-                    : `Falha ao compilar ${label(unit)}: ${detail || 'sem detalhes do Oracle.'}`,
-                },
-          });
-          if (ok || submitted) submittedCount += 1;
-          if (ok) {
-            clearCompletionCache();
-            patchProgramOrigin(start.originTabId, cur, nextUnit, {
-              text: nextUnit.text,
-              errors: [],
-              errorsAt: null,
-            });
-            patchExplorerObjectStatus(tab.connectionId, start.owner, start.name, unit.type, false);
-            continue;
-          }
-          /* O DDL foi executado, mesmo com erros: o STATUS em ALL_OBJECTS mudou.
-             Atualiza o cache do Explorer na hora; esperar a próxima listagem
-             deixaria a linha com o estado antigo ao fechar o Program Window. */
-          if (submitted) {
-            /* O DDL inválido também é a fonte que está no banco: atualizar a
-               origem é o que faz ALL_ERRORS.LINE cair na linha certa. */
-            clearCompletionCache();
-            patchProgramOrigin(start.originTabId, cur, nextUnit, {
-              text: nextUnit.text,
-              errors,
-              errorsAt: nextUnit.errorsAt,
-            });
-            patchExplorerObjectStatus(tab.connectionId, start.owner, start.name, unit.type, true);
-          }
-          /* Stop-on-error do docs/GUIDELINES.md: termina aqui, foco na unit que falhou. */
-          setProgramUnit(tabId, idx);
-          return false;
-        }
-
-        /* Documento inteiro compilado: com submissões, sucesso nomeia as units;
-           sem nenhuma (todas vazias/descartadas), avisa — não chama de sucesso. */
-        patchTab(tabId, cur => {
-          if (!cur.program) return {};
-          const parts = compileOrder(cur.program).map(r => programUnitLabel(r.unit.type)).join(' e ');
-          return {
-            program: { ...cur.program, compiling: false },
-            status: submittedCount
-              ? {
-                  tone: 'ok',
-                  text: `Compilação concluída com sucesso: ${cur.program.owner}.${cur.program.name} (${parts}).`,
-                }
-              : {
-                  tone: 'warn',
-                  text: `Nada para compilar: ${cur.program.owner}.${cur.program.name} — as fontes estavam vazias.`,
-                },
-          };
-        });
-        /* DDL de compilação muda status/last_ddl: o cache do Explorer não pode
-           continuar servindo a página antiga (docs/GUIDELINES.md). */
-        if (submittedCount > 0) {
-          try {
-            await api().objectsInvalidate(tab.connectionId);
-          } catch {
-            /* cache é otimização */
-          }
-        }
-        return submittedCount > 0;
-      } catch (e: any) {
-        if (compileSeqRef.current[tabId] !== gen) return false;
-        const current = tabsRef.current.find(t => t.id === tabId);
-        const failed = current?.program;
-        if (!current || !failed) return false;
-        const fi = flyingIdx === -1 ? failed.unitIdx : flyingIdx;
-        const msg = ipcMessage(e);
-        patchTab(tabId, cur => {
-          if (!cur.program) return {};
-          return {
-            program: {
-              ...cur.program,
-              units: cur.program.units.map((u, i) =>
-                i === fi ? { ...u, notice: { tone: 'danger', title: 'Falha na compilação', detail: msg } } : u,
-              ),
-            },
-            lastError: msg,
-            status: {
-              tone: 'danger',
-              text: `Falha ao compilar ${failed.owner}.${failed.name} (${programUnitLabel(failed.units[fi]?.type ?? 'Fonte')}): ${msg}`,
-            },
-          };
-        });
-        return false;
-      } finally {
-        /* Só o dono do gen apaga o "compilando": uma edição durante o ciclo
-           assume a UI a partir daí. */
-        if (compileSeqRef.current[tabId] === gen) {
-          patchTab(tabId, cur => (cur.program ? { program: { ...cur.program, compiling: false } } : {}));
-        }
-      }
-    },
-    [clearCompletionCache, flushProgramCommit, patchExplorerObjectStatus, patchProgramOrigin, patchTab, setProgramUnit],
-  );
-
-  /** Fecha uma aba SQL salvando o arquivo antes (se o usuário escolheu). */
-  async function closeTabWithSqlSave(sessionId: string) {
-    setConfirm(null);
-    setConfirmBusy(true);
-    try {
-      if (await saveSqlForTab(sessionId)) await closeTab(sessionId, true);
-    } finally {
-      setConfirmBusy(false);
-    }
-  }
-  /** Fecha uma aba aplicando COMMIT na sessão antes do close (escolha explícita
-      do diálogo de transação pendente). */
-  async function closeTabWithCommit(sessionId: string) {
-    setConfirm(null);
-    setConfirmBusy(true);
-    try {
-      await api().commit(sessionId);
-    } catch (e: any) {
-      failFor(sessionId, 'Erro no commit', e);
-      setConfirmBusy(false);
-      return;
-    }
-    try {
-      await closeTab(sessionId, true);
-    } finally {
-      setConfirmBusy(false);
-    }
-  }
-  /** Fecha uma aba de execução (sessão própria) com a guarda de transação. */
-  const closeTab = useCallback(
-    async (sessionId: string, force = false) => {
-      /* Última tecla do Program Window pode ainda estar no throttle: aplica
-         antes das guardas de dirty (close/confirm) lerem o estado. */
-      flushProgramCommit();
-      flushSqlCommit();
-      const tab = tabsRef.current.find(t => t.id === sessionId);
-      if (!tab) return;
-      /* Diagram Window (§9.5/§9.7): leitura pura, sem transação nem buffer sujo.
-         Remove a UI na hora e desconecta a sessão própria em background; o main
-         serializa o close via withSessionOp e o callTimeout evita espera infinita. */
-      if (tab.diagram) {
-        removeTabState(sessionId);
-        void api().disconnect(sessionId, { force: true }).catch((error: any) => {
-          console.warn('[der] falha ao fechar sessão:', error);
-        });
-        setGlobalStatus({ tone: 'neutral', text: `Aba Modelo "${tab.connectionName}" encerrada.` });
-        return;
-      }
-      if (!force && isSqlDocumentDirty(tab.sql, tab.sqlFile)) {
-        setConfirm({
-          kind: 'sql-close',
-          tabId: sessionId,
-          label: tab.connectionName,
-          fileName: tab.sqlFile!.name,
-        });
-        return;
-      }
-      const program = tab.program;
-      const debug = tab.debug;
-      /* FR-4: debug ativo exige confirmação explícita; confirmar faz o
-         teardown/rollback do alvo e fecha. A guarda de buffer sujo é combinada
-         no mesmo diálogo para não pedir duas confirmações. */
-      if (debug && (isDebugActive(debug.status) || debug.debugId)) {
-        if (!force) {
-          setConfirm({
-            kind: 'debug-close',
-            tabId: sessionId,
-            label: `${debug.owner}.${debug.name}`,
-            dirty: Boolean(program && programHasDirtyUnits(program)),
-            canStop: Boolean(debug.debugId),
-          });
-          return;
-        }
-        debugStartSeqRef.current[sessionId] =
-          (debugStartSeqRef.current[sessionId] ?? 0) + 1;
-        debugOpSeqRef.current[sessionId] =
-          (debugOpSeqRef.current[sessionId] ?? 0) + 1;
-        if (!debug.debugId) {
-          /* Start em voo: a geração foi invalidada; quando o main responder, o
-             runDebugStart encerra as sessões recém-abertas. */
-        } else {
-          try {
-            /* A confirmação de fechamento já avisou do rollback: autoriza o
-               teardown mesmo com TADDR aberto. */
-            const stopRes: any = await api().debugStop({
-              debugId: debug.debugId,
-              confirmTx: true,
-            });
-            if (stopRes?.ok === false) {
-              /* Close não confirmado: mantém a aba viva para retry do Stop. */
-              patchTab(sessionId, current =>
-                current.debug
-                  ? {
-                      debug: { ...current.debug, status: 'closing', oerStop: null },
-                      status: {
-                        tone: 'danger',
-                        text: String(
-                          stopRes?.message ??
-                            'O encerramento não foi confirmado; use Stop para tentar novamente.',
-                        ),
-                      },
-                    }
-                  : {},
-              );
-              return;
-            }
-          } catch (e: any) {
-            /* O teardown do main é best-effort; o fechamento da janela segue
-               para não deixar a aba presa. O log guarda o motivo. */
-            console.error(`[debug] stop ao fechar a aba falhou: ${ipcMessage(e)}`);
-          }
-        }
-      }
-      /* O buffer do Program Window é a fonte da compilação; fechar sem compilar
-         descarta a edição local (qualquer unit alterada). A guarda é local
-         (não há transação DML nele). */
-      if (program && programHasDirtyUnits(program) && !force) {
-        setConfirm({
-          kind: 'program-close',
-          tabId: sessionId,
-          label: `${program.owner}.${program.name}`,
-        });
-        return;
-      }
-      /* Fechar com query em voo não pode ficar refém da fila da sessão. */
-      if (tab.busy === 'run') {
-        try {
-          await api().break(sessionId);
-        } catch {
-          /* sem execução em voo ou conexão já caiu */
-        }
-      }
-      try {
-        const r = await api().disconnect(sessionId, { force });
-        if (r === 'pending-tx') {
-          setConfirm({
-            kind: 'tx',
-            action: 'close-tab',
-            sessionId,
-            label: tab.connectionName,
-          });
-          return;
-        }
-        removeTabState(sessionId);
-        setGlobalStatus({ tone: 'neutral', text: `Aba "${tab.connectionName}" encerrada.` });
-      } catch (e: any) {
-        failFor(sessionId, 'Falha ao fechar a aba', e);
-      }
-    },
-    [failFor, flushProgramCommit, removeTabState],
-  );
-
-  /** Desconecta a conexão inteira: fecha todas as abas/sessões abertas para ela. */
-  const disconnectConnection = useCallback(
-    async (c: PublicConnection, force = false, skipProgramGuard = false) => {
-      /* Program Window com tecla no throttle: o dirty da guarda em massa
-         (programHasDirtyUnits abaixo) precisa da última tecla aplicada. */
-      flushProgramCommit();
-      if (!force && !skipProgramGuard) {
-        const dirty = tabsRef.current.filter(
-          t => t.connectionId === c.id && programHasDirtyUnits(t.program),
-        ).length;
-        if (dirty) {
-          setConfirm({ kind: 'program-discard', c, count: dirty });
-          return;
-        }
-      }
-      const busyOp = beginBusyConn(c.id);
-      try {
-        const r = await api().connectionsCloseSessions(c.id, { force });
-        if (r?.status === 'pending-tx') {
-          setConfirm({ kind: 'tx', action: 'close-connection', connectionId: c.id, name: c.name, debugCount: r?.debugCount });
-          return;
-        }
-        if (r?.status === 'debug-abort-failed') {
-          setGlobalStatus({
-            tone: 'danger',
-            text: `${r.debugAbortFailed ?? 1} debug(s) não confirmaram o encerramento; use Stop na aba de debug e tente novamente.`,
-          });
-          return;
-        }
-        removeConnectionTabs(c.id);
-        const debugNote = r?.debugCount ? ` · ${r.debugCount} debug(s) encerrado(s)` : '';
-        setGlobalStatus({ tone: 'neutral', text: `Conexão "${c.name}" desconectada — ${r?.count ?? 0} aba(s) encerrada(s)${debugNote}.` });
-      } catch (e: any) {
-        fail('Falha ao desconectar', e);
-      } finally {
-        endBusyConn(busyOp);
-      }
-    },
-    [fail, flushProgramCommit, removeConnectionTabs],
-  );
-
-  function toDraft(c: PublicConnection): SaveDraft {
-    return {
-      id: c.id,
-      name: c.name,
-      user: c.user,
-      connectionType: c.connectionType,
-      host: c.host,
-      port: c.port,
-      serviceName: c.serviceName,
-      tnsAlias: c.tnsAlias,
-      tnsAdmin: c.tnsAdmin,
-      privilege: c.privilege,
-      color: c.color,
-      savePassword: c.savePassword,
-      password: '',
-      folderId: c.folderId,
-    };
-  }
-
-  function openNewDialog(folderId?: string | null) {
-    if (oracleClient && !oracleClient.ok) {
-      setGlobalStatus({
-        tone: 'danger',
-        text: 'Oracle Instant Client indisponível — corrija o cliente antes de criar conexões.',
-      });
-      return;
-    }
-    setDialogError(null);
-    setTestResult(null);
-    setDialog({
-      mode: 'new',
-      draft: {
-        name: '',
-        user: '',
-        connectionType: 'serviceName',
-        host: '',
-        port: DEFAULT_PORT,
-        serviceName: '',
-        tnsAlias: '',
-        tnsAdmin: null,
-        privilege: 'normal',
-        color: 'amethyst',
-        savePassword: true,
-        password: '',
-        folderId: folderId ?? null,
-      },
-      hasOpenSessions: false,
-      hasStoredPassword: false,
-      passwordNeedsReentry: false,
-    });
-  }
-
-  function openEditDialog(c: PublicConnection) {
-    setDialogError(null);
-    setTestResult(null);
-    setDialog({
-      mode: 'edit',
-      draft: toDraft(c),
-      hasOpenSessions: tabStore.getState().tabs.some(tab => tab.connectionId === c.id),
-      hasStoredPassword: c.hasPassword,
-      passwordNeedsReentry: c.passwordNeedsReentry,
-    });
-  }
-
-  async function dialogSubmit(draft: SaveDraft, action: 'save' | 'saveConnect' | 'saveNewTab') {
-    setDialogBusy(true);
-    setDialogError(null);
-    let saved: PublicConnection;
-    try {
-      saved = await api().connectionsSave(draft);
-    } catch (e: any) {
-      setDialogError(ipcMessage(e));
-      setDialogBusy(false);
-      return;
-    }
-    setDialogBusy(false);
-    setDialog(null);
-    try {
-      await refreshStore();
-    } catch (e: any) {
-      fail('Falha ao recarregar conexões', e);
-    }
-    if (action === 'saveConnect') {
-      ok(`Conexão "${saved.name}" salva.`);
-      await openConnection(saved.id, draft.password || undefined);
-    } else if (action === 'saveNewTab') {
-      await openConnection(saved.id, draft.password || undefined);
-    } else {
-      ok(`Conexão "${saved.name}" salva.`);
-    }
-  }
-
-  async function dialogTest(draft: SaveDraft) {
-    setTesting(true);
-    setTestResult(null);
-    setDialogError(null);
-    try {
-      const r: TestResult = await api().connectionsTest({ id: draft.id, draft });
-      setTestResult(r);
-    } catch (e: any) {
-      setTestResult({ ok: false, error: ipcMessage(e) });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  /** Tipo TNS: aliases do tnsnames.ora para o datalist do diálogo. */
-  async function dialogTnsAliases(tnsAdmin: string | null): Promise<TnsAliasesResult> {
-    return api().connectionsTnsAliases({ tnsAdmin: tnsAdmin ?? undefined });
-  }
-
-  /** Tipo TNS: pasta do tnsnames.ora via diálogo nativo; null = cancelado. */
-  async function dialogPickTnsAdmin(current: string | null): Promise<string | null> {
-    const r = await api().connectionsPickTnsAdmin({ current: current ?? undefined });
-    return r?.canceled || !r?.path ? null : String(r.path);
-  }
-
-  async function quickTest(c: PublicConnection) {
-    if (oracleClient && !oracleClient.ok) {
-      setGlobalStatus({
-        tone: 'danger',
-        text: 'Oracle Instant Client indisponível — teste desabilitado. Veja o diagnóstico no topo.',
-      });
-      return;
-    }
-    const busyOp = beginBusyConn(c.id);
-    setTestResult(null);
-    try {
-      const r: TestResult = await api().connectionsTest({ id: c.id });
-      if (r.ok) {
-        setConnError(prev => {
-          const next = { ...prev };
-          delete next[c.id];
-          return next;
-        });
-        ok(`Teste "${c.name}": OK em ${r.latencyMs} ms${r.serverVersion ? ` — ${r.serverVersion}` : ''}.`);
-      } else {
-        setGlobalStatus({ tone: 'danger', text: `Teste "${c.name}" falhou: ${r.error ?? 'erro'}` });
-      }
-    } catch (e: any) {
-      fail(`Teste "${c.name}"`, e);
-    } finally {
-      endBusyConn(busyOp);
-    }
-  }
-
-  async function duplicateConnection(c: PublicConnection) {
-    try {
-      const d: PublicConnection = await api().connectionsDuplicate(c.id);
-      await refreshStore();
-      info(`Conexão "${c.name}" duplicada como "${d.name}".`);
-    } catch (e: any) {
-      fail('Falha ao duplicar', e);
-    }
-  }
-
-  async function deleteConnection(c: PublicConnection, force = false) {
-    setConfirmBusy(true);
-    try {
-      const r = await api().connectionsDelete(c.id, { force });
-      if (r?.status === 'pending-tx') {
-        setConfirm({ kind: 'tx', action: 'delete', c, debugCount: r?.debugCount });
-        return;
-      }
-      if (r?.status === 'debug-abort-failed') {
-        setConfirm(null);
-        setGlobalStatus({
-          tone: 'danger',
-          text: `Conexão "${c.name}" não excluída: ${r.debugAbortFailed ?? 1} debug(s) não confirmaram o encerramento. Use Stop na aba de debug e tente novamente.`,
-        });
-        return;
-      }
-      // Excluir fecha todas as sessões da conexão no main: espelha nas abas.
-      removeConnectionTabs(c.id);
-      setConfirm(null);
-      await refreshStore();
-      const debugNote = r?.debugCount ? ` · ${r.debugCount} debug(s) encerrado(s)` : '';
-      setGlobalStatus({ tone: 'ok', text: `Conexão "${c.name}" excluída${debugNote}.` });
-    } catch (e: any) {
-      setConfirm(null);
-      fail('Falha ao excluir', e);
-    } finally {
-      setConfirmBusy(false);
-    }
-  }
-
-  async function submitPassword(password: string, save: boolean) {
-    if (!pwPrompt) return;
-    setPwBusy(true);
-    setPwError(null);
-    try {
-      if (save) {
-        const c = store.connections.find(x => x.id === pwPrompt.id);
-        if (c) await api().connectionsSave({ ...toDraft(c), savePassword: true, password });
-      }
-      const id = pwPrompt.id;
-      const sourceTarget = pwPrompt.source ?? null;
-      const jobTarget = pwPrompt.job ?? null;
-      const debugStart = pwPrompt.debugStart ?? null;
-      const openTarget = pwPrompt.open ?? null;
-      setPwPrompt(null);
-      if (sourceTarget) await createSourceTab(sourceTarget, password);
-      else if (jobTarget) {
-        if (jobTarget.job === 'compile') await compileExplorerObject(jobTarget.o, password);
-        else await dropExplorerObject(jobTarget.o, password);
-      } else if (debugStart) {
-        await runDebugStart(debugStart.request, debugStart.values, password);
-      } else if (openTarget) await openConnection(id, password, openTarget);
-      else await openConnection(id, password);
-    } catch (e: any) {
-      setPwError(ipcMessage(e));
-    } finally {
-      setPwBusy(false);
-    }
-  }
-
-  async function confirmTxAction() {
-    if (!confirm || confirm.kind !== 'tx') return;
-    const c = confirm;
-    setConfirmBusy(true);
-    setConfirm(null);
-    try {
-      if (c.action === 'close-tab') {
-        await closeTab(c.sessionId, true);
-      } else if (c.action === 'close-connection') {
-        const r = await api().connectionsCloseSessions(c.connectionId, { force: true });
-        if (r?.status === 'debug-abort-failed') {
-          setGlobalStatus({
-            tone: 'danger',
-            text: `${r.debugAbortFailed ?? 1} debug(s) não confirmaram o encerramento; use Stop na aba de debug e tente novamente.`,
-          });
-          return;
-        }
-        removeConnectionTabs(c.connectionId);
-        const debugNote = r?.debugCount ? ` · ${r.debugCount} debug(s) encerrado(s)` : '';
-        setGlobalStatus({
-          tone: 'neutral',
-          text: `Conexão "${c.name}" desconectada — ${r?.count ?? 0} aba(s) encerrada(s)${debugNote}.`,
-        });
-      } else if (c.action === 'delete') {
-        await deleteConnection(c.c, true);
-      }
-    } catch (e: any) {
-      fail(
-        c.action === 'close-tab'
-          ? 'Falha ao fechar a aba'
-          : c.action === 'close-connection'
-            ? 'Falha ao desconectar'
-            : 'Falha ao excluir',
-        e,
-        c.action === 'close-tab' ? c.sessionId : null,
-      );
-    } finally {
-      setConfirmBusy(false);
-    }
-  }
-
-  /* ---------------------- Organização: pastas e layout -------------------- */
-
-  function openNewFolder() {
-    setFolderError(null);
-    setFolderDialog({ mode: 'new' });
-  }
-
-  function openRenameFolder(f: FolderRecord) {
-    setFolderError(null);
-    setFolderDialog({ mode: 'rename', folder: f });
-  }
-
-  async function folderSubmit(name: string) {
-    if (!folderDialog) return;
-    const creating = folderDialog.mode === 'new';
-    setFolderBusy(true);
-    setFolderError(null);
-    try {
-      if (creating) await api().foldersSave({ name });
-      else await api().foldersSave({ id: folderDialog.folder!.id, name });
-      setFolderDialog(null);
-      await refreshStore();
-      ok(`Pasta "${name}" ${creating ? 'criada' : 'renomeada'}.`);
-    } catch (e: any) {
-      setFolderError(ipcMessage(e));
-    } finally {
-      setFolderBusy(false);
-    }
-  }
-
-  async function toggleFolder(f: FolderRecord) {
-    // Otimista: o colapso é estado de UI persistido; IPC confirma em seguida.
-    setStore(s => ({ ...s, folders: s.folders.map(x => (x.id === f.id ? { ...x, collapsed: !x.collapsed } : x)) }));
-    try {
-      await api().foldersSave({ id: f.id, collapsed: !f.collapsed });
-    } catch (e: any) {
-      fail('Falha ao atualizar a pasta', e);
-      await refreshStore().catch(() => {});
-    }
-  }
-
-  async function treeLayout(payload: LayoutPayload) {
-    try {
-      const s = await api().connectionsLayout(payload);
-      setStore(s);
-    } catch (e: any) {
-      fail('Falha ao reorganizar', e);
-      await refreshStore().catch(() => {});
-    }
-  }
-
-  async function confirmDeleteFolder(f: FolderRecord) {
-    setConfirmBusy(true);
-    try {
-      await api().foldersDelete(f.id);
-      setConfirm(null);
-      await refreshStore();
-      ok(`Pasta "${f.name}" excluída — conexões movidas para a raiz.`);
-    } catch (e: any) {
-      setConfirm(null);
-      fail('Falha ao excluir a pasta', e);
-    } finally {
-      setConfirmBusy(false);
-    }
-  }
-
-  async function importConnections() {
-    try {
-      const r: ImportSummary = await api().connectionsImportFile();
-      if (r?.canceled) {
-        info('Importação cancelada.');
-        return;
-      }
-      await refreshStore();
-      const parts = [`${r.imported ?? 0} importada(s)`];
-      if (r.renamed) parts.push(`${r.renamed} renomeada(s)`);
-      if (r.foldersCreated) parts.push(`${r.foldersCreated} pasta(s) criada(s)`);
-      ok(`Importação concluída: ${parts.join(', ')}.`);
-    } catch (e: any) {
-      fail('Falha ao importar', e);
-    }
-  }
-
-  async function exportConnections() {
-    try {
-      const r: ExportResult = await api().connectionsExportFile();
-      if (r?.canceled) {
-        info('Exportação cancelada.');
-        return;
-      }
-      ok(`${r.count ?? 0} conexão(ões) exportada(s) — ${r.path}.`);
-    } catch (e: any) {
-      fail('Falha ao exportar', e);
-    }
-  }
-
-  // Startup: apenas carrega a lista; nenhuma conexão salva inicia sessão sozinha
-  // (CONNECTIONS.md §8). Conectar é sempre uma ação explícita (duplo-clique/menu).
-  useEffect(() => {
-    void (async () => {
-      try {
-        const s = await api().connectionsList();
-        storeRef.current = s;
-        setStore(s);
-      } catch (e: any) {
-        fail('Falha ao carregar conexões', e);
-      } finally {
-        setStoreReady(true);
-      }
-      try {
-        const status = await api().oracleClientStatus();
-        setOracleClient(status);
-        if (status?.ok && status.configWarning) {
-          setGlobalStatus({ tone: 'warn', text: `Oracle Client ok, mas: ${status.configWarning}` });
-        }
-      } catch (e: any) {
-        setOracleClient({
-          ok: false,
-          code: 'E_ORACLE_CLIENT_STATUS',
-          message: `Não foi possível consultar o estado do Oracle Client: ${ipcMessage(e)}`,
-          libDir: '',
-          configDir: '',
-          missing: [],
-          expected: [],
-        });
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /* Ctrl+Enter/Executar: seleção vence o buffer; cada statement vira uma aba de execução.
-     O split por `;`/`/` (respeitando strings, comentários e bloco PL/SQL) é do main.
-     A execução pertence à aba em foco; trocar de aba não mistura resultados. */
-  async function run() {
-    const tabId = activeTabIdRef.current;
-    const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!tabId || !tab) {
-      info('Conecte uma conexão antes de executar.');
-      return;
-    }
-    if (tab.serverKilled) {
-      info('Conexão encerrada pelo servidor — abra uma nova aba.');
-      return;
-    }
-    /* Reentrada: o botão fica desabilitado, mas o comando do Monaco e o
-       keydown global continuam chamando run(). Sem esta guarda, dois
-       Ctrl+Enter enfileiram o mesmo DML na sessão. */
-    if (tab.busy === 'run') {
-      info('Já existe uma execução em andamento nesta aba — aguarde ou use Break.');
-      return;
-    }
-    if (tab.diagram) {
-      /* Ctrl+Enter no DER reconsulta o dicionário; nunca executa SQL (§9.5). */
-      void loadDiagram(tab.id);
-      return;
-    }
-    if (clobEdit || blobEdit) {
-      info('Aplique ou cancele o editor de LOB antes de executar.');
-      return;
-    }
-    const flushed = await resultGridRef.current?.commitDraft();
-    if (flushed === false) {
-      info('Corrija a edição em andamento antes de executar.');
-      return;
-    }
-    await waitPendingPosts(tabId);
-    if (tab.program) {
-      /* [M §4.4] Ctrl+Enter no Program Window compila o documento: Cabeçalho → Corpo,
-         parando no primeiro erro (o manuseio de status é do compileProgram). */
-      void compileProgram(tabId);
-      return;
-    }
-    // Executar script sai do contexto de tabela: cancela um detalhe em voo e
-    // troca as abas de tabela por Resultados/Fonte.
-    detailSeqRef.current[tabId] = (detailSeqRef.current[tabId] ?? 0) + 1;
-    patchTab(tabId, {
-      objectPanel: null,
-      selected: tab.objectPanel ? null : tab.selected,
-    });
-    const editor = sqlEditorRef.current;
-    const sel = editor?.getSelection();
-    const model = editor?.getModel();
-    const picked = sel && model && !sel.isEmpty() ? model.getValueInRange(sel).trim() : '';
-    /* O modelo do Monaco é a fonte de verdade (editor não-controlado): o commit
-       do estado é throttled (~150ms), então ler `tab.sql` aqui poderia executar
-       texto defasado. A seleção continua vencendo o buffer. */
-    const fullScript = model ? model.getValue() : tab.sql;
-    let script = picked || fullScript;
-    let scope = picked ? 'Trecho selecionado — ' : '';
-    let lowerHead = Boolean(picked);
-    /* Sem seleção: executa o statement sob o cursor (auto-select) e só
-       cai no buffer inteiro quando o cursor está fora de um statement. */
-    if (!picked && editor && model) {
-      const position = editor.getPosition();
-      const offset = position ? model.getOffsetAt(position) : -1;
-      const current = offset >= 0 ? statementAtOffset(fullScript, offset) ?? '' : '';
-      if (current && current !== fullScript.trim()) {
-        script = current;
-        scope = 'Statement atual — ';
-        lowerHead = false;
-      }
-    }
-    // DDL pode criar/remover objetos: a lista do autocomplete não pode ficar velha.
-    if (DDL_RE.test(script)) clearCompletionCache();
-    const parameters = scanSqlParameters(script);
-    if (parameters.length) {
-      setSqlParamPrompt({
-        tabId,
-        script,
-        scope,
-        lowerHead,
-        parameters,
-        initial: sqlParamValuesRef.current[tabId] ?? {},
-      });
-      return;
-    }
-    const list = await executeSqlInTab(tabId, script, scope, lowerHead);
-    refreshAfterExecution(tabId, list);
-  }
-  /** Pós-execução comum: DDL estrutural recarrega o Explorer e marca o DER. */
-  function refreshAfterExecution(tabId: string, list: ScriptStatement[]) {
-    const tab = tabsRef.current.find(item => item.id === tabId);
-    if (!tab) return;
-    if (
-      list.some(
-        s =>
-          s.ok &&
-          s.outcome?.kind === 'ddl' &&
-          STRUCTURAL_DDL_VERBS.has(String(s.outcome.verb).toUpperCase()),
-      )
-    ) {
-      void refreshExplorersForDdl(tab.connectionId, { keepStatusTabId: tabId });
-    }
-  }
-  /** Confirmação do diálogo de parâmetros: substitui &nome e manda :binds. */
-  function executeSqlWithParameters(values: Record<string, string>) {
-    const prompt = sqlParamPrompt;
-    if (!prompt) return;
-    setSqlParamPrompt(null);
-    sqlParamValuesRef.current[prompt.tabId] = values;
-    let substituted: string;
-    try {
-      substituted = substituteSql(prompt.script, values);
-    } catch (e: any) {
-      failFor(prompt.tabId, 'Parâmetros inválidos', e);
-      return;
-    }
-    const binds: Record<string, string> = {};
-    for (const parameter of prompt.parameters) {
-      if (parameter.kind === 'bind') binds[parameter.name] = values[parameter.name] ?? '';
-    }
-    void executeSqlInTab(prompt.tabId, substituted, prompt.scope, prompt.lowerHead, { binds }).then(
-      list => refreshAfterExecution(prompt.tabId, list),
-    );
-  }
-
-  /** Recall: insere o SQL no cursor/seleção do editor ativo. */
-  function insertRecallSql(sql: string): void {
-    setRecallOpen(false);
-    const editor = sqlEditorRef.current;
-    const model = editor?.getModel();
-    if (!editor || !model) {
-      setSql(sql);
-      return;
-    }
-    const range = editor.getSelection() ?? model.getFullModelRange();
-    editor.executeEdits('octobase-recall', [{ range, text: sql }]);
-    editor.pushUndoStop();
-    editor.focus();
-  }
-  function clearSqlHistory(): void {
-    setSqlHistory([]);
-    saveSqlHistory([]);
-    info('Histórico SQL limpo.');
-  }
-  /** Break (Shift+Esc/Parar): interrompe o statement em voo, mantendo sessão e
-      transação. Não passa pela fila da sessão no main. */
-  async function breakExecution() {
-    const tabId = activeTabIdRef.current;
-    const tab = tabId ? tabsRef.current.find(t => t.id === tabId) : null;
-    if (!tabId || !tab) return;
-    if (tab.busy !== 'run') {
-      infoFor(tabId, 'Nenhuma execução em andamento nesta aba.');
-      return;
-    }
-    try {
-      const result: any = await api().break(tabId);
-      if (result?.ok === false) {
-        failFor(tabId, 'Falha ao interromper a execução', new Error(result.error ?? 'Break falhou'));
-        return;
-      }
-      infoFor(tabId, 'Interrompendo a execução…');
-    } catch (e: any) {
-      failFor(tabId, 'Falha ao interromper a execução', e);
-    }
-  }
-  /* Exportação da grade: o arquivo é gravado pelo main, com o
-     diálogo nativo; aqui só traduzimos o resultado para a status bar. */
-  function handleResultExport(event: ResultExportEvent) {
-    if (event.kind === 'done') {
-      ok(`${event.rows} linha(s) exportada(s) em ${event.format.toUpperCase()} — ${event.path}.`);
-    } else if (event.kind === 'canceled') {
-      info('Exportação cancelada.');
-    } else {
-      fail(
-        `Falha ao exportar ${event.format.toUpperCase()}`,
-        event.error,
-        activeTabIdRef.current,
-      );
-    }
-  }
-  function markCursorConsumed(tabId: string, index: number) {
-    patchTab(tabId, prev => {
-      const target = prev.execTabs[index];
-      if (!target) return {};
-      return {
-        execTabs: prev.execTabs.map((stmt, i) =>
-          i === index
-            ? { ...stmt, cursorId: undefined, more: false, incomplete: false }
-            : stmt,
-        ),
-        status: { tone: 'ok', text: 'Resultado completo exportado.' },
-      };
-    });
-  }
-
-  /* CLOB/NCLOB abre no modal com preview de texto; BLOB abre o mesmo modal
-     com preview binário/textual e mantém o download no rodapé. */
-  async function openLob(ref: LobRef, column: string, sessionId: string, row?: number) {
-    const requestId = ++lobRequestRef.current;
-    setLobDialog({
-      sessionId,
-      column,
-      row,
-      ref,
-      loading: true,
-      error: null,
-      size: ref.size,
-      truncated: false,
-    });
-
-    if (ref.kind === 'BLOB') {
-      try {
-        const res = await api().previewLob({ sessionId, token: ref.__qcLob });
-        if (requestId !== lobRequestRef.current) return;
-        const preview =
-          res?.preview === 'pdf' ||
-          res?.preview === 'image' ||
-          res?.preview === 'text' ||
-          res?.preview === 'none'
-            ? res.preview
-            : undefined;
-        const reason =
-          res?.reason === 'too-large' || res?.reason === 'binary' || res?.reason === 'empty'
-            ? res.reason
-            : undefined;
-        setLobDialog(current =>
-          current
-            ? {
-                ...current,
-                loading: false,
-                error: null,
-                mime: typeof res?.mime === 'string' ? res.mime : undefined,
-                size: Number(res?.size) || ref.size,
-                truncated: Boolean(res?.truncated),
-                preview,
-                reason,
-                text: typeof res?.text === 'string' ? res.text : undefined,
-                data: asPreviewBytes(res?.data),
-              }
-            : current,
-        );
-      } catch (e: any) {
-        if (requestId !== lobRequestRef.current) return;
-        setLobDialog(current =>
-          current ? { ...current, loading: false, error: ipcMessage(e) } : current,
-        );
-      }
-      return;
-    }
-
-    try {
-      const res = await api().readLob({
-        sessionId,
-        token: ref.__qcLob,
-        maxChars: LOB_PREVIEW_MAX_CHARS,
-      });
-      if (requestId !== lobRequestRef.current) return;
-      setLobDialog(current =>
-        current
-          ? {
-              ...current,
-              loading: false,
-              error: null,
-              text: String(res?.text ?? ''),
-              mime: typeof res?.mime === 'string' ? res.mime : undefined,
-              size: Number(res?.size) || ref.size,
-              truncated: Boolean(res?.truncated),
-            }
-          : current,
-      );
-    } catch (e: any) {
-      if (requestId !== lobRequestRef.current) return;
-      setLobDialog(current =>
-        current ? { ...current, loading: false, error: ipcMessage(e) } : current,
-      );
-    }
-  }
-
-  async function saveLob(sessionId: string, ref: LobRef, column: string, row?: number) {
-    try {
-      const res = await api().saveLob({ sessionId, token: ref.__qcLob, column, row });
-      if (res?.canceled) {
-        info('Download cancelado.');
-        return;
-      }
-      const bytes = Number(res?.bytes) || 0;
-      okFor(sessionId, `${ref.kind} salvo em ${res?.path ?? 'arquivo'} (${formatByteSize(bytes)}).`);
-    } catch (e: any) {
-      failFor(sessionId, `Falha ao salvar ${ref.kind}`, e);
-    }
-  }
-
-  function closeLobDialog() {
-    lobRequestRef.current += 1;
-    setLobDialog(null);
-  }
-
-  /* ------------------- Edição in-cell: post e editores LOB ------------------ */
-
-  type PostCellValue = string | null | { fileToken: string };
-
-  async function waitPendingPosts(tabId: string) {
-    for (;;) {
-      const pending = pendingPostsRef.current.get(tabId);
-      if (!pending || pending.size === 0) return;
-      await Promise.allSettled([...pending]);
-    }
-  }
-
-  async function postCellEdit(
-    tabId: string,
-    statementIndex: number,
-    args: { rowId: string; column: string; value: PostCellValue },
-  ): Promise<CellCommitResult> {
-    const work = (async (): Promise<CellCommitResult> => {
-      const tab = tabsRef.current.find(item => item.id === tabId);
-      const statement = tab?.execTabs[statementIndex];
-      const editId = statement?.edit?.id;
-      if (!tab || !statement || !editId) {
-        return { ok: false, error: 'Plano de edição indisponível.' };
-      }
-      const row = statement.rows?.find(
-        item => String(item?.[ROW_ID_PROPERTY]) === args.rowId,
-      );
-      const original = row?.[args.column];
-      const resultKey = `${statement.edit?.table ?? ''}#${statementIndex}`;
-      try {
-        const res = await api().postCell({
-          sessionId: tabId,
-          editId,
-          rowId: args.rowId,
-          column: args.column,
-          value: args.value,
-        });
-        if (!res?.ok) {
-          const message = String(res?.error ?? 'Falha ao gravar.');
-          if (res?.code === 'expired') info(message);
-          else failFor(tabId, 'Falha ao gravar', message);
-          return { ok: false, error: message };
-        }
-        patchTab(tabId, prev => {
-          const target = prev.execTabs[statementIndex];
-          if (!target || target.edit?.id !== editId) return {};
-          let rows = target.rows ?? [];
-          if (res.row) {
-            for (const [column, value] of Object.entries(res.row)) {
-              rows = setCellValue(rows, args.rowId, column, value);
-            }
-          }
-          if (res.lob) {
-            rows = setCellValue(rows, args.rowId, res.lob.column, res.lob.ref);
-          }
-          const kind = statement.edit?.columns[args.column]?.kind;
-          const primitivePosted =
-            typeof args.value === 'string' || args.value === null;
-          const refreshMissed =
-            !res.row || !Object.prototype.hasOwnProperty.call(res.row, args.column);
-          if (
-            primitivePosted &&
-            refreshMissed &&
-            (kind === 'text' ||
-              kind === 'number' ||
-              kind === 'date' ||
-              kind === 'timestamp' ||
-              kind === 'raw')
-          ) {
-            rows = setCellValue(rows, args.rowId, args.column, args.value);
-          }
-          const journal = captureOriginal(prev.editJournal ?? {}, {
-            resultKey,
-            rowId: args.rowId,
-            column: args.column,
-            original,
-          });
-          return {
-            execTabs: prev.execTabs.map((item, index) =>
-              index === statementIndex ? { ...item, rows } : item,
-            ),
-            editJournal: journal,
-            txPending: Boolean(res.pendingTx),
-          };
-        });
-        if (res.refreshWarning) {
-          failFor(
-            tabId,
-            'Valor gravado, mas a releitura falhou',
-            String(res.refreshWarning),
-          );
-        } else {
-          okFor(
-            tabId,
-            `1 linha atualizada${statement.edit?.table ? ` em ${statement.edit.table}` : ''}.`,
-          );
-        }
-        return { ok: true };
-      } catch (error: any) {
-        const message = ipcMessage(error);
-        failFor(tabId, 'Falha ao gravar', message);
-        return { ok: false, error: message };
-      }
-    })();
-    let set = pendingPostsRef.current.get(tabId);
-    if (!set) {
-      set = new Set();
-      pendingPostsRef.current.set(tabId, set);
-    }
-    set.add(work);
-    try {
-      return await work;
-    } finally {
-      set.delete(work);
-      if (set.size === 0) pendingPostsRef.current.delete(tabId);
-    }
-  }
-
-  async function openLobEdit(
-    tabId: string,
-    statementIndex: number,
-    args: LobEditArgs,
-  ) {
-    const editId = tabsRef.current.find(tab => tab.id === tabId)?.execTabs[
-      statementIndex
-    ]?.edit?.id;
-    if (!editId) {
-      info('Plano de edição indisponível.');
-      return;
-    }
-    const rowValue = args.row?.[args.column];
-    const isNull = rowValue === null || rowValue === undefined;
-
-    if (args.columnEdit.kind === 'clob') {
-      setBlobEdit(null);
-      setClobEdit({
-        tabId,
-        statementIndex,
-        rowId: args.rowId,
-        rowNumber: args.rowNumber,
-        column: args.column,
-        edit: args.columnEdit,
-        loading: !isNull,
-        error: null,
-        size: args.ref?.size ?? 0,
-        truncated: false,
-        ref: args.ref,
-        ...(isNull ? { text: '' } : {}),
-      });
-      if (isNull) return;
-      try {
-        const request: any = { sessionId: tabId };
-        if (args.ref) request.token = args.ref.__qcLob;
-        else {
-          request.editId = editId;
-          request.rowId = args.rowId;
-          request.column = args.column;
-        }
-        const res = await api().readLobText(request);
-        setClobEdit(current =>
-          current &&
-          current.tabId === tabId &&
-          current.rowId === args.rowId &&
-          current.column === args.column
-            ? {
-                ...current,
-                loading: false,
-                error: null,
-                text: String(res?.text ?? ''),
-                mime: typeof res?.mime === 'string' ? res.mime : undefined,
-                size: Number(res?.size) || current.size,
-                truncated: Boolean(res?.truncated),
-              }
-            : current,
-        );
-      } catch (error: any) {
-        setClobEdit(current =>
-          current && current.rowId === args.rowId && current.column === args.column
-            ? { ...current, loading: false, error: ipcMessage(error) }
-            : current,
-        );
-      }
-      return;
-    }
-
-    setClobEdit(null);
-    setBlobEdit({
-      tabId,
-      statementIndex,
-      rowId: args.rowId,
-      rowNumber: args.rowNumber,
-      column: args.column,
-      edit: args.columnEdit,
-      ref: args.ref,
-      currentNull: isNull,
-      anchor: args.anchor,
-    });
-  }
-
-  function closeClobEdit() {
-    setClobEdit(null);
-  }
-
-  function closeBlobEdit() {
-    setBlobEdit(null);
-  }
-
-  async function applyClob(value: string | null): Promise<CellCommitResult> {
-    if (!clobEdit) return { ok: false, error: 'Editor fechado.' };
-    if (
-      value !== null &&
-      clobEdit.text !== undefined &&
-      value === clobEdit.text
-    ) {
-      setClobEdit(null);
-      return { ok: true };
-    }
-    const result = await postCellEdit(clobEdit.tabId, clobEdit.statementIndex, {
-      rowId: clobEdit.rowId,
-      column: clobEdit.column,
-      value,
-    });
-    if (result.ok) setClobEdit(null);
-    return result;
-  }
-
-  async function pickBlobFile(): Promise<{
-    canceled: boolean;
-    token?: string;
-    name?: string;
-    size?: number;
-    error?: string;
-  }> {
-    if (!blobEdit) return { canceled: true };
-    try {
-      const res = await api().pickBlobFile({
-        sessionId: blobEdit.tabId,
-        column: blobEdit.column,
-      });
-      if (res?.canceled) return { canceled: true };
-      return {
-        canceled: false,
-        token: String(res?.token ?? ''),
-        name: typeof res?.name === 'string' ? res.name : undefined,
-        size: Number(res?.size) || 0,
-      };
-    } catch (error: any) {
-      return { canceled: false, error: ipcMessage(error) };
-    }
-  }
-
-  async function applyBlob(
-    value: { fileToken: string } | null,
-  ): Promise<CellCommitResult> {
-    if (!blobEdit) return { ok: false, error: 'Editor fechado.' };
-    if (value === null && blobEdit.currentNull) {
-      setBlobEdit(null);
-      return { ok: true };
-    }
-    const result = await postCellEdit(blobEdit.tabId, blobEdit.statementIndex, {
-      rowId: blobEdit.rowId,
-      column: blobEdit.column,
-      value,
-    });
-    if (result.ok) setBlobEdit(null);
-    return result;
-  }
-
-  async function downloadLobEdit(kind: 'clob' | 'blob') {
-    const state = kind === 'clob' ? clobEdit : blobEdit;
-    if (!state) return;
-    const tab = tabsRef.current.find(item => item.id === state.tabId);
-    const editId = tab?.execTabs[state.statementIndex]?.edit?.id;
-    try {
-      const request: any = {
-        sessionId: state.tabId,
-        column: state.column,
-        row: state.rowNumber,
-      };
-      if (state.ref) request.token = state.ref.__qcLob;
-      else if (editId) {
-        request.editId = editId;
-        request.rowId = state.rowId;
-        request.column = state.column;
-      }
-      const res = await api().saveLob(request);
-      if (res?.canceled) {
-        info('Download cancelado.');
-        return;
-      }
-      const bytes = Number(res?.bytes) || 0;
-      okFor(
-        state.tabId,
-        `${kind.toUpperCase()} salvo em ${res?.path ?? 'arquivo'} (${formatByteSize(bytes)}).`,
-      );
-    } catch (error: any) {
-      failFor(state.tabId, `Falha ao salvar ${kind.toUpperCase()}`, error);
-    }
-  }
-
-  async function commit() {
-    const tabId = activeTabIdRef.current;
-    if (!tabId) {
-      info('Nenhuma sessão ativa para COMMIT.');
-      return;
-    }
-    const tab = tabsRef.current.find(t => t.id === tabId);
-    if (prefs.behavior.confirmCommitRollback && tab?.txPending) {
-      setTxConfirm({ action: 'commit', tabId, label: tab.connectionName });
-      return;
-    }
-    await commitFor(tabId);
-  }
-  async function commitFor(tabId: string) {
-    const tab = tabsRef.current.find(t => t.id === tabId);
-    if (tab?.serverKilled) {
-      info('Conexão encerrada pelo servidor — abra uma nova aba.');
-      return;
-    }
-    if (clobEdit || blobEdit) {
-      info('Aplique ou cancele o editor de LOB antes do commit.');
-      return;
-    }
-    const flushed = await resultGridRef.current?.commitDraft();
-    if (flushed === false) {
-      info('Corrija a edição em andamento antes do commit.');
-      return;
-    }
-    await waitPendingPosts(tabId);
-    try {
-      const changed = journalSize(tab?.editJournal ?? {});
-      const hadMore = Boolean(tab?.execTabs.some(stmt => stmt.more));
-      await api().commit(tabId);
-      patchTab(tabId, prev => ({
-        txPending: false,
-        editJournal: {},
-        execTabs: prev.execTabs.map(stmt => ({
-          ...stmt,
-          cursorId: undefined,
-          more: false,
-          /* COMMIT/ROLLBACK fecham o cursor no servidor. Se ainda havia mais
-             linhas, o resultado na tela é um prefixo: não pode dizer "fim". */
-          incomplete: Boolean(stmt.incomplete || stmt.more),
-          ...(stmt.edit?.id
-            ? {
-                edit: { ...stmt.edit, expired: true, reason: undefined },
-              }
-            : {}),
-        })),
-      }));
-      okFor(
-        tabId,
-        `COMMIT aplicado — ${
-          changed ? `${changed} célula(s) persistida(s).` : 'alterações persistidas na sessão.'
-        }${hadMore ? ' Resultado parcial: reexecute para carregar o restante.' : ''}`,
-      );
-    } catch (e: any) {
-      failFor(tabId, 'Erro no commit', e);
-    }
-  }
-
-  async function rollback() {
-    const tabId = activeTabIdRef.current;
-    if (!tabId) {
-      info('Nenhuma sessão ativa para ROLLBACK.');
-      return;
-    }
-    const tab = tabsRef.current.find(t => t.id === tabId);
-    if (prefs.behavior.confirmCommitRollback && tab?.txPending) {
-      setTxConfirm({ action: 'rollback', tabId, label: tab.connectionName });
-      return;
-    }
-    await rollbackFor(tabId);
-  }
-  async function rollbackFor(tabId: string) {
-    if (tabsRef.current.find(t => t.id === tabId)?.serverKilled) {
-      info('Conexão encerrada pelo servidor — abra uma nova aba.');
-      return;
-    }
-    closeClobEdit();
-    closeBlobEdit();
-    resultGridRef.current?.cancelDraft();
-    await waitPendingPosts(tabId);
-    try {
-      const hadMore = Boolean(
-        tabsRef.current.find(t => t.id === tabId)?.execTabs.some(stmt => stmt.more),
-      );
-      await api().rollback(tabId);
-      patchTab(tabId, prev => {
-        const journal = prev.editJournal ?? {};
-        return {
-          txPending: false,
-          editJournal: {},
-          execTabs: prev.execTabs.map(stmt => ({
-            ...stmt,
-            rows: stmt.rows ? restoreJournal(stmt.rows, journal) : stmt.rows,
-            cursorId: undefined,
-            more: false,
-            incomplete: Boolean(stmt.incomplete || stmt.more),
-            ...(stmt.edit?.id
-              ? {
-                  edit: { ...stmt.edit, expired: true, reason: undefined },
-                }
-              : {}),
-          })),
-        };
-      });
-      okFor(
-        tabId,
-        `ROLLBACK aplicado — alterações desfeitas.${
-          hadMore ? ' Resultado parcial: reexecute para carregar o restante.' : ''
-        }`,
-      );
-    } catch (e: any) {
-      failFor(tabId, 'Erro no rollback', e);
-    }
-  }
-
-  /** Geração da visão da aba: tipo/nome/refresh incrementam; uma carga de
-      grupo de geração antiga é descartada ao voltar. */
   const {
     bumpExplorerSeq,
     loadExplorerCounts,
@@ -4047,7 +1177,6 @@ export default function App() {
     setPwPrompt,
     setPwError,
   });
-
   const {
     changeProgramBreakpoint,
     toggleProgramBreakpoint,
@@ -4106,6 +1235,130 @@ export default function App() {
     setPwPrompt,
     setPwError,
   });
+  const {
+    toDraft,
+    openNewDialog,
+    openEditDialog,
+    dialogSubmit,
+    dialogTest,
+    dialogTnsAliases,
+    dialogPickTnsAdmin,
+    quickTest,
+    duplicateConnection,
+    deleteConnection,
+    submitPassword,
+    confirmTxAction,
+    openNewFolder,
+    openRenameFolder,
+    folderSubmit,
+    toggleFolder,
+    treeLayout,
+    confirmDeleteFolder,
+    importConnections,
+    exportConnections,
+  } = useConnectionsController({
+    store,
+    storeRef,
+    oracleClient,
+    dialog,
+    pwPrompt,
+    folderDialog,
+    confirm,
+    beginBusyConn,
+    endBusyConn,
+    refreshStore,
+    closeTab,
+    openConnection,
+    createSourceTab,
+    removeConnectionTabs,
+    compileExplorerObject,
+    dropExplorerObject,
+    runDebugStart,
+    ok,
+    info,
+    fail,
+    setStore,
+    setStoreReady,
+    setOracleClient,
+    setGlobalStatus,
+    setDialog,
+    setDialogBusy,
+    setTesting,
+    setTestResult,
+    setDialogError,
+    setConnError,
+    setPwPrompt,
+    setPwBusy,
+    setPwError,
+    setFolderDialog,
+    setFolderBusy,
+    setFolderError,
+    setConfirm,
+    setConfirmBusy,
+  });
+
+  const {
+    run,
+    refreshAfterExecution,
+    executeSqlWithParameters,
+    insertRecallSql,
+    clearSqlHistory,
+    breakExecution,
+    handleResultExport,
+    markCursorConsumed,
+    openLob,
+    saveLob,
+    closeLobDialog,
+    waitPendingPosts,
+    postCellEdit,
+    openLobEdit,
+    closeClobEdit,
+    closeBlobEdit,
+    applyClob,
+    pickBlobFile,
+    applyBlob,
+    downloadLobEdit,
+    commit,
+    commitFor,
+    rollback,
+    rollbackFor,
+  } = createResultsController({
+    activeTabIdRef,
+    tabsRef,
+    resultGridRef,
+    pendingPostsRef,
+    lobRequestRef,
+    sqlParamValuesRef,
+    sqlEditorRef,
+    detailSeqRef,
+    clobEdit,
+    blobEdit,
+    lobDialog,
+    sqlParamPrompt,
+    setClobEdit,
+    setBlobEdit,
+    setLobDialog,
+    setSqlParamPrompt,
+    setTxConfirm,
+    setRecallOpen,
+    setSqlHistory,
+    patchTab,
+    setSql,
+    executeSqlInTab,
+    loadDiagram,
+    compileProgram,
+    ok,
+    info,
+    fail,
+    okFor,
+    infoFor,
+    failFor,
+    clearCompletionCache,
+    refreshExplorersForDdl,
+    prefs,
+  });
+
+  refreshAfterExecutionRef.current = refreshAfterExecution;
 
   const resolvedKeymap = useMemo(() => resolveKeymap(prefs.keymap), [prefs.keymap]);
   const runRef = useRef(run);
