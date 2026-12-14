@@ -5,7 +5,7 @@
    O cache fica em ref: seletores inline a cada render não causam loop. */
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { tabStore } from './appStore';
-import type { SessionTab } from '../App';
+import type { SessionTab } from '../app/types';
 import type { TabsState } from './tabStore';
 
 export function useTabsSelector<T>(

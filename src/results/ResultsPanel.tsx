@@ -37,23 +37,23 @@ import type { LinkedQueryRequest } from './linkedQuery';
 import type { ResultExportEvent } from './ExportMenu';
 import type { LobRef } from '../../electron/lobContent';
 import type { CellCommitResult } from './CellEditor';
+import type { BottomTab, DetailTab, ObjectKind } from './detailTypes';
 import type {
-  BottomTab,
   CellCommitArgs,
-  DetailTab,
   LobEditArgs,
-  ObjectKind,
-  ObjectPanel,
-  ResultGrid,
   ResultGridHandle,
+} from './gridModel';
+import type {
+  ObjectPanel,
   RunInfo,
   ScriptStatement,
   SessionTab,
   SourceEditTarget,
   SourceRef,
-  SourceView,
-  ObjectDetailView,
-} from '../App';
+} from '../app/types';
+import type { SourceView } from '../editor/SourceView';
+import type { ObjectDetailView } from './ObjectDetailView';
+import { ResultGrid } from './ResultGrid';
 
 const DEV = import.meta.env.DEV;
 
