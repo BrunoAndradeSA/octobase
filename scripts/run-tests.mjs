@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const scripts = [
+  'test:ensure-electron',
   'test:exec-wrap',
   'test:brand',
   'test:run-shortcut-guard',

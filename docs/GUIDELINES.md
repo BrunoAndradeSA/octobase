@@ -206,3 +206,13 @@ motivo aqui.
   mostra a primeira página e avisa quando há mais linhas, sem criar grid. A aba
   é aberta pelo botão `Command` da SQL Window, pelo botão de terminal na barra
   de abas ou por `Ctrl+Shift+N`.
+- **2026-12-14 — guard da instalação do Electron:** o postinstall do electron@33
+  (`extract-zip` → `yauzl` → `fd-slicer`) trava no Node 26: a extração para em
+  ~400 KiB, o processo sai com código 0 e `dist/` fica incompleto, sem
+  `path.txt`; a mensagem "Electron failed to install correctly" induz a apagar
+  `node_modules` e o erro volta no próximo install. `build:electron` passa a
+  rodar `scripts/ensure-electron.mjs`, que detecta o estado incompleto e
+  reextrai o ZIP já validado no cache do `@electron/get` usando `unzipper` (sem
+  `fd-slicer`), regravando `path.txt`; com a instalação íntegra é no-op. Sem
+  cache, falha com a URL do release e aceita `OCTOBASE_ELECTRON_ZIP` para
+  reparo manual. O instalador oficial continua sendo a fonte do ZIP/checksum.
