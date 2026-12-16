@@ -417,8 +417,12 @@ motivo aqui.
   contraste ≥ 4.5:1 e artefatos), `test:package-members`
   (`electron/packageMembers.ts` — parser do spec de package),
   `test:row-sanitize` (`electron/rowSanitize.ts` — Date→ISO/Buffer→hex/LOB
-  intacto), `test:grid-model` (`results/gridModel.ts`) e
-  `test:number-fetchers` (`electron/numberFetchers.ts` — NUMBER→STRING). Os
+  intacto), `test:grid-model` (`results/gridModel.ts`),
+  `test:number-fetchers` (`electron/numberFetchers.ts` — NUMBER→STRING),
+  `test:object-catalog` (`electron/objectCatalog.ts` — rótulo de tipo, tabelas
+  do FROM/JOIN, colunas FK numéricas, colunas/propriedades, START WITH) e
+  `test:ipc-registry` (`electron/ipcRegistry.ts` — origem confiável file:// vs
+  URL do Vite). Os
   controladores/IPC e componentes React continuam cobertos pelos smokes/E2E
   (que exercitam o caminho real renderer→preload→IPC→Oracle). A regra passa a
   valer para código novo: nenhum módulo entra sem um teste que prove o

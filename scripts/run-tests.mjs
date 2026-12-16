@@ -88,6 +88,8 @@ const scripts = [
   'test:row-sanitize',
   'test:grid-model',
   'test:number-fetchers',
+  'test:object-catalog',
+  'test:ipc-registry',
   'test:monaco-lazy',
   'test:e2e-fixtures',
   /* test:oracle-client depende do Instant Client/libaio da máquina; fica
