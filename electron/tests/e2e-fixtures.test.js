@@ -32,7 +32,7 @@ async function main() {
 
   test('fixtures versionadas cobrem DML, DDL, compile e debug', () => {
     const fixtures = loadFixtures(fixturesDir);
-    assert.equal(fixtures.length, 4);
+    assert.equal(fixtures.length, 5);
     assert.deepEqual(
       fixtures.map(fixture => fixture.domain).sort(),
       [...FIXTURE_DOMAINS].sort(),
@@ -53,6 +53,7 @@ async function main() {
     assert.ok(opsByDomain.ddl.has('sql') && opsByDomain.ddl.has('objectDrop'));
     assert.ok(opsByDomain.compile.has('compile'));
     assert.ok(opsByDomain.debug.has('debug'));
+    assert.ok(opsByDomain.ui.has('ui'));
     const debugStep = fixtures
       .find(fixture => fixture.domain === 'debug')
       .scenarios.flatMap(scenario => scenario.steps)
@@ -60,6 +61,14 @@ async function main() {
     assert.ok(debugStep.breakpoints.some(bp => bp.marker === 'E2E_DEBUG_BREAK'));
     assert.ok(debugStep.actions.some(action => action.action === 'variables'));
     assert.ok(debugStep.actions.some(action => action.action === 'backtrace'));
+  });
+
+  test('fixture de UI cobre conectar, Explorer, célula, LOB e debug via UI', () => {
+    const ui = loadFixtures(fixturesDir).find(fixture => fixture.domain === 'ui');
+    const actions = new Set(ui.scenarios.flatMap(scenario => scenario.steps.filter(s => s.op === 'ui').map(s => s.action)));
+    for (const expected of ['connect', 'expandExplorer', 'runSql', 'editCell', 'openLob', 'startDebugProcedure', 'stopDebug']) {
+      assert.ok(actions.has(expected), `ação de UI ausente no fixture: ${expected}`);
+    }
   });
 
   test('validateFixture rejeita versão, domínio e op inválidos', () => {
@@ -83,6 +92,19 @@ async function main() {
           'x.json',
         ),
       error => error instanceof FixtureError && /op inválido/.test(error.message),
+    );
+    assert.throws(
+      () =>
+        validateFixture(
+          {
+            version: 1,
+            domain: 'ui',
+            description: 'x',
+            scenarios: [{ id: 'bad-ui', description: 'x', steps: [{ op: 'ui', action: 'shell' }] }],
+          },
+          'x.json',
+        ),
+      error => error instanceof FixtureError && /action inválida/.test(error.message),
     );
   });
 

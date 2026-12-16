@@ -376,3 +376,31 @@ motivo aqui.
   cobertura viva fica em `scripts/debug-smoke.mjs`, `scripts/debug-ui-smoke.mjs`
   e `electron/tests/debug-*.test.js`, e as referências em
   `docs/plsql-debugger/` e `scripts/setup-debug-test.sql` foram atualizadas.
+- **2026-12-16 — G2 (2ª rodada — contratos IPC tipados):** payloads e respostas
+  de resultados/execução/LOBs/edição, compilação/drop e debugger PL/SQL agora
+  têm contrato compartilhado em `electron/ipcApiTypes.ts`; preload e
+  `src/types/octobaseApi.ts` usam os mesmos tipos (o preload não importa `src/`
+  para não mudar o rootDir do build Electron, e `src/types/preloadContract.ts`
+  continua travando o alinhamento no typecheck). O `electron/ipcSchema.ts`
+  permanece como guarda runtime dos argumentos e passou a validar
+  `objectAction.cascade` como enum `constraints|force` (antes aceitava
+  qualquer booleano, divergindo de `DropCascadeMode` e do Explorer; coberto em
+  `test:ipc-schema`). `debugController` ganhou guarda `tab?.debug` antes de
+  acessar `connectionId`; canais fora do recorte inicial mantêm o contrato
+  legado até as próximas fases. Nenhum canal, payload em runtime ou semântica
+  de sessão mudou.
+- **2026-12-16 — G1 (2ª rodada — E2E de UI versionada no runner):** criados
+  page objects reais do renderer em `scripts/e2e/ui-page.mjs` e fixture
+  versionada `scripts/e2e/fixtures/ui.json` (`op: ui`) no mesmo runner
+  `test:e2e`, com relatório JSON, isolamento por reload do renderer e cleanup
+  de objetos. Cenários cobrem conexão+Explorer, SELECT FOR UPDATE com edição
+  in-cell (valor + transação pendente), preview de CLOB pelo visualizador e
+  início/encerramento de debug de procedure pelo Program Window (menu do
+  Explorer → diálogo de parâmetros → toolbar). O filtro do Explorer é
+  client-side sobre o já carregado; o page object pressiona Enter para
+  reconsultar o dicionário e achar objetos criados no passo SQL. O indicador
+  de transação pendente é lido no Commit da topbar (`.btn--ok.is-pending`),
+  porque a barra de abas só aparece com mais de uma janela; o rótulo de LOB
+  esperado inclui o formato real `<CLOB · N caracteres>`. O validador de
+  fixtures e `test:e2e-fixtures` cobrem a nova ação/domínio; `scripts/e2e/README.md`
+  documenta os passos `ui`. Nenhum comportamento do produto foi alterado.

@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "domain": "ui",
+  "description": "Cenários de interface versionados (page objects): conexão/Explorer, query no grid, edição in-cell, visualizador de LOB e debug pelo Program Window.",
+  "scenarios": [
+    {
+      "id": "ui-connect-explorer",
+      "description": "Conecta pela árvore de conexões e expande o grupo TABLE no Explorer.",
+      "steps": [
+        {
+          "op": "ui",
+          "action": "connect",
+          "expect": { "minGroups": 1 }
+        },
+        {
+          "op": "ui",
+          "action": "expandExplorer",
+          "type": "TABLE",
+          "minObjects": 1,
+          "expect": { "objectMin": 1 }
+        }
+      ]
+    },
+    {
+      "id": "ui-query-edit-cell",
+      "description": "Executa SELECT ... FOR UPDATE no editor Monaco, edita uma célula no grid e confirma o valor e o chip de transação.",
+      "cleanup": [
+        "begin execute immediate 'drop table qc_e2e_ui purge'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "create table qc_e2e_ui (id number primary key, txt varchar2(40), clob_data clob)",
+          "expect": { "ok": true, "outcomeKind": "ddl" }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_ui (id, txt, clob_data) values (1, 'antes', to_clob(q'[UI_LOB_OK]'))",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "commit",
+          "expect": { "ok": true, "pendingTx": false }
+        },
+        {
+          "op": "ui",
+          "action": "connect"
+        },
+        {
+          "op": "ui",
+          "action": "runSql",
+          "sql": "select id, txt from qc_e2e_ui where id = 1 for update",
+          "expect": { "editable": true, "rowCount": 1, "gridContains": ["ID", "TXT", "antes"] }
+        },
+        {
+          "op": "ui",
+          "action": "editCell",
+          "row": 0,
+          "column": "TXT",
+          "value": "editado ui",
+          "expect": { "cellText": "editado ui", "txChip": true }
+        }
+      ]
+    },
+    {
+      "id": "ui-lob-preview",
+      "description": "Abre o visualizador de CLOB pelo botão do grid e confere o preview.",
+      "cleanup": [
+        "begin execute immediate 'drop table qc_e2e_ui_lob purge'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "create table qc_e2e_ui_lob (id number primary key, clob_data clob)",
+          "expect": { "ok": true, "outcomeKind": "ddl" }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_ui_lob values (1, to_clob(q'[UI_LOB_PREVIEW_OK]'))",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "commit",
+          "expect": { "ok": true, "pendingTx": false }
+        },
+        {
+          "op": "ui",
+          "action": "connect"
+        },
+        {
+          "op": "ui",
+          "action": "runSql",
+          "sql": "select id, clob_data from qc_e2e_ui_lob where id = 1",
+          "expect": { "rowCount": 1, "gridContains": ["CLOB_DATA", "CLOB ·"] }
+        },
+        {
+          "op": "ui",
+          "action": "openLob",
+          "row": 0,
+          "column": "CLOB_DATA",
+          "textContains": "UI_LOB_PREVIEW_OK",
+          "expect": { "titleIncludes": "CLOB_DATA" }
+        }
+      ]
+    },
+    {
+      "id": "ui-debug-procedure",
+      "description": "Abre um PROCEDURE pelo menu Debug do Explorer, inicia pelo diálogo, observa o estado pausado e encerra pela toolbar.",
+      "cleanup": [
+        "begin execute immediate 'drop procedure qc_e2e_ui_proc'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_debug = true",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_optimize_level = 1",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace procedure qc_e2e_ui_proc is\n  l_value number := 1;\nbegin\n  l_value := l_value + 1;\nend qc_e2e_ui_proc;",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE" }
+        },
+        {
+          "op": "ui",
+          "action": "connect"
+        },
+        {
+          "op": "ui",
+          "action": "startDebugProcedure",
+          "name": "QC_E2E_UI_PROC",
+          "expect": { "suspended": true, "statusIncludes": "pausado" }
+        },
+        {
+          "op": "ui",
+          "action": "stopDebug",
+          "expect": { "stopped": true }
+        }
+      ]
+    }
+  ]
+}

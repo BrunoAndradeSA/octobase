@@ -1,4 +1,4 @@
-# Suíte E2E versionada (G3)
+# Suíte E2E versionada (G3 + G1)
 
 `scripts/e2e-suite.mjs` sobe o app Electron real (`dist/` + `dist-electron/`),
 usa o `window.api` do preload (renderer → preload → IPC → main → Oracle) e
@@ -13,10 +13,16 @@ adequada a execução manual ou agendada contra o Oracle de testes.
 | `fixtures/ddl.json` | `ddl` | CREATE/ALTER/COMMENT + `objectDrop`; view + drop |
 | `fixtures/compile.json` | `compile` | `oracle:compile` de procedure válida/inválida (ALL_ERRORS) e package spec/body |
 | `fixtures/debug.json` | `debug` | preflight, breakpoint, step over, variáveis, backtrace e stop/teardown |
+| `fixtures/ui.json` | `ui` | conectar + Explorer; SELECT FOR UPDATE + edição in-cell; preview de CLOB; iniciar/encerrar debug de procedure pelo Program Window |
 
 Fixtures têm `version: 1`, `domain`, `description`, `scenarios[].steps[]` e
 `cleanup[]` (SQL best-effort antes/depois do cenário). Operações suportadas:
-`sql`, `compile`, `objectDrop` e `debug`. O contrato é validado por
+`sql`, `compile`, `objectDrop`, `debug` e `ui`. Os passos `ui` usam os page
+objects em `scripts/e2e/ui-page.mjs` (seletores/gestos reais do renderer) e
+aceitam as ações `connect`, `expandExplorer`, `runSql`, `editCell`, `openLob`,
+`startDebugProcedure` e `stopDebug`, com `expect` declarativo por ação. Os
+cenários de UI recarregam o renderer ao final para isolar sessão/estado e
+entram no mesmo relatório/budgets do runner. O contrato é validado por
 `npm run test:e2e-fixtures` (roda dentro de `npm test`, sem Oracle).
 
 ## Pré-requisitos

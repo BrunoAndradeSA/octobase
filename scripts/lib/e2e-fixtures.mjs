@@ -5,8 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const FIXTURE_VERSION = 1;
-export const FIXTURE_DOMAINS = ['dml', 'ddl', 'compile', 'debug'];
-export const FIXTURE_OPS = ['sql', 'compile', 'objectDrop', 'debug'];
+export const FIXTURE_DOMAINS = ['dml', 'ddl', 'compile', 'debug', 'ui'];
+export const FIXTURE_OPS = ['sql', 'compile', 'objectDrop', 'debug', 'ui'];
+export const UI_ACTIONS = [
+  'connect',
+  'expandExplorer',
+  'runSql',
+  'editCell',
+  'openLob',
+  'startDebugProcedure',
+  'stopDebug',
+];
+
 export const DEBUG_ACTIONS = [
   'continue',
   'stepOver',
@@ -173,6 +183,18 @@ function validateScenario(scenario, issues, index) {
           validateDebugAction(action, `${sw}.actions[${actionIndex}]`, issues),
         );
       }
+    } else if (step.op === 'ui') {
+      if (!UI_ACTIONS.includes(step.action)) {
+        issues.push(`${sw}.action inválida: ${String(step.action)}`);
+      }
+      if (step.action === 'expandExplorer' && !nonEmpty(step.type)) issues.push(`${sw}.type obrigatório`);
+      if (step.action === 'runSql' && !nonEmpty(step.sql)) issues.push(`${sw}.sql obrigatório`);
+      if (step.action === 'editCell') {
+        if (!nonEmpty(step.column)) issues.push(`${sw}.column obrigatório`);
+        if (typeof step.value !== 'string') issues.push(`${sw}.value obrigatório`);
+      }
+      if (step.action === 'openLob' && !nonEmpty(step.column)) issues.push(`${sw}.column obrigatório`);
+      if (step.action === 'startDebugProcedure' && !nonEmpty(step.name)) issues.push(`${sw}.name obrigatório`);
     }
   });
 }

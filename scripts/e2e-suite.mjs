@@ -48,6 +48,7 @@ import {
   interpolate,
   buildConnectionDraft,
 } from './lib/e2e-fixtures.mjs';
+import { UiPage, runUiStep } from './e2e/ui-page.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -629,16 +630,20 @@ async function runStep(cdp, step, ctx) {
   if (step.op === 'compile') return runCompileStep(cdp, step, ctx);
   if (step.op === 'objectDrop') return runObjectDropStep(cdp, step, ctx);
   if (step.op === 'debug') return runDebugStep(cdp, step, ctx);
+  if (step.op === 'ui') {
+    if (!ctx.uiPage) ctx.uiPage = new UiPage(cdp);
+    return runUiStep(ctx.uiPage, step, ctx.vars, interpolate);
+  }
   throw new Error(`operação desconhecida: ${step.op}`);
 }
 
-async function runScenario(cdp, scenario, domain, connectionId) {
+async function runScenario(cdp, scenario, domain, connectionId, connectionName) {
   const startedAt = Date.now();
   const stepsReport = [];
   let sessionId = null;
   let vars = null;
   let failure = null;
-  const ctx = { connectionId, scenarioId: scenario.id, sessionId, vars, activeDebug: null };
+  const ctx = { connectionId, connectionName, scenarioId: scenario.id, sessionId, vars, activeDebug: null, uiPage: null };
   try {
     const opened = await cdp.evaluate(`window.api.connectionsOpen(${jsonArg({ id: connectionId })})`);
     if (!opened || opened.status !== 'connected' || !opened.sessionId) {
@@ -652,6 +657,7 @@ async function runScenario(cdp, scenario, domain, connectionId) {
     vars = {
       owner,
       connection: opened.connectionId ?? connectionId,
+      connectionName: String(connectionName ?? ''),
       sessionId,
     };
     ctx.sessionId = sessionId;
@@ -694,6 +700,13 @@ async function runScenario(cdp, scenario, domain, connectionId) {
         /* best-effort */
       }
     }
+    if (ctx.uiPage) {
+      try {
+        await ctx.uiPage.stopDebug();
+      } catch {
+        /* debug de UI já encerrado ou nunca iniciado */
+      }
+    }
     if (sessionId) {
       if (vars) await runCleanup(cdp, sessionId, scenario.cleanup, vars);
       try {
@@ -705,6 +718,20 @@ async function runScenario(cdp, scenario, domain, connectionId) {
         await cdp.evaluate(`window.api.connectionsCloseSessions(${jsonArg(connectionId)}, { force: true })`);
       } catch {
         /* limpeza best-effort de metadata/cursores residuais */
+      }
+    }
+    if (domain === 'ui') {
+      try {
+        await cdp.evaluate(`(() => { window.__e2eUiReload = true; location.reload(); return true; })()`);
+        await waitFor(
+          () =>
+            cdp.evaluate(
+              `typeof window.__e2eUiReload === 'undefined' && document.readyState === 'complete' && typeof window.api === 'object'`,
+            ),
+          30000,
+        );
+      } catch {
+        /* reload de isolamento é best-effort */
       }
     }
   }
@@ -796,7 +823,7 @@ async function main() {
     );
     for (const fixture of selected) {
       for (const scenario of fixture.scenarios) {
-        const result = await runScenario(cdp, scenario, fixture.domain, resolved.id);
+        const result = await runScenario(cdp, scenario, fixture.domain, resolved.id, resolved.name);
         results.push(result);
         if (result.status === 'pass') {
           console.log(`[PASS] ${fixture.domain}/${scenario.id} (${result.durationMs} ms)`);

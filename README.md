@@ -221,7 +221,7 @@ npm run smoke:debug
 # Smokes E2E do renderer (CDP + app real + Oracle salvo); em Linux headless:
 xvfb-run -a npm run test:g1-ui
 xvfb-run -a npm run test:g3-ui
-# Suíte E2E versionada (DML/DDL/compile/debug) + relatório JSON:
+# Suíte E2E versionada (DML/DDL/compile/debug/UI) + relatório JSON:
 xvfb-run -a npm run test:e2e -- --report .tmp/e2e/report.json
 ```
 
@@ -241,7 +241,7 @@ orçamentos contínuos de boot/consulta/página/sort expostos em
 orçamentos centralizados em `PERF_BUDGETS`).
 
 O `test:e2e` executa a suíte E2E estruturada com fixtures versionadas em
-`scripts/e2e/fixtures/` (DML, DDL, compile e debug) contra o Oracle de testes,
+`scripts/e2e/fixtures/` (DML, DDL, compile, debug e UI com page objects) contra o Oracle de testes,
 gera relatório JSON (padrão `.tmp/e2e/report.json`) e aceita `--domain`,
 `--scenario`, `--connection`, `--port` e `--report`. Sem perfil salvo, use
 `OCTOBASE_E2E_USER`/`OCTOBASE_E2E_PASSWORD`/`OCTOBASE_E2E_CONNECT`; detalhes de
