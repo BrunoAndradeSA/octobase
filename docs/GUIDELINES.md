@@ -427,3 +427,23 @@ motivo aqui.
   (que exercitam o caminho real renderer→preload→IPC→Oracle). A regra passa a
   valer para código novo: nenhum módulo entra sem um teste que prove o
   comportamento esperado.
+- **2026-12-16 — Debugger: correção de bind NUMBER e E2E de stepping/retorno:**
+  (bug) o bind de parâmetro NUMBER IN/IN OUT no `buildTargetCall` enviava o
+  valor como texto (para preservar os 38 dígitos) com `type: oracledb.NUMBER`;
+  o oracledb ≥ 6 rejeita `type: NUMBER` com valor string (`NJS-011: bind value
+  and type mismatch`), derrubando o Start de qualquer subprograma com parâmetro
+  numérico. O bind passou a ser `type: oracledb.STRING` (com `maxSize` 128 no
+  IN OUT), deixando o Oracle converter implicitamente no parâmetro NUMBER —
+  mantém a precisão e o retorno/OUT inalterados. `test:debug-session` foi
+  atualizado para o novo shape. (teste) a suíte E2E de debug ganhou
+  `debug-step-into-out` (Step Into entra na filha com `reason_enter`=6 e Step
+  Out volta ao chamador com `reason_finish`=8) e `debug-function-return-out`
+  (FUNCTION com IN NUMBER, inspeção de parâmetro e `returnValue`), cobrindo os
+  comandos de stepping e o retorno de função ponta a ponta. O runner
+  `scripts/e2e-suite.mjs` agora resolve `returnType`/subprograma via
+  `debug:params` para FUNCTION/PACKAGE, aceita marcador de breakpoint em outro
+  objeto (`sourceName`/`sourceOwner`/`sourceType`) e valida `returnValue`/
+  `outValues` nas ações de continue/step. (performance) `test:sql-perf`
+  adiciona regressão de complexidade (splitter de script 20k, tokenizer 50k
+  colunas e backtrace 50k frames) com orçamento folgado de 2s para pegar
+  regressões O(n²). Nenhuma mudança de comportamento fora do bind de debug.

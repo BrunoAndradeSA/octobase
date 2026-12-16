@@ -421,12 +421,29 @@ async function runDebugStep(cdp, step, ctx) {
   if (!lines.length || !String(source ?? '').trim()) {
     throw new Error(`fonte de ${owner}.${name} (${type}) não encontrada em ALL_SOURCE`);
   }
-  const breakpoints = (step.breakpoints ?? []).map(bp => ({
-    namespace: bp.namespace ?? 1,
-    name: interpolate(bp.name ?? name, ctx.vars),
-    owner: interpolate(bp.owner ?? owner, ctx.vars),
-    line: bp.line ?? lineOfMarker(lines, bp.marker),
-  }));
+  /* Breakpoints por marcador de linha: o marcador pode viver em OUTRO objeto
+     (ex.: corpo de um filho no Step Into). `sourceOwner`/`sourceName`/
+     `sourceType` apontam o objeto cujo ALL_SOURCE contém o marcador; sem eles,
+     usa o objeto do step. `line` explícito dispensa o marcador. */
+  const breakpoints = [];
+  for (const bp of step.breakpoints ?? []) {
+    let line = bp.line;
+    if (line == null && bp.marker) {
+      const sourceOwner = interpolate(bp.sourceOwner ?? bp.owner ?? owner, ctx.vars);
+      const sourceName = interpolate(bp.sourceName ?? bp.name ?? name, ctx.vars);
+      const sourceType = interpolate(bp.sourceType ?? bp.type ?? type, ctx.vars);
+      const bpSource = await cdp.evaluate(
+        `window.api.source(${jsonArg(ctx.sessionId)}, ${jsonArg(sourceOwner)}, ${jsonArg(sourceName)}, ${jsonArg(sourceType)})`,
+      );
+      line = lineOfMarker(String(bpSource ?? '').split(/\r?\n/), bp.marker);
+    }
+    breakpoints.push({
+      namespace: bp.namespace ?? 1,
+      name: interpolate(bp.name ?? name, ctx.vars),
+      owner: interpolate(bp.owner ?? owner, ctx.vars),
+      line,
+    });
+  }
   const expect = step.expect ?? {};
   const preflight = await cdp.evaluate(`window.api.debugPreflight(${jsonArg({
     connectionId: ctx.connectionId,
@@ -445,12 +462,41 @@ async function runDebugStep(cdp, step, ctx) {
     throw new Error(`debug:preflight falhou: ${safeText(preflight?.message ?? 'sem detalhe', 200)}`);
   }
 
+  /* FUNCTION precisa do tipo de retorno (posição 0 de ALL_ARGUMENTS); resolve
+     via debug:params, igual ao diálogo do renderer. PACKAGE também resolve o
+     subprograma/overload quando o step pede um. */
+  let returnType = step.returnType ?? null;
+  let subprogram = step.subprogram ?? null;
+  let overload = step.overload ?? null;
+  const needParams = (type === 'FUNCTION' && returnType == null) || step.subprogram;
+  if (needParams) {
+    const params = await cdp.evaluate(`window.api.debugParams(${jsonArg({
+      connectionId: ctx.connectionId,
+      sessionId: ctx.sessionId,
+      owner,
+      name,
+      type,
+      subprogram,
+      overload,
+    })})`);
+    if (params && params.ok === false) {
+      throw new Error(
+        `debug:params falhou: ${params?.code ?? ''} ${safeText(params?.message ?? 'sem detalhe', 200)}`,
+      );
+    }
+    if (params && typeof params.returnType === 'string') returnType = params.returnType;
+    if (params && params.overload != null) overload = params.overload;
+  }
+
   const start = await cdp.evaluate(`window.api.debugStart(${jsonArg({
     tabId: `e2e-${ctx.scenarioId}`,
     connectionId: ctx.connectionId,
     owner,
     name,
     type,
+    returnType,
+    subprogram,
+    overload,
     values: step.values ?? [],
     breakpoints,
   })})`);
@@ -503,6 +549,37 @@ async function runDebugStep(cdp, step, ctx) {
             expectedLine,
           );
         }
+        if (Object.prototype.hasOwnProperty.call(actionExpect, 'returnValue')) {
+          const expected = actionExpect.returnValue;
+          const actual = result?.returnValue ?? null;
+          const ok =
+            typeof expected === 'number' && actual != null
+              ? Number(actual) === expected
+              : isDeepStrictEqual(actual, expected);
+          if (!ok) {
+            throw new Error(
+              `${action.action}.returnValue: esperado ${jsonArg(expected)}; recebido ${jsonArg(actual)}`,
+            );
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(actionExpect, 'outValues')) {
+          const actual = (result?.outValues ?? []).map(v => [String(v?.name ?? ''), v?.value ?? null]);
+          const expected = actionExpect.outValues.map(([n, v]) => [String(n), v]);
+          for (const [i, pair] of expected.entries()) {
+            const actualPair = actual.find(([name]) => name === pair[0]);
+            if (!actualPair) {
+              throw new Error(`${action.action}.outValues: saída ${pair[0]} ausente em ${jsonArg(actual)}`);
+            }
+            const a = actualPair[1];
+            const e = pair[1];
+            const ok = typeof e === 'number' && a != null ? Number(a) === e : isDeepStrictEqual(a, e);
+            if (!ok) {
+              throw new Error(
+                `${action.action}.outValues[${i}] ${pair[0]}: esperado ${jsonArg(e)}; recebido ${jsonArg(a)}`,
+              );
+            }
+          }
+        }
         actionsEvidence.push({
           action: action.action,
           reason: result?.reason ?? null,
@@ -510,6 +587,8 @@ async function runDebugStep(cdp, step, ctx) {
           unit: result?.unit ?? null,
           line: result?.line ?? null,
           ended: Boolean(result?.ended),
+          ...(result?.returnValue !== undefined ? { returnValue: result.returnValue } : {}),
+          ...(result?.outValues?.length ? { outValues: result.outValues } : {}),
         });
       } else if (action.action === 'variables') {
         const names = action.names ?? [];

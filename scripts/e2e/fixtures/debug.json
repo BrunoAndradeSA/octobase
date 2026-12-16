@@ -1,7 +1,7 @@
 {
   "version": 1,
   "domain": "debug",
-  "description": "Debug PL/SQL de ponta a ponta via IPC do app: preflight, breakpoint, step, variáveis, backtrace e teardown.",
+  "description": "Debug PL/SQL de ponta a ponta via IPC do app: preflight, breakpoint, step over/into/out, variáveis, backtrace, retorno/OUT e teardown.",
   "scenarios": [
     {
       "id": "debug-procedure-breakpoint-step",
@@ -13,24 +13,36 @@
         {
           "op": "sql",
           "sql": "alter session set plsql_debug = true",
-          "expect": { "ok": true }
+          "expect": {
+            "ok": true
+          }
         },
         {
           "op": "sql",
           "sql": "alter session set plsql_optimize_level = 1",
-          "expect": { "ok": true }
+          "expect": {
+            "ok": true
+          }
         },
         {
           "op": "sql",
           "sql": "create or replace procedure qc_e2e_debug_proc is\n  l_value number := 7;\nbegin\n  l_value := l_value + 1; -- E2E_DEBUG_BREAK\n  l_value := l_value * 2; -- E2E_DEBUG_AFTER\nend qc_e2e_debug_proc;",
-          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE" }
+          "expect": {
+            "ok": true,
+            "outcomeKind": "ddl",
+            "outcomeVerb": "CREATE"
+          }
         },
         {
           "op": "debug",
           "owner": "{{owner}}",
           "name": "QC_E2E_DEBUG_PROC",
           "type": "PROCEDURE",
-          "breakpoints": [{ "marker": "E2E_DEBUG_BREAK" }],
+          "breakpoints": [
+            {
+              "marker": "E2E_DEBUG_BREAK"
+            }
+          ],
           "actions": [
             {
               "action": "continue",
@@ -52,16 +64,226 @@
             },
             {
               "action": "variables",
-              "names": ["L_VALUE"],
-              "expect": { "values": { "L_VALUE": "8" }, "statuses": { "L_VALUE": "success" } }
+              "names": [
+                "L_VALUE"
+              ],
+              "expect": {
+                "values": {
+                  "L_VALUE": "8"
+                },
+                "statuses": {
+                  "L_VALUE": "success"
+                }
+              }
             },
             {
               "action": "backtrace",
-              "expect": { "frameIncludes": "QC_E2E_DEBUG_PROC" }
+              "expect": {
+                "frameIncludes": "QC_E2E_DEBUG_PROC"
+              }
             },
             {
               "action": "continue",
-              "expect": { "ended": true }
+              "expect": {
+                "ended": true
+              }
+            }
+          ],
+          "expect": {
+            "preflightOk": true,
+            "preflightDebugInfo": "yes",
+            "stopOk": true,
+            "stopTargetClosed": true,
+            "stopSupervisorClosed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "debug-step-into-out",
+      "description": "Step Into entra na procedure filha (reason_enter) e Step Out volta ao chamador na linha seguinte (reason_finish).",
+      "cleanup": [
+        "begin execute immediate 'drop procedure qc_e2e_debug_caller'; exception when others then null; end;",
+        "begin execute immediate 'drop procedure qc_e2e_debug_child'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_debug = true",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_optimize_level = 1",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace procedure qc_e2e_debug_child is\n  l number := 1;\nbegin\n  l := l + 1; -- E2E_CHILD\nend qc_e2e_debug_child;",
+          "expect": {
+            "ok": true,
+            "outcomeKind": "ddl",
+            "outcomeVerb": "CREATE"
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace procedure qc_e2e_debug_caller is\nbegin\n  qc_e2e_debug_child; -- E2E_CALL\n  null; -- E2E_AFTER\nend qc_e2e_debug_caller;",
+          "expect": {
+            "ok": true,
+            "outcomeKind": "ddl",
+            "outcomeVerb": "CREATE"
+          }
+        },
+        {
+          "op": "debug",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_DEBUG_CALLER",
+          "type": "PROCEDURE",
+          "breakpoints": [
+            {
+              "marker": "E2E_CALL"
+            },
+            {
+              "marker": "E2E_CHILD",
+              "name": "QC_E2E_DEBUG_CHILD",
+              "namespace": 1
+            }
+          ],
+          "actions": [
+            {
+              "action": "continue",
+              "expect": {
+                "reason": 3,
+                "reasonName": "reason_breakpoint",
+                "unit": "QC_E2E_DEBUG_CALLER",
+                "lineMarker": "E2E_CALL"
+              }
+            },
+            {
+              "action": "stepInto",
+              "expect": {
+                "reason": 6,
+                "reasonName": "reason_enter",
+                "unit": "QC_E2E_DEBUG_CHILD"
+              }
+            },
+            {
+              "action": "continue",
+              "expect": {
+                "reason": 3,
+                "reasonName": "reason_breakpoint",
+                "unit": "QC_E2E_DEBUG_CHILD"
+              }
+            },
+            {
+              "action": "stepOut",
+              "expect": {
+                "reason": 8,
+                "reasonName": "reason_finish",
+                "unit": "QC_E2E_DEBUG_CALLER",
+                "lineMarker": "E2E_AFTER"
+              }
+            },
+            {
+              "action": "continue",
+              "expect": {
+                "ended": true
+              }
+            }
+          ],
+          "expect": {
+            "preflightOk": true,
+            "preflightDebugInfo": "yes",
+            "stopOk": true,
+            "stopTargetClosed": true,
+            "stopSupervisorClosed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "debug-function-return-out",
+      "description": "FUNCTION: para no breakpoint do corpo, inspeciona o IN e termina devolvendo o returnValue.",
+      "cleanup": [
+        "begin execute immediate 'drop function qc_e2e_debug_fn'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_debug = true",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_optimize_level = 1",
+          "expect": {
+            "ok": true
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace function qc_e2e_debug_fn(p_in in number) return number is\nbegin\n  return p_in * 3; -- E2E_FN_RETURN\nend qc_e2e_debug_fn;",
+          "expect": {
+            "ok": true,
+            "outcomeKind": "ddl",
+            "outcomeVerb": "CREATE"
+          }
+        },
+        {
+          "op": "debug",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_DEBUG_FN",
+          "type": "FUNCTION",
+          "values": [
+            {
+              "name": "P_IN",
+              "dataType": "NUMBER",
+              "mode": "IN",
+              "value": "4"
+            }
+          ],
+          "breakpoints": [
+            {
+              "marker": "E2E_FN_RETURN"
+            }
+          ],
+          "actions": [
+            {
+              "action": "continue",
+              "expect": {
+                "reason": 3,
+                "reasonName": "reason_breakpoint",
+                "unit": "QC_E2E_DEBUG_FN",
+                "lineMarker": "E2E_FN_RETURN"
+              }
+            },
+            {
+              "action": "variables",
+              "names": [
+                "P_IN"
+              ],
+              "expect": {
+                "values": {
+                  "P_IN": "4"
+                },
+                "statuses": {
+                  "P_IN": "success"
+                }
+              }
+            },
+            {
+              "action": "continue",
+              "expect": {
+                "ended": true,
+                "returnValue": 12
+              }
             }
           ],
           "expect": {

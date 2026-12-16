@@ -90,6 +90,7 @@ const scripts = [
   'test:number-fetchers',
   'test:object-catalog',
   'test:ipc-registry',
+  'test:sql-perf',
   'test:monaco-lazy',
   'test:e2e-fixtures',
   /* test:oracle-client depende do Instant Client/libaio da máquina; fica

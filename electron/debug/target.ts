@@ -310,6 +310,13 @@ function buildArgument(
   if (dir !== oracledb.BIND_OUT) {
     const { value } = valueFor(spec.dataType, spec.value, label);
     bind.val = value;
+    /* NUMBER viaja como texto para preservar os 38 dígitos; o driver rejeita
+       `type: NUMBER` com valor string (NJS-011). Bind como STRING e o Oracle
+       converte implicitamente no parâmetro NUMBER. */
+    if (isNumeric(base) && typeof value === 'string') {
+      bind.type = oracledb.STRING;
+      if (dir === oracledb.BIND_INOUT) bind.maxSize = 128;
+    }
   }
 
   return { bind, expression: `:${bindName}` };

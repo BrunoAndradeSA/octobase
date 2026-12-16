@@ -63,6 +63,25 @@ async function main() {
     assert.ok(debugStep.actions.some(action => action.action === 'backtrace'));
   });
 
+  test('fixture de debug cobre stepInto/stepOut e retorno/OUT de function', () => {
+    const debug = loadFixtures(fixturesDir).find(fixture => fixture.domain === 'debug');
+    const actions = new Set(
+      debug.scenarios.flatMap(scenario =>
+        scenario.steps.filter(s => s.op === 'debug').flatMap(s => s.actions.map(a => a.action)),
+      ),
+    );
+    assert.ok(actions.has('stepInto'), 'stepInto ausente no fixture de debug');
+    assert.ok(actions.has('stepOut'), 'stepOut ausente no fixture de debug');
+
+    const fnScenario = debug.scenarios.find(s => s.id === 'debug-function-return-out');
+    assert.ok(fnScenario, 'cenário debug-function-return-out ausente');
+    const fnStep = fnScenario.steps.find(s => s.op === 'debug');
+    assert.ok(fnStep.type === 'FUNCTION');
+    const finalContinue = fnStep.actions.find(a => a.action === 'continue' && a.expect?.returnValue !== undefined);
+    assert.ok(finalContinue, 'continue final sem returnValue');
+    assert.strictEqual(finalContinue.expect.returnValue, 12);
+  });
+
   test('fixture de UI cobre conectar, Explorer, célula, LOB e debug via UI', () => {
     const ui = loadFixtures(fixturesDir).find(fixture => fixture.domain === 'ui');
     const actions = new Set(ui.scenarios.flatMap(scenario => scenario.steps.filter(s => s.op === 'ui').map(s => s.action)));

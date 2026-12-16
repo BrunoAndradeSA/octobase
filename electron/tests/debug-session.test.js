@@ -677,7 +677,7 @@ test('target monta procedure standalone com citação e binds tipados', () => {
     'begin "QC_DEBUG_TEST"."DBG_POC_PROC"(:p1, :p2); end;',
   );
   assert.strictEqual(call.binds.p1.dir, oracledb.BIND_IN);
-  assert.strictEqual(call.binds.p1.type, oracledb.NUMBER);
+  assert.strictEqual(call.binds.p1.type, oracledb.STRING);
   assert.strictEqual(call.binds.p1.val, '7');
   assert.strictEqual(call.binds.p2.type, oracledb.STRING);
   assert.strictEqual(call.binds.p2.maxSize, 32767);
@@ -693,7 +693,9 @@ test('NUMBER grande vira string para não perder precisão no bind', () => {
       { name: 'P_ID', dataType: 'NUMBER', mode: 'IN', value: '12345678901234567890' },
     ],
   });
-  assert.strictEqual(call.binds.p1.type, oracledb.NUMBER);
+  /* O valor numérico viaja como texto (38 dígitos); o bind é STRING para o
+     driver não rejeitar `type: NUMBER` com string (NJS-011). */
+  assert.strictEqual(call.binds.p1.type, oracledb.STRING);
   assert.strictEqual(call.binds.p1.val, '12345678901234567890');
 });
 
@@ -827,6 +829,8 @@ test('target distingue BIND_OUT e BIND_INOUT pelo valor inicial', () => {
   assert.strictEqual(call.binds.p1.dir, oracledb.BIND_OUT);
   assert.ok(!('val' in call.binds.p1));
   assert.strictEqual(call.binds.p2.dir, oracledb.BIND_INOUT);
+  assert.strictEqual(call.binds.p2.type, oracledb.STRING);
+  assert.strictEqual(call.binds.p2.maxSize, 128);
   assert.strictEqual(call.binds.p2.val, '2');
 });
 
