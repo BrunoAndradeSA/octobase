@@ -1,9 +1,15 @@
 /* Documento SQL por aba: edição, commit throttled no Monaco, abrir/salvar
    arquivo e descarte no fechamento. Extraído do App.tsx no G1 como hook. */
 import { useCallback, useEffect, useRef } from 'react';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { MutableRefObject } from 'react';
 import type { OnMount } from '@monaco-editor/react';
-import type { PatchTab, SessionTab } from '../app/types';
+import type {
+  PatchTab,
+  Ref,
+  SetState,
+  StatusDeps,
+  TabRefs,
+} from '../app/types';
 import {
   sqlFileNameFromPath,
   type SqlFileRef,
@@ -11,16 +17,13 @@ import {
 import { createSqlCommitScheduler, type SqlCommitScheduler } from './sqlCommit';
 import { api } from '../app/helpers';
 
-export interface SqlDocumentsDeps {
-  activeTabIdRef: { current: string | null };
-  tabsRef: { current: SessionTab[] };
-  draftSqlRef: { current: string };
+export interface SqlDocumentsDeps
+  extends TabRefs,
+    Pick<StatusDeps, 'okFor' | 'failFor' | 'info'> {
+  draftSqlRef: Ref<string>;
   sqlEditorRef: MutableRefObject<Parameters<OnMount>[0] | null>;
   patchTab: PatchTab;
-  setDraftSql: Dispatch<SetStateAction<string>>;
-  okFor: (id: string, text: string) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
-  info: (text: string) => void;
+  setDraftSql: SetState<string>;
 }
 
 export function useSqlDocuments(deps: SqlDocumentsDeps) {

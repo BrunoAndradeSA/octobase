@@ -1,9 +1,8 @@
 /* Controlador do debug PL/SQL: breakpoints, diálogo de parâmetros, Start/
    Continue/Step/Stop, OER, watches e código externo. Extraído do App.tsx no
    G1; recebe estado/callbacks do App por injeção. */
-import type { Dispatch, SetStateAction } from 'react';
 import type {
-  ConfirmState,
+  ConfirmSetters,
   DebugDialogState,
   DebugExternalState,
   DebugExternalTarget,
@@ -12,8 +11,11 @@ import type {
   DebugStopPayload,
   DebugSubprogramDescriptor,
   PatchTab,
-  PwPromptState,
-  SessionTab,
+  PwSetters,
+  Ref,
+  SetState,
+  StatusDeps,
+  TabRefs,
 } from '../app/types';
 import type { DebugCommandId } from './commands';
 import type { DebugFrame } from '../../electron/debug/debugModel';
@@ -37,30 +39,28 @@ import {
 import { programHasDirtyUnits } from '../services/programDocument';
 import { api, formatDebugReturn, ipcMessage, withUiTimeout } from '../app/helpers';
 
-export interface DebugDeps {
-  tabsRef: { current: SessionTab[] };
+export interface DebugDeps
+  extends Pick<TabRefs, 'tabsRef'>,
+    Pick<StatusDeps, 'infoFor' | 'failFor'>,
+    PwSetters,
+    Pick<ConfirmSetters, 'setConfirm'> {
   patchTab: PatchTab;
   debugDialog: DebugDialogState | null;
   skipExternal: boolean;
   compileDebugDeps: boolean;
-  programCursorLineRef: { current: number };
-  debugStartSeqRef: { current: Record<string, number> };
-  debugOpSeqRef: { current: Record<string, number> };
-  debugDependencyWarningRef: { current: Record<string, string> };
-  debugPrecompileRef: { current: Record<string, Promise<boolean> | undefined> };
-  debugDepsCacheRef: { current: Record<string, { key: string; at: number }> };
+  programCursorLineRef: Ref<number>;
+  debugStartSeqRef: Ref<Record<string, number>>;
+  debugOpSeqRef: Ref<Record<string, number>>;
+  debugDependencyWarningRef: Ref<Record<string, string>>;
+  debugPrecompileRef: Ref<Record<string, Promise<boolean> | undefined>>;
+  debugDepsCacheRef: Ref<Record<string, { key: string; at: number }>>;
   prefs: Preferences;
   setPrefs: (next: Preferences) => void;
   compileProgram: (tabId: string, opts?: { forDebug?: boolean }) => Promise<boolean>;
   flushProgramCommit: () => void;
-  infoFor: (id: string, text: string) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
-  setDebugDialog: Dispatch<SetStateAction<DebugDialogState | null>>;
-  setDebugExternal: Dispatch<SetStateAction<DebugExternalState | null>>;
-  setSkipExternal: Dispatch<SetStateAction<boolean>>;
-  setConfirm: Dispatch<SetStateAction<ConfirmState | null>>;
-  setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
-  setPwError: Dispatch<SetStateAction<string | null>>;
+  setDebugDialog: SetState<DebugDialogState | null>;
+  setDebugExternal: SetState<DebugExternalState | null>;
+  setSkipExternal: SetState<boolean>;
 }
 
 export function createDebugController(deps: DebugDeps) {

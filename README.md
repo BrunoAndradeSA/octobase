@@ -218,13 +218,18 @@ Testes que dependem de banco ou de uma janela Electron são opt-in, por exemplo:
 npm run test:view-model:live
 npm run smoke:thick
 npm run smoke:debug
-# Smoke E2E do renderer (CDP + app real + Oracle salvo); em Linux headless:
+# Smokes E2E do renderer (CDP + app real + Oracle salvo); em Linux headless:
 xvfb-run -a npm run test:g1-ui
+xvfb-run -a npm run test:g3-ui
 ```
 
 O `test:g1-ui` conecta na conexão salva (padrão `Oracle Docker`), expande a
 lista do Explorer, executa um `SELECT` pela UI e confere o grid; aceita
 `OCTOBASE_G1_UI_CONNECTION`, `OCTOBASE_G1_UI_SQL` e `OCTOBASE_G1_UI_EXPECT`.
+O `test:g3-ui` cobre paginação de 10k linhas com orçamento por página
+(`OCTOBASE_G3_UI_PAGES` configurável; 50 = 10k linhas), ordenação local em 3
+estados, DBMS_OUTPUT, DDL com refresh do Explorer, transação por aba com
+diálogo de confirmação de Commit/Rollback e Command Window.
 
 O CI em `.github/workflows/ci.yml` executa `npm ci`, typecheck, lint e a regressão
 unitária em cada push e pull request.

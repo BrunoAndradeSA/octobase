@@ -2,7 +2,7 @@
    sessão e invalidação por geração. Extraído do App.tsx no G1; os refs de cache
    continuam no App para preservar a identidade entre renders. */
 import { useCallback, useEffect } from 'react';
-import type { MutableRefObject } from 'react';
+import type { Ref } from '../app/types';
 import { api } from '../app/helpers';
 import type { NavigationObject, ObjectDecor } from './objectNavigation';
 import type { CompletionColumn, CompletionColumnsLoader } from './columnCompletion';
@@ -13,18 +13,18 @@ import type {
 
 export interface CompletionDeps {
   activeTabId: string | null;
-  activeTabIdRef: { current: string | null };
-  objectDecorRef: MutableRefObject<ObjectDecor | null>;
-  completionCacheRef: MutableRefObject<{ key: string; items: NavigationObject[] } | null>;
-  completionPromiseRef: MutableRefObject<Promise<NavigationObject[]> | null>;
-  completionGenRef: MutableRefObject<number>;
-  completionLoaderRef: MutableRefObject<() => Promise<NavigationObject[]>>;
-  columnCacheRef: MutableRefObject<Map<string, CompletionColumn[]>>;
-  columnPromiseRef: MutableRefObject<Map<string, Promise<CompletionColumn[]>>>;
-  columnLoaderRef: MutableRefObject<CompletionColumnsLoader>;
-  packageCacheRef: MutableRefObject<Map<string, CompletionPackageMember[]>>;
-  packagePromiseRef: MutableRefObject<Map<string, Promise<CompletionPackageMember[]>>>;
-  packageLoaderRef: MutableRefObject<CompletionPackageMembersLoader>;
+  activeTabIdRef: Ref<string | null>;
+  objectDecorRef: Ref<ObjectDecor | null>;
+  completionCacheRef: Ref<{ key: string; items: NavigationObject[] } | null>;
+  completionPromiseRef: Ref<Promise<NavigationObject[]> | null>;
+  completionGenRef: Ref<number>;
+  completionLoaderRef: Ref<() => Promise<NavigationObject[]>>;
+  columnCacheRef: Ref<Map<string, CompletionColumn[]>>;
+  columnPromiseRef: Ref<Map<string, Promise<CompletionColumn[]>>>;
+  columnLoaderRef: Ref<CompletionColumnsLoader>;
+  packageCacheRef: Ref<Map<string, CompletionPackageMember[]>>;
+  packagePromiseRef: Ref<Map<string, Promise<CompletionPackageMember[]>>>;
+  packageLoaderRef: Ref<CompletionPackageMembersLoader>;
 }
 
 export function useCompletion(deps: CompletionDeps) {

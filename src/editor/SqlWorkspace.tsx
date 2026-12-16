@@ -4,7 +4,8 @@
    como refs/trampolines. O onMount registra os providers do Code Assistant
    (mesmo comportamento de antes) e usa monacoRuntime compartilhado. */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import Editor, { type OnMount } from '@monaco-editor/react';
+import { type OnMount } from '@monaco-editor/react';
+import { MonacoEditor } from './MonacoEditor';
 import { EditorSkeleton } from '../ui/Skeletons';
 import { monacoRuntime } from '../editor/monacoRuntime';
 import { renderProbe } from '../debug/renderMetrics';
@@ -319,7 +320,7 @@ function SqlWorkspaceInner({
           </div>
         )}
         <div className="panel__body panel__body--editor">
-          <Editor
+          <MonacoEditor
             height="100%"
             language={PLSQL_LANG}
             theme={monacoTheme}

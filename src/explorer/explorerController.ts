@@ -1,17 +1,21 @@
 /* Controlador do Explorer: listagens, contagens, busca, detalhe e ações de
    objeto. Extraído do App.tsx no G1; recebe os callbacks/estado do App por
    injeção e devolve os handlers estáveis por render. */
-import type { Dispatch, SetStateAction } from 'react';
 import type {
-  ConfirmState,
+  ConfirmSetters,
   DropCascadeMode,
   ObjectDetails,
   ObjectPanel,
   ObjectRow,
   ObjMenuState,
   PatchTab,
-  PwPromptState,
+  PwSetters,
+  Ref,
+  SetState,
   SourceEditTarget,
+  StatusDeps,
+  TabRefs,
+  TabStoreSetters,
 } from '../app/types';
 import type { CompileError, ProgramUnit } from '../services/programDocument';
 import { normalizeCompileErrors } from '../services/programDocument';
@@ -42,10 +46,12 @@ import type { ObjectTarget } from '../editor/objectNavigation';
 import { isCurrentSequence, pendingAfter } from '../results/viewPreload';
 import type { ViewJoinGraphSection } from '../diagram/types';
 
-export interface ExplorerDeps {
-  activeTabIdRef: { current: string | null };
-  tabsRef: { current: import('../app/types').SessionTab[] };
-  setTabs: (next: import('../app/types').SessionTab[] | ((prev: import('../app/types').SessionTab[]) => import('../app/types').SessionTab[])) => void;
+export interface ExplorerDeps
+  extends TabRefs,
+    Pick<TabStoreSetters, 'setTabs'>,
+    Pick<StatusDeps, 'okFor' | 'infoFor' | 'failFor'>,
+    ConfirmSetters,
+    PwSetters {
   patchTab: PatchTab;
   patchExplorerObjectStatus: (
     connectionId: string,
@@ -61,19 +67,12 @@ export interface ExplorerDeps {
     outcome?: { text?: string; errors?: CompileError[]; errorsAt?: number | null },
   ) => void;
   createSourceTab: (target: SourceEditTarget, password?: string) => Promise<void>;
-  okFor: (id: string, text: string) => void;
-  infoFor: (id: string, text: string) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
   clearCompletionCache: () => void;
-  listSeqRef: { current: Record<string, number> };
-  detailSeqRef: { current: Record<string, number> };
-  ddlEpochRef: { current: Record<string, number> };
-  setExplorerBulk: Dispatch<SetStateAction<boolean>>;
-  setObjMenu: Dispatch<SetStateAction<ObjMenuState | null>>;
-  setConfirm: Dispatch<SetStateAction<ConfirmState | null>>;
-  setConfirmBusy: Dispatch<SetStateAction<boolean>>;
-  setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
-  setPwError: Dispatch<SetStateAction<string | null>>;
+  listSeqRef: Ref<Record<string, number>>;
+  detailSeqRef: Ref<Record<string, number>>;
+  ddlEpochRef: Ref<Record<string, number>>;
+  setExplorerBulk: SetState<boolean>;
+  setObjMenu: SetState<ObjMenuState | null>;
 }
 
 export function createExplorerController(deps: ExplorerDeps) {

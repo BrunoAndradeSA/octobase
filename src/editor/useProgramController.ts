@@ -2,14 +2,20 @@
    compilação, commit throttled, fechamento com transação e desconexão.
    Extraído do App.tsx no G1 como hook para preservar a ordem dos hooks. */
 import { useCallback, useEffect, useRef } from 'react';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { MutableRefObject } from 'react';
 import type {
-  ConfirmState,
+  BusyConnectionDeps,
+  ConfirmSetters,
+  GlobalStatusSetter,
   PatchTab,
-  PwPromptState,
+  PwSetters,
   SessionTab,
+  SetState,
   SourceEditTarget,
   Status,
+  StatusDeps,
+  TabRefs,
+  TabStoreSetters,
 } from '../app/types';
 import type { ProgramOrigin } from '../services/programDocument';
 import {
@@ -39,10 +45,14 @@ import { api, ipcMessage } from '../app/helpers';
 
 const DEFAULT_SQL = '';
 
-export interface ProgramDeps {
-  tabsRef: { current: SessionTab[] };
-  setTabs: (next: SessionTab[] | ((prev: SessionTab[]) => SessionTab[])) => void;
-  setActiveTabId: (id: string | null) => void;
+export interface ProgramDeps
+  extends Pick<TabRefs, 'tabsRef'>,
+    TabStoreSetters,
+    BusyConnectionDeps,
+    Pick<StatusDeps, 'infoFor' | 'fail' | 'failFor'>,
+    Pick<GlobalStatusSetter, 'setGlobalStatus'>,
+    PwSetters,
+    ConfirmSetters {
   makeSessionTab: (args: {
     sessionId: string;
     connectionId: string;
@@ -58,17 +68,7 @@ export interface ProgramDeps {
   flushSqlCommit: () => void;
   clearCompletionCache: () => void;
   patchTab: PatchTab;
-  infoFor: (id: string, text: string) => void;
-  fail: (prefix: string, e: any, tabId?: string | null) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
-  beginBusyConn: (id: string) => number;
-  endBusyConn: (op: number) => void;
-  setGlobalStatus: Dispatch<SetStateAction<Status>>;
-  setConnError: Dispatch<SetStateAction<Record<string, string>>>;
-  setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
-  setPwError: Dispatch<SetStateAction<string | null>>;
-  setConfirm: Dispatch<SetStateAction<ConfirmState | null>>;
-  setConfirmBusy: Dispatch<SetStateAction<boolean>>;
+  setConnError: SetState<Record<string, string>>;
   pendingProgramOpenRef: MutableRefObject<Map<string, { debug: boolean; origin: ProgramOrigin }>>;
   compileSeqRef: MutableRefObject<Record<string, number>>;
   debugStartSeqRef: MutableRefObject<Record<string, number>>;

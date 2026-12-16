@@ -8,9 +8,6 @@ import type { editor, languages } from 'monaco-editor';
 /* Tokenizer SQL que acompanha o monaco-editor: arquivo de dados puro, sem runtime.
    É a base da nossa linguagem — só a lista de palavras e tipos é estendida. */
 import { conf as SQL_CONF, language as SQL_TOKENS } from 'monaco-editor/esm/vs/basic-languages/sql/sql.js';
-/* Tokenizers do preview de LOB: também dados puros do pacote (sem workers). */
-import { conf as XML_CONF, language as XML_TOKENS } from 'monaco-editor/esm/vs/basic-languages/xml/xml.js';
-import { conf as HTML_CONF, language as HTML_TOKENS } from 'monaco-editor/esm/vs/basic-languages/html/html.js';
 import { allMonacoThemes } from './monacoTheme';
 
 /** Linguagem usada no editor e no painel Fonte. */
@@ -224,16 +221,28 @@ const JSON_CONF: languages.LanguageConfiguration = {
   ],
 };
 
+export type BasicLanguageTokenizer = {
+  conf: languages.LanguageConfiguration;
+  language: languages.IMonarchLanguage;
+};
+
+let lobTokenizers: { xml: BasicLanguageTokenizer; html: BasicLanguageTokenizer } | null = null;
+
+/** Recebe os tokenizers xml/html do carregador sob demanda (monacoLoader). */
+export function setLobPreviewTokenizers(xml: BasicLanguageTokenizer, html: BasicLanguageTokenizer) {
+  lobTokenizers = { xml, html };
+}
+
 let lobLanguagesRegistered = false;
 
 /** Registra xml/html/json uma única vez por página (o Monaco é singleton). */
 export function registerLobPreviewLanguages(monaco: Monaco) {
-  if (lobLanguagesRegistered) return;
+  if (lobLanguagesRegistered || !lobTokenizers) return;
   lobLanguagesRegistered = true;
 
   const defs: { id: string; conf: languages.LanguageConfiguration; tokens: languages.IMonarchLanguage }[] = [
-    { id: 'xml', conf: XML_CONF, tokens: XML_TOKENS },
-    { id: 'html', conf: HTML_CONF, tokens: HTML_TOKENS },
+    { id: 'xml', conf: lobTokenizers.xml.conf, tokens: lobTokenizers.xml.language },
+    { id: 'html', conf: lobTokenizers.html.conf, tokens: lobTokenizers.html.language },
     { id: 'json', conf: JSON_CONF, tokens: JSON_TOKENS },
   ];
   for (const { id, conf, tokens } of defs) {

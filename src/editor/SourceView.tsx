@@ -1,6 +1,7 @@
 /* Visualizador de fonte Oracle (somente leitura) com marcadores ALL_ERRORS.
    Extraído do App.tsx no G1. */
-import Editor, { type OnMount } from '@monaco-editor/react';
+import { type OnMount } from '@monaco-editor/react';
+import { MonacoEditor } from './MonacoEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompileError } from '../services/programDocument';
 import {
@@ -221,7 +222,7 @@ export function SourceView({
     <div className="source" role="region" aria-label={label}>
       <CompileErrorList errors={errors} onPick={revealAt} label={`Erros de compilação — ${label}`} />
       <div className="source__editor">
-        <Editor
+        <MonacoEditor
           height="100%"
           language={PLSQL_LANG}
           theme={monacoTheme}

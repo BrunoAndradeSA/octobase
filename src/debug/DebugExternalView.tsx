@@ -6,7 +6,8 @@
    registrado no ledger/GUIDELINES. */
 
 import { useEffect, useRef, useState } from 'react';
-import Editor, { type OnMount } from '@monaco-editor/react';
+import { type OnMount } from '@monaco-editor/react';
+import { MonacoEditor } from '../editor/MonacoEditor';
 import { Modal } from '../connections/Modal';
 import {
   PLSQL_LANG,
@@ -265,7 +266,7 @@ export function DebugExternalView({
         </span>
       </div>
       <div className="debug-external__editor">
-        <Editor
+        <MonacoEditor
           height="100%"
           language={PLSQL_LANG}
           theme={monacoTheme}

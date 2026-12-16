@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import Editor from '@monaco-editor/react';
+import { MonacoEditor } from '../editor/MonacoEditor';
 import { Modal } from '../connections/Modal';
 import {
   formatByteSize,
@@ -248,7 +248,7 @@ export function LobViewerDialog({
         />
       ) : showEditor ? (
         <div className="lob-preview__editor">
-          <Editor
+          <MonacoEditor
             height="100%"
             language={sourceLanguage}
             theme={monacoTheme}

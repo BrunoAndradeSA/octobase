@@ -2,17 +2,25 @@
    execução de scripts, páginas de resultado e Command Window. Extraído do
    App.tsx no G1 como hook para preservar a ordem dos hooks. */
 import { useCallback } from 'react';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { MutableRefObject } from 'react';
 import type {
+  BusyConnectionDeps,
   ConnectionsStore,
   DebugExternalState,
+  GlobalStatusSetter,
   JoinPopupState,
   OpenConnectionOptions,
+  OracleClientStatus,
   PatchTab,
-  PwPromptState,
+  PwSetters,
+  Ref,
   ScriptStatement,
   SessionTab,
+  SetState,
   Status,
+  StatusDeps,
+  TabRefs,
+  TabStoreSetters,
   TxConfirmState,
 } from '../app/types';
 import type { SqlHistoryEntry } from '../services/sqlHistory';
@@ -44,46 +52,39 @@ import { api, ipcMessage } from '../app/helpers';
 
 const DEFAULT_SQL = '';
 
-export interface TabsDeps {
-  activeTabIdRef: { current: string | null };
-  tabsRef: { current: SessionTab[] };
-  storeRef: { current: ConnectionsStore };
-  draftSqlRef: { current: string };
+export interface TabsDeps
+  extends TabRefs,
+    TabStoreSetters,
+    BusyConnectionDeps,
+    Pick<StatusDeps, 'info' | 'fail' | 'okFor' | 'failFor'>,
+    Pick<GlobalStatusSetter, 'setGlobalStatus'>,
+    Pick<PwSetters, 'setPwPrompt' | 'setPwError'> {
+  storeRef: Ref<ConnectionsStore>;
+  draftSqlRef: Ref<string>;
   sqlEditorRef: MutableRefObject<Parameters<import('@monaco-editor/react').OnMount>[0] | null>;
   sqlMonacoRef: MutableRefObject<Parameters<import('@monaco-editor/react').OnMount>[1] | null>;
   resultPagesInFlight: MutableRefObject<Set<string>>;
   resultRunSeqRef: MutableRefObject<number>;
-  listSeqRef: MutableRefObject<Record<string, number>>;
-  detailSeqRef: MutableRefObject<Record<string, number>>;
-  diagramSeqRef: MutableRefObject<Record<string, number>>;
-  debugStartSeqRef: MutableRefObject<Record<string, number>>;
-  debugOpSeqRef: MutableRefObject<Record<string, number>>;
-  oracleClient: import('../app/types').OracleClientStatus | null;
-  setTabs: (next: SessionTab[] | ((prev: SessionTab[]) => SessionTab[])) => void;
-  setActiveTabId: (id: string | null) => void;
-  setDraftSql: Dispatch<SetStateAction<string>>;
-  setGlobalStatus: Dispatch<SetStateAction<Status>>;
-  setConnError: Dispatch<SetStateAction<Record<string, string>>>;
-  setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
-  setPwError: Dispatch<SetStateAction<string | null>>;
-  setSqlHistory: Dispatch<SetStateAction<SqlHistoryEntry[]>>;
-  setDebugExternal: Dispatch<SetStateAction<DebugExternalState | null>>;
-  setJoinPopup: Dispatch<SetStateAction<JoinPopupState | null>>;
-  beginBusyConn: (id: string) => number;
-  endBusyConn: (op: number) => void;
+  listSeqRef: Ref<Record<string, number>>;
+  detailSeqRef: Ref<Record<string, number>>;
+  diagramSeqRef: Ref<Record<string, number>>;
+  debugStartSeqRef: Ref<Record<string, number>>;
+  debugOpSeqRef: Ref<Record<string, number>>;
+  oracleClient: OracleClientStatus | null;
+  setDraftSql: SetState<string>;
+  setConnError: SetState<Record<string, string>>;
+  setSqlHistory: SetState<SqlHistoryEntry[]>;
+  setDebugExternal: SetState<DebugExternalState | null>;
+  setJoinPopup: SetState<JoinPopupState | null>;
   discardSqlCommit: () => void;
   loadDiagram: (tabId: string) => Promise<void>;
   patchTab: PatchTab;
-  info: (text: string) => void;
-  fail: (prefix: string, e: any, tabId?: string | null) => void;
-  okFor: (id: string, text: string) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
   refreshAfterExecution: (tabId: string, list: ScriptStatement[]) => void;
   getCommandTx: () => {
     confirm: boolean;
     commitFor: (tabId: string) => Promise<void>;
     rollbackFor: (tabId: string) => Promise<void>;
-    setTxConfirm: Dispatch<SetStateAction<TxConfirmState | null>>;
+    setTxConfirm: SetState<TxConfirmState | null>;
   };
 }
 

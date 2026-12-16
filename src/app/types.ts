@@ -2,6 +2,7 @@
    para que store, Explorer, Results e hooks importem o contrato sem carregar
    o componente (G1). */
 
+import type { Dispatch, SetStateAction } from 'react';
 import type { ObjectRef } from '../types/objectRef';
 import type { ProgramOrigin, CompileError, ProgramDoc } from '../services/programDocument';
 import type { EditInfo } from '../../electron/editTypes';
@@ -370,6 +371,50 @@ export type ConnectionsStore = {
   connections: PublicConnection[];
   folders: FolderRecord[];
   meta: StoreMeta;
+};
+
+/* ---------------------- Deps compartilhadas (M4) -------------------------
+   Contratos reutilizados pelos controladores/hooks injetados (G1); evitam
+   repetir assinaturas de status, busy-conn, refs de aba e setters comuns. */
+export type SetState<T> = Dispatch<SetStateAction<T>>;
+export type Ref<T> = { current: T };
+
+export type StatusDeps = {
+  ok: (text: string) => void;
+  info: (text: string) => void;
+  fail: (prefix: string, e: any, tabId?: string | null) => void;
+  okFor: (id: string, text: string) => void;
+  infoFor: (id: string, text: string) => void;
+  failFor: (id: string, prefix: string, e: any) => void;
+};
+
+export type BusyConnectionDeps = {
+  beginBusyConn: (id: string) => number;
+  endBusyConn: (op: number) => void;
+};
+
+export type TabRefs = {
+  tabsRef: Ref<SessionTab[]>;
+  activeTabIdRef: Ref<string | null>;
+};
+
+export type TabStoreSetters = {
+  setTabs: (next: SessionTab[] | ((prev: SessionTab[]) => SessionTab[])) => void;
+  setActiveTabId: (id: string | null) => void;
+};
+
+export type ConfirmSetters = {
+  setConfirm: SetState<ConfirmState | null>;
+  setConfirmBusy: SetState<boolean>;
+};
+
+export type PwSetters = {
+  setPwPrompt: SetState<PwPromptState | null>;
+  setPwError: SetState<string | null>;
+};
+
+export type GlobalStatusSetter = {
+  setGlobalStatus: SetState<Status>;
 };
 
 /* Aba de execução = uma sessão Oracle própria.

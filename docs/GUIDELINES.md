@@ -247,3 +247,18 @@ motivo aqui.
   modelo; `src/main.tsx` filtra apenas `name/message === 'Canceled'` no
   `unhandledrejection` (rever quando o Monaco for atualizado). O ESLint agora
   cobre `scripts/**/*.cjs`.
+- **2026-12-16 — Bloco M (performance e cobertura):** o runtime local do Monaco
+  (`edcore.main`, ~3,3 MB) saiu do boot: `src/editor/monacoLoader.ts` carrega o
+  chunk sob demanda e configura o loader; `src/editor/MonacoEditor.tsx` adia a
+  montagem do `<Editor>` para depois do primeiro paint/ocioso e mostra o
+  skeleton; os cinco editores usam o wrapper. O Vite separa `monaco-sql`
+  (tokenizer SQL, 18 KB), `monaco-langs` (xml/html, sob demanda), `vite-helper`
+  (`__vitePreload`) e o chunk `monaco` dinâmico; `electron/tests/monaco-lazy.test.js`
+  trava o arranjo (o teste falha se algum arquivo voltar a importar `Editor` ou
+  `edcore.main` estaticamente). As interfaces de dependências dos controladores
+  passaram a compor tipos compartilhados em `src/app/types.ts` (`TabRefs`,
+  `StatusDeps`, `BusyConnectionDeps`, `TabStoreSetters`, `ConfirmSetters`,
+  `PwSetters`, `SetState`). O smoke opt-in `npm run test:g3-ui` cobre
+  paginação/sort/DBMS/DDL/transação com diálogo (`confirmCommitRollback=true`)/
+  Command Window; a medição de 10k linhas (50 páginas) deu ~22 ms/página e
+  ~13 ms para sort local das 10k, com orçamento de 1500 ms por operação.

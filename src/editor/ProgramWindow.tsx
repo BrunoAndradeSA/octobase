@@ -1,7 +1,8 @@
 /* Program Window: edição multi-unit de fontes PL/SQL, buffers, breakpoints e
    indicadores de compilação. Extraído do App.tsx no G1. */
 import React, { useEffect, useRef, useState } from 'react';
-import Editor, { type OnMount } from '@monaco-editor/react';
+import { type OnMount } from '@monaco-editor/react';
+import { MonacoEditor } from './MonacoEditor';
 import type { ColorKey } from '../connections/types';
 import { connectionColorVar } from '../connections/colors';
 import {
@@ -408,7 +409,7 @@ export function ProgramEditor({
       <CompileErrorList errors={unit.errors} onPick={revealAt} />
 
       <div className="program__editor">
-        <Editor
+        <MonacoEditor
           height="100%"
           language={PLSQL_LANG}
           theme={monacoTheme}

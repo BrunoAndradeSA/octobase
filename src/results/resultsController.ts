@@ -1,13 +1,15 @@
 /* Execução, paginação, LOB/edição in-cell e commit/rollback. Extraído do
    App.tsx no G1; recebe a sessão/aba e os setters por injeção. */
-import type { Dispatch, SetStateAction, MutableRefObject } from 'react';
+import type { MutableRefObject } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import type {
   LobDialogState,
   PatchTab,
   ScriptStatement,
-  SessionTab,
+  SetState,
   SqlParamPromptState,
+  StatusDeps,
+  TabRefs,
   TxConfirmState,
 } from '../app/types';
 import type { BlobEditState, ClobEditState, LobEditArgs, ResultGridHandle } from './gridModel';
@@ -36,9 +38,9 @@ const DDL_RE = /\b(?:create|alter|drop|rename|comment|grant|revoke|truncate)\b/i
 /* DDL estrutural que invalida o DER; os demais verbos ficam a cargo do Atualizar. */
 const STRUCTURAL_DDL_VERBS = new Set(['CREATE', 'ALTER', 'DROP', 'RENAME', 'COMMENT']);
 
-export interface ResultsDeps {
-  activeTabIdRef: { current: string | null };
-  tabsRef: { current: SessionTab[] };
+export interface ResultsDeps
+  extends TabRefs,
+    Pick<StatusDeps, 'ok' | 'info' | 'fail' | 'okFor' | 'infoFor' | 'failFor'> {
   resultGridRef: MutableRefObject<ResultGridHandle | null>;
   pendingPostsRef: MutableRefObject<Map<string, Set<Promise<unknown>>>>;
   lobRequestRef: MutableRefObject<number>;
@@ -48,13 +50,13 @@ export interface ResultsDeps {
   clobEdit: ClobEditState | null;
   blobEdit: BlobEditState | null;
   sqlParamPrompt: SqlParamPromptState | null;
-  setClobEdit: Dispatch<SetStateAction<ClobEditState | null>>;
-  setBlobEdit: Dispatch<SetStateAction<BlobEditState | null>>;
-  setLobDialog: Dispatch<SetStateAction<LobDialogState | null>>;
-  setSqlParamPrompt: Dispatch<SetStateAction<SqlParamPromptState | null>>;
-  setTxConfirm: Dispatch<SetStateAction<TxConfirmState | null>>;
-  setRecallOpen: Dispatch<SetStateAction<boolean>>;
-  setSqlHistory: Dispatch<SetStateAction<SqlHistoryEntry[]>>;
+  setClobEdit: SetState<ClobEditState | null>;
+  setBlobEdit: SetState<BlobEditState | null>;
+  setLobDialog: SetState<LobDialogState | null>;
+  setSqlParamPrompt: SetState<SqlParamPromptState | null>;
+  setTxConfirm: SetState<TxConfirmState | null>;
+  setRecallOpen: SetState<boolean>;
+  setSqlHistory: SetState<SqlHistoryEntry[]>;
   patchTab: PatchTab;
   setSql: (value: string) => void;
   executeSqlInTab: (
@@ -66,12 +68,6 @@ export interface ResultsDeps {
   ) => Promise<ScriptStatement[]>;
   loadDiagram: (tabId: string) => Promise<void>;
   compileProgram: (tabId: string, opts?: { forDebug?: boolean }) => Promise<boolean>;
-  ok: (text: string) => void;
-  info: (text: string) => void;
-  fail: (prefix: string, e: any, tabId?: string | null) => void;
-  okFor: (id: string, text: string) => void;
-  infoFor: (id: string, text: string) => void;
-  failFor: (id: string, prefix: string, e: any) => void;
   clearCompletionCache: () => void;
   refreshExplorersForDdl: (
     connectionId: string | null,

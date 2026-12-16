@@ -78,6 +78,7 @@ const scripts = [
   'test:render-metrics',
   'test:tab-store',
   'test:app-structure',
+  'test:monaco-lazy',
   /* test:oracle-client depende do Instant Client/libaio da máquina; fica
      opt-in (npm run test:oracle-client), como os smokes. */
   'test:connection-target',

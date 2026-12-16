@@ -2,17 +2,23 @@
    importar/exportar, senha e confirmação de transação. Extraído do App.tsx no
    G1 como hook para preservar o efeito de listener do diálogo. */
 import { useEffect } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
 import type {
+  BusyConnectionDeps,
+  ConfirmSetters,
   ConfirmState,
   ConnectionsStore,
+  DebugStartRequest,
   DialogState,
+  GlobalStatusSetter,
   ObjectRow,
   OpenConnectionOptions,
   OracleClientStatus,
   PwPromptState,
+  PwSetters,
+  Ref,
+  SetState,
   SourceEditTarget,
-  Status,
+  StatusDeps,
 } from '../app/types';
 import type {
   ExportResult,
@@ -28,15 +34,18 @@ import { DEFAULT_PORT } from './types';
 import { api, ipcMessage } from '../app/helpers';
 import { tabStore } from '../state/appStore';
 
-export interface ConnectionsDeps {
+export interface ConnectionsDeps
+  extends BusyConnectionDeps,
+    Pick<StatusDeps, 'ok' | 'info' | 'fail'>,
+    Pick<GlobalStatusSetter, 'setGlobalStatus'>,
+    PwSetters,
+    ConfirmSetters {
   store: ConnectionsStore;
-  storeRef: { current: ConnectionsStore };
+  storeRef: Ref<ConnectionsStore>;
   oracleClient: OracleClientStatus | null;
   pwPrompt: PwPromptState | null;
   folderDialog: { mode: 'new' | 'rename'; folder?: FolderRecord } | null;
   confirm: ConfirmState | null;
-  beginBusyConn: (id: string) => number;
-  endBusyConn: (op: number) => void;
   refreshStore: () => Promise<void>;
   closeTab: (id: string, force?: boolean) => void | Promise<void>;
   openConnection: (id: string, password?: string, opts?: OpenConnectionOptions) => Promise<void>;
@@ -49,31 +58,23 @@ export interface ConnectionsDeps {
     cascade?: 'constraints' | 'force' | null,
   ) => Promise<void>;
   runDebugStart: (
-    request: import('../app/types').DebugStartRequest,
+    request: DebugStartRequest,
     values: import('../debug/paramValues').DebugStartValue[],
     password?: string,
   ) => Promise<void>;
-  ok: (text: string) => void;
-  info: (text: string) => void;
-  fail: (prefix: string, e: any, tabId?: string | null) => void;
-  setStore: Dispatch<SetStateAction<ConnectionsStore>>;
-  setStoreReady: Dispatch<SetStateAction<boolean>>;
-  setOracleClient: Dispatch<SetStateAction<OracleClientStatus | null>>;
-  setGlobalStatus: Dispatch<SetStateAction<Status>>;
-  setDialog: Dispatch<SetStateAction<DialogState | null>>;
-  setDialogBusy: Dispatch<SetStateAction<boolean>>;
-  setTesting: Dispatch<SetStateAction<boolean>>;
-  setTestResult: Dispatch<SetStateAction<TestResult | null>>;
-  setDialogError: Dispatch<SetStateAction<string | null>>;
-  setConnError: Dispatch<SetStateAction<Record<string, string>>>;
-  setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
-  setPwBusy: Dispatch<SetStateAction<boolean>>;
-  setPwError: Dispatch<SetStateAction<string | null>>;
-  setFolderDialog: Dispatch<SetStateAction<{ mode: 'new' | 'rename'; folder?: FolderRecord } | null>>;
-  setFolderBusy: Dispatch<SetStateAction<boolean>>;
-  setFolderError: Dispatch<SetStateAction<string | null>>;
-  setConfirm: Dispatch<SetStateAction<ConfirmState | null>>;
-  setConfirmBusy: Dispatch<SetStateAction<boolean>>;
+  setStore: SetState<ConnectionsStore>;
+  setStoreReady: SetState<boolean>;
+  setOracleClient: SetState<OracleClientStatus | null>;
+  setDialog: SetState<DialogState | null>;
+  setDialogBusy: SetState<boolean>;
+  setTesting: SetState<boolean>;
+  setTestResult: SetState<TestResult | null>;
+  setDialogError: SetState<string | null>;
+  setConnError: SetState<Record<string, string>>;
+  setPwBusy: SetState<boolean>;
+  setFolderDialog: SetState<{ mode: 'new' | 'rename'; folder?: FolderRecord } | null>;
+  setFolderBusy: SetState<boolean>;
+  setFolderError: SetState<string | null>;
 }
 
 export function useConnectionsController(deps: ConnectionsDeps) {

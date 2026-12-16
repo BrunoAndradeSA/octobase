@@ -14,8 +14,22 @@ export default defineConfig({
            pega os deep paths (monaco-editor/esm/...) que a forma de objeto
            não casa. */
         manualChunks(id: string) {
-          if (id.includes('node_modules/monaco-editor') || id.includes('node_modules/@monaco-editor')) {
+          /* Tokenizers SQL/XML/HTML são dados pequenos importados pelo boot;
+             ficam fora do runtime pesado para não puxar edcore.main.js. */
+          if (id.includes('node_modules/monaco-editor/esm/vs/basic-languages/sql/')) {
+            return 'monaco-sql';
+          }
+          if (id.includes('node_modules/monaco-editor/esm/vs/basic-languages/')) {
+            return 'monaco-langs';
+          }
+          if (id.includes('node_modules/monaco-editor')) {
             return 'monaco';
+          }
+          /* __vitePreload é compartilhado pelo entry e pelos imports dinâmicos;
+             se o Rollup o colocar no chunk monaco, o entry o importa estático e
+             puxa os 3,3 MB no boot. Isola num chunk mínimo. */
+          if (id.includes('preload-helper')) {
+            return 'vite-helper';
           }
           if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
             return 'react';
