@@ -19,7 +19,6 @@ import type {
   FolderRecord,
   ImportSummary,
   LayoutPayload,
-  OpenResult,
   PublicConnection,
   SaveDraft,
   TestResult,
@@ -33,7 +32,6 @@ export interface ConnectionsDeps {
   store: ConnectionsStore;
   storeRef: { current: ConnectionsStore };
   oracleClient: OracleClientStatus | null;
-  dialog: DialogState | null;
   pwPrompt: PwPromptState | null;
   folderDialog: { mode: 'new' | 'rename'; folder?: FolderRecord } | null;
   confirm: ConfirmState | null;
@@ -83,7 +81,6 @@ export function useConnectionsController(deps: ConnectionsDeps) {
     store,
     storeRef,
     oracleClient,
-    dialog,
     pwPrompt,
     folderDialog,
     confirm,
@@ -512,7 +509,6 @@ useEffect(() => {
    A execução pertence à aba em foco; trocar de aba não mistura resultados. */
 
   return {
-    toDraft,
     openNewDialog,
     openEditDialog,
     dialogSubmit,

@@ -1,6 +1,6 @@
 /* Detalhe de objeto Oracle (estrutura/dados/constraints/índices/DDL/modelo)
    usado pelas abas de detalhe. Extraído do App.tsx no G1. */
-import React, { Suspense } from 'react';
+import React from 'react';
 import type { ColumnInfo, ObjectPanel, TableSection } from '../app/types';
 import { api } from '../app/helpers';
 import type { LobRef } from '../../electron/lobContent';

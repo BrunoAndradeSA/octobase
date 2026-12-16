@@ -48,7 +48,7 @@ const EMPTY_STRING_LIST: string[] = [];
 const EMPTY_STR_RECORD: Record<string, string> = {};
 
 import type { PublicConnection } from '../connections/types';
-import type { ObjectRow, SessionTab } from '../app/types';
+import type { ObjectRow } from '../app/types';
 
 const DEV = import.meta.env.DEV;
 

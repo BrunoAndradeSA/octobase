@@ -32,12 +32,11 @@ import type { CompileError } from '../services/programDocument';
 import { debugBlockedForPackage, debugEntryType } from '../debug/programDebug';
 import { detailTabs, firstDetailTab, isDetailTab, OBJECT_KIND_LABEL } from './detailTabs';
 import type { DataFormats } from '../services/dataFormats';
-import type { EditJournal } from './cellEdit';
 import type { LinkedQueryRequest } from './linkedQuery';
 import type { ResultExportEvent } from './ExportMenu';
 import type { LobRef } from '../../electron/lobContent';
 import type { CellCommitResult } from './CellEditor';
-import type { BottomTab, DetailTab, ObjectKind } from './detailTypes';
+import type { BottomTab, DetailTab } from './detailTypes';
 import type {
   CellCommitArgs,
   LobEditArgs,
@@ -45,9 +44,7 @@ import type {
 } from './gridModel';
 import type {
   ObjectPanel,
-  RunInfo,
   ScriptStatement,
-  SessionTab,
   SourceEditTarget,
   SourceRef,
 } from '../app/types';

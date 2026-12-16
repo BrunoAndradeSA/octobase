@@ -172,6 +172,24 @@ async function main() {
       `conexão "${CONNECTION}" não encontrada`,
     );
 
+    /* Antes de conectar, o editor existe no modelo scratch: digita o SQL e
+       conecta em seguida. Além de preservar o rascunho na primeira aba, isso
+       reproduz a troca scratch -> sessão com highlight pendente (P3/Monaco). */
+    assert(
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.monaco-editor textarea')`)),
+      'editor Monaco (scratch) não montou',
+    );
+    await cdp.evaluate(`document.querySelector('.monaco-editor textarea').focus()`);
+    await cdp.send('Input.insertText', { text: SQL });
+    const marker = SQL.split(/\s+/).slice(-1)[0];
+    assert(
+      await waitFor(
+        () => cdp.evaluate(`document.querySelector('.monaco-editor .view-lines')?.textContent.includes(${JSON.stringify(marker)}) ?? false`),
+        5000,
+      ),
+      'SQL não entrou no Monaco',
+    );
+
     const connected = await cdp.evaluate(`(() => {
       const el = [...document.querySelectorAll('.conn')].find(item => item.textContent.includes(${JSON.stringify(CONNECTION)}));
       if (!el) return false;
@@ -183,6 +201,13 @@ async function main() {
     assert(
       await waitFor(() => cdp.evaluate(`!!document.querySelector('.monaco-editor textarea')`)),
       'editor Monaco não montou',
+    );
+    assert(
+      await waitFor(
+        () => cdp.evaluate(`document.querySelector('.monaco-editor .view-lines')?.textContent.includes(${JSON.stringify(marker)}) ?? false`),
+        5000,
+      ),
+      'rascunho SQL não foi preservado na primeira aba',
     );
 
     /* Explorer: contagens reais e expansão de TABLE (objetos sob demanda). */
@@ -207,16 +232,7 @@ async function main() {
     );
     const objectCount = await cdp.evaluate(`document.querySelectorAll('button.obj').length`);
 
-    /* SQL: digita no Monaco e executa pela toolbar. */
-    await cdp.evaluate(`document.querySelector('.monaco-editor textarea').focus()`);
-    await cdp.send('Input.insertText', { text: SQL });
-    assert(
-      await waitFor(
-        () => cdp.evaluate(`document.querySelector('.monaco-editor .view-lines')?.textContent.includes(${JSON.stringify(SQL.split(/\s+/).slice(-1)[0])}) ?? false`),
-        5000,
-      ),
-      'SQL não entrou no Monaco',
-    );
+    /* Executa o SQL digitado no rascunho pela toolbar. */
     const clicked = await cdp.evaluate(`(() => {
       const button = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Executar') && !b.disabled);
       if (!button) return false;

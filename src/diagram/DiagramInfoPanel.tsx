@@ -3,7 +3,7 @@
     clique seleciona, duplo clique/Enter seleciona e centraliza no canvas.
     Nada de window/document durante o render. */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   buildTableIndex,
   filterTableIndex,
@@ -12,7 +12,6 @@ import {
 } from './info';
 import type {
   DiagramTabState,
-  SchemaDiagram as SchemaDiagramModel,
   SchemaDiagramRelation,
 } from './types';
 import { IconDiagram, IconSearch, IconTable, IconX } from '../ui/icons';

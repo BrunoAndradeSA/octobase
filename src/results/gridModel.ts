@@ -1,6 +1,5 @@
 /* Modelo do grid de resultados: helpers puros e tipos do editor in-cell.
    Extraído do App.tsx no G1 para separar render de resultado de orquestração. */
-import type { ColumnInfo } from '../app/types';
 import type { EditColumn } from '../../electron/editTypes';
 import type { LobRef } from '../../electron/lobContent';
 

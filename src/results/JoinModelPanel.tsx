@@ -1,7 +1,7 @@
 /** Aba Modelo de uma view: cabeçalho, legenda, avisos e o SVG de joins.
     Não busca dados; recebe o ViewJoinGraph já lido pelo main. */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { SchemaDiagram } from '../diagram/SchemaDiagram';
 import { joinGraphToSchemaDiagram } from '../diagram/joinModel';
 import type { LayoutMode } from '../diagram/layout';

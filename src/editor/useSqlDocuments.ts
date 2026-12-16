@@ -5,8 +5,6 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import type { PatchTab, SessionTab } from '../app/types';
 import {
-  isSqlDocumentDirty,
-  sqlDocumentLabel,
   sqlFileNameFromPath,
   type SqlFileRef,
 } from './sqlDocument';
@@ -19,7 +17,6 @@ export interface SqlDocumentsDeps {
   draftSqlRef: { current: string };
   sqlEditorRef: MutableRefObject<Parameters<OnMount>[0] | null>;
   patchTab: PatchTab;
-  setTabs: (next: SessionTab[] | ((prev: SessionTab[]) => SessionTab[])) => void;
   setDraftSql: Dispatch<SetStateAction<string>>;
   okFor: (id: string, text: string) => void;
   failFor: (id: string, prefix: string, e: any) => void;
@@ -33,7 +30,6 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
     draftSqlRef,
     sqlEditorRef,
     patchTab,
-    setTabs,
     setDraftSql,
     okFor,
     failFor,
@@ -163,11 +159,17 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
     }
     await saveSqlForTab(tabId, asNew);
   }
+  /* Trampolins estáveis (keymap/Monaco registram uma vez): sempre chamam a
+     versão mais recente do render, sem capturar a closure do primeiro render. */
+  const openSqlFileRef = useRef(openSqlFile);
+  const saveSqlFileRef = useRef(saveSqlFile);
+  openSqlFileRef.current = openSqlFile;
+  saveSqlFileRef.current = saveSqlFile;
   const openSqlFileStable = useCallback(() => {
-    void openSqlFile();
+    void openSqlFileRef.current();
   }, []);
   const saveSqlFileStable = useCallback((asNew = false) => {
-    void saveSqlFile(asNew);
+    void saveSqlFileRef.current(asNew);
   }, []);
   useEffect(() => {
     return () => {
@@ -177,7 +179,6 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
 
   return {
     setSql,
-    applySqlCommit,
     flushSqlCommit,
     discardSqlCommit,
     commitSqlThrottled,

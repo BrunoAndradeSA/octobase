@@ -5,15 +5,10 @@ import { useCallback, useEffect } from 'react';
 import type { MutableRefObject } from 'react';
 import { api } from '../app/helpers';
 import type { NavigationObject, ObjectDecor } from './objectNavigation';
-import type {
-  ColumnCompletion,
-  CompletionColumn,
-  CompletionColumnsLoader,
-} from './columnCompletion';
+import type { CompletionColumn, CompletionColumnsLoader } from './columnCompletion';
 import type {
   CompletionPackageMember,
   CompletionPackageMembersLoader,
-  PackageCompletion,
 } from './packageCompletion';
 
 export interface CompletionDeps {
@@ -219,10 +214,5 @@ useEffect(() => {
   loadCompletionPackageMembers,
 ]);
 
-  return {
-    clearCompletionCache,
-    loadCompletionObjects,
-    loadCompletionColumns,
-    loadCompletionPackageMembers,
-  };
+  return { clearCompletionCache };
 }

@@ -8,7 +8,7 @@
    P10; o docs/GUIDELINES.md não descreve a entrada de package): a lista vem da
    sidebar/`debug:params` e a troca recarrega assinatura e parâmetros. */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../connections/Modal';
 import { debugSubprogramOptionLabel } from './programDebug';
 import {
@@ -44,6 +44,8 @@ export type DebugParamsDialogProps = {
   onStart: (values: DebugStartValue[]) => void;
   onClose: () => void;
 };
+
+const EMPTY_SUBPROGRAMS: NonNullable<DebugParamsDialogProps['subprograms']> = [];
 
 function modeLabel(mode: string): string {
   return mode === 'IN OUT' ? 'IN·OUT' : mode;
@@ -130,7 +132,9 @@ export function DebugParamsDialog({
 
   const isPackage = type === 'PACKAGE';
   const needsSubprogram = isPackage && !subprogram;
-  const subprogramOptions = subprograms ?? [];
+  /* Fallback estável: `?? []` criava array novo a cada render e invalidava o
+     useMemo abaixo sempre que o diálogo abria sem lista de subprogramas. */
+  const subprogramOptions = subprograms ?? EMPTY_SUBPROGRAMS;
   /* ALL_PROCEDURES e ALL_ARGUMENTS podem divergir no OVERLOAD; se a chave
      exata não existir, mostra o item de mesmo nome em vez de um select vazio. */
   const selectedSubprogramKey = useMemo(() => {

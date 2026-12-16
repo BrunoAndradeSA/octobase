@@ -84,9 +84,9 @@
 
 ### Task 6: Fechamento da fase 1
 
-- [ ] **Step 1: `npm test` completo.**
-- [ ] **Step 2: `npm run build` + smoke Electron.**
-- [ ] **Step 3: Commit e decisão em `docs/GUIDELINES.md`.**
+- [x] **Step 1: `npm test` completo.**
+- [x] **Step 2: `npm run build` + smoke Electron.**
+- [x] **Step 3: Commit e decisão em `docs/GUIDELINES.md`.**
 
 ### Task 7: Hook de completion (fase 2)
 

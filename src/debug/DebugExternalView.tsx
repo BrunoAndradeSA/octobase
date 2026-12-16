@@ -5,7 +5,7 @@
    read-only sobre a janela original, com a toolbar de debug ativa. Desvio local
    registrado no ledger/GUIDELINES. */
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { Modal } from '../connections/Modal';
 import {

@@ -9,11 +9,9 @@ import type {
   ObjectPanel,
   ObjectRow,
   ObjMenuState,
-  OpenConnectionOptions,
   PatchTab,
   PwPromptState,
   SourceEditTarget,
-  Status,
 } from '../app/types';
 import type { CompileError, ProgramUnit } from '../services/programDocument';
 import { normalizeCompileErrors } from '../services/programDocument';
@@ -66,7 +64,6 @@ export interface ExplorerDeps {
   okFor: (id: string, text: string) => void;
   infoFor: (id: string, text: string) => void;
   failFor: (id: string, prefix: string, e: any) => void;
-  ok: (text: string) => void;
   clearCompletionCache: () => void;
   listSeqRef: { current: Record<string, number> };
   detailSeqRef: { current: Record<string, number> };
@@ -91,7 +88,6 @@ export function createExplorerController(deps: ExplorerDeps) {
     okFor,
     infoFor,
     failFor,
-    ok,
     clearCompletionCache,
     listSeqRef,
     detailSeqRef,
@@ -1330,23 +1326,17 @@ export function createExplorerController(deps: ExplorerDeps) {
       (PRD-004/FR-5). Fora de pausa o main bufferiza e aplica no próximo stop. */
 
   return {
-    bumpExplorerSeq,
-    loadExplorerCounts,
     loadExplorerGroup,
-    loadExplorerSearch,
     loadObjects,
     toggleExplorerType,
     loadMoreExplorerGroup,
     expandAllExplorerTypes,
-    loadSource,
-    loadObjectDetails,
     loadObjectSection,
     openObject,
     openObjectMenu,
     editExplorerObject,
     openDebugExplorerObject,
     compileExplorerObject,
-    markDiagramsStale,
     refreshExplorersForDdl,
     dropExplorerObject,
   };

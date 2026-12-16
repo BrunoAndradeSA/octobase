@@ -19,7 +19,7 @@ export default [
     ],
   },
   {
-    files: ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'scripts/**/*.mjs'],
+    files: ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'scripts/**/*.{mjs,cjs}'],
     plugins: {
       'react-hooks': reactHooks,
     },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { IconAlert } from '../ui/icons';
 import { Modal } from './Modal';
 

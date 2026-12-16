@@ -5,7 +5,7 @@
    derrotando o memo. Os handlers do App são majoritariamente `function`
    declaradas (identidade nova por render): chegam aqui como trampolines
    estáveis sobre um ref sincronizado a cada render (padrão runRef). */
-import { memo, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { ConnectionTree } from './ConnectionTree';
 import { IconPlug } from '../ui/icons';
 import { useActiveTabField, useTabsSelector } from '../state/useTabs';
@@ -13,8 +13,6 @@ import { renderProbe } from '../debug/renderMetrics';
 import type { FolderRecord, LayoutPayload, PublicConnection } from './types';
 
 const DEV = import.meta.env.DEV;
-
-type SessionInfo = { user: string; db: string } | null;
 
 /** Ações do App com identidade estável (ver connectionActions no App). */
 export interface ConnectionActions {

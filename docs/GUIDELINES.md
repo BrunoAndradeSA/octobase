@@ -236,3 +236,14 @@ motivo aqui.
   opt-in `npm run test:g1-ui` (Electron/CDP + Oracle de testes) conecta pela UI,
   expande TABLE no Explorer, digita um SELECT no Monaco, executa e confere o
   grid; roda com `xvfb-run -a npm run test:g1-ui`.
+- **2026-12-16 — Bloco P (limpeza e ruído):** imports/locais mortos removidos
+  após o G1 (incluindo campos de deps não usados nos controladores) e o
+  typecheck com `--noUnusedLocals` fica limpo. Três deps reais corrigidas:
+  `ResultGrid.commitCell` inclui `edit`; os trampolins estáveis
+  `openSqlFileStable`/`saveSqlFileStable` leem refs atualizadas no render; o
+  fallback de subprogramas do `DebugParamsDialog` é um array estável. O
+  `Monaco 0.52` (WordHighlighterContribution) cancela um `Delayer` no
+  `onDidChangeModel` e rejeita `CancellationError` sem handler ao trocar de
+  modelo; `src/main.tsx` filtra apenas `name/message === 'Canceled'` no
+  `unhandledrejection` (rever quando o Monaco for atualizado). O ESLint agora
+  cobre `scripts/**/*.cjs`.

@@ -1,43 +1,17 @@
-import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Editor, { type OnMount } from '@monaco-editor/react';
-import { beautify } from './services/beautifier';
-import { createSqlCommitScheduler, type SqlCommitScheduler } from './editor/sqlCommit';
-import {
-  makeProgramCommitId,
-  parseProgramCommitId,
-  programModelPath,
-  resolveProgramUnitText,
-} from './editor/programSource';
+import { type OnMount } from '@monaco-editor/react';
 import { isCompilableSourceType } from './editor/sourceType';
-import { monacoRuntime } from './editor/monacoRuntime';
 import { SqlWorkspace } from './editor/SqlWorkspace';
 import { useCompletion } from './editor/useCompletion';
 import { useProgramController } from './editor/useProgramController';
 import { useTabsController } from './sessions/useTabsController';
 import { useSqlDocuments } from './editor/useSqlDocuments';
 import { shouldBlockRunShortcut } from './editor/runShortcutGuard';
-import { compareNumberText } from './results/numberText';
-import { getOctoBaseApi } from './services/api';
-import { clampGridCursor, moveGridCursor, type GridCursor } from './results/gridCursor';
-import {
-  clampGridSelection,
-  extendGridSelection,
-  gridSelectionRange,
-  isGridCellSelected,
-  selectAllGrid,
-  selectionDelimitedText,
-  startGridSelection,
-  type GridSelection,
-} from './results/gridSelection';
-import { splitScript } from '../electron/sqlSplit';
-import { scanSqlParameters, substituteSql, type SqlParameter } from './services/sqlParameters';
 import { SqlParametersDialog } from './editor/SqlParametersDialog';
 import { RecallDialog } from './editor/RecallDialog';
 import {
-  addSqlHistory,
   loadSqlHistory,
-  saveSqlHistory,
   type SqlHistoryEntry,
 } from './services/sqlHistory';
 import {
@@ -46,326 +20,92 @@ import {
   resolveKeymap,
   type CommandId,
 } from './services/keymap';
-import {
-  isSqlDocumentDirty,
-  sqlDocumentLabel,
-  sqlFileNameFromPath,
-  type SqlFileRef,
-} from './editor/sqlDocument';
+import { isSqlDocumentDirty } from './editor/sqlDocument';
 import { tabStore } from './state/appStore';
 import { useActiveTabField, useTabsSelector } from './state/useTabs';
-import { CommandWindow } from './commandWindow/CommandWindow';
-import { commandWindowHelp } from './commandWindow/commandRegistry';
-import { parseCommandWindowInput } from './commandWindow/commandParser';
-import { formatStatementOutput } from './commandWindow/commandFormat';
-import { describeObject } from './commandWindow/commandDescribe';
-import { historyStep, pushCommandHistory, redactCommandText } from './commandWindow/commandHistory';
 import {
-  emptyCommandWindowState,
-  type CommandWindowLine,
-  type CommandWindowState,
-} from './commandWindow/types';
-import {
-  createProgramDoc, compileOrder, applyUnitCompile, programHasDirtyUnits,
-  programMatchesTarget, normalizeCompileErrors, unitPathKey,
-  type ProgramOrigin, type CompileError, type CompileNotice,
-  type ProgramDoc, type ProgramUnit,
+  programHasDirtyUnits,
+  type ProgramOrigin,
 } from './services/programDocument';
-import {
-  statementFeedback,
-  type StatementFeedback,
-  type StatementOutcome,
-} from './services/statementFeedback';
-import {
-  dateKindForType,
-  formatCellValue,
-  formatRowsForExport,
-  type DataFormats,
-} from './services/dataFormats';
 import { usePreferences } from './theme/useTheme';
-import {
-  EDITOR_OPTIONS,
-  PLSQL_LANG,
-  OCTOBASE_BEFORE_MOUNT,
-  RESERVED_WORDS,
-  SOURCE_OPTIONS,
-  installEditorLayout,
-} from './theme/monaco';
 import { ConfirmDialog } from './connections/ConfirmDialog';
 import { ConnectionDialog } from './connections/ConnectionDialog';
 import { ConnectionSidebar, type ConnectionActions } from './connections/ConnectionSidebar';
-import { ExplorerPanel, type ExplorerActions } from './explorer/ExplorerPanel';
+import { type ExplorerActions } from './explorer/ExplorerPanel';
 import { createExplorerController } from './explorer/explorerController';
 import { createDebugController } from './debug/debugController';
 import { useConnectionsController } from './connections/useConnectionsController';
 import { createResultsController } from './results/resultsController';
 import { ResultsPanel, type ResultsActions } from './results/ResultsPanel';
-import { detailTabs, firstDetailTab, isDetailTab, OBJECT_KIND_LABEL } from './results/detailTabs';
-import { isCurrentSequence, pendingAfter } from './results/viewPreload';
-import type { BottomTab, DetailTab, ObjectKind } from './results/detailTypes';
-import type { ObjectRef } from './types/objectRef';
+import type { BottomTab } from './results/detailTypes';
 export type { BottomTab, DetailTab, ObjectKind } from './results/detailTypes';
-import { EditorSkeleton, SkeletonGrid } from './ui/Skeletons';
 import { FolderDialog } from './connections/FolderDialog';
 import { PasswordPrompt } from './connections/PasswordPrompt';
 import { ActiveSessionsDialog } from './sessions/ActiveSessionsDialog';
-import {
-  insertionIndex,
-  lastSqlTabForConnection,
-  moveTab,
-  nextOpenSeq,
-  sqlOrdinals,
-} from './sessions/tabOrder';
 import { connectionColorVar } from './connections/colors';
-import { privilegeCrownLabel } from './connections/privilege';
-import { DiagramInfoPanel } from './diagram/DiagramInfoPanel';
-import { clearCallGraphTab } from './diagram/callGraphCache';
-import type {
-  DiagramTabState,
-  SchemaDiagram as SchemaDiagramModel,
-  ViewJoinGraphSection,
-} from './diagram/types';
+import type { SchemaDiagram as SchemaDiagramModel } from './diagram/types';
+import { type KeywordCase } from './editor/keywordCase';
+import { type ObjectCompletion } from './editor/objectCompletion';
 import {
-  TYPE_GROUP_LABEL,
-  OBJECT_TYPES,
-  groupByType,
-  isExactExplorerType,
-  normalizeType,
-  objectTypeMeta,
-  type TypeGroup,
-} from './explorer/objectTypes';
-import { EXPLORER_MAX_LIMIT, EXPLORER_PAGE_SIZE } from './explorer/limits';
-import {
-  aggregateCounts,
-  allTypesExpanded,
-  collapseAllTypes,
-  expandAllTypes,
-  isTypeExpanded,
-  matchesTypePattern,
-  replaceTypeRows,
-  toggleExpandedType,
-  totalForType,
-} from './explorer/groupExpansion';
-import { filterKey, matchesObjectName } from './explorer/nameFilter';
-import { canonicalTypeCounts, explorerGroupKey } from './explorer/canonical';
-import { installKeywordCase, type KeywordCase } from './editor/keywordCase';
-import { installObjectCompletion, type CompletionObject, type ObjectCompletion } from './editor/objectCompletion';
-import {
-  installObjectNavigation, installObjectOpener, installObjectLinkDecorations,
-  type ObjectNavigation, type ObjectDecor, type NavigationObject, type ObjectTarget,
+  type ObjectNavigation,
+  type ObjectDecor,
+  type NavigationObject,
+  type ObjectTarget,
 } from './editor/objectNavigation';
 import {
-  installColumnCompletion,
   type ColumnCompletion,
   type CompletionColumn,
   type CompletionColumnsLoader,
 } from './editor/columnCompletion';
 import {
-  installPackageCompletion,
   type CompletionPackageMember,
   type CompletionPackageMembersLoader,
   type PackageCompletion,
 } from './editor/packageCompletion';
-import { Combobox, type ComboOption } from './ui/Combobox';
-import { ActionButton } from './ui/ActionButton';
-import { ExportMenu, type ResultExportEvent } from './results/ExportMenu';
-import { CopyMenu } from './results/CopyMenu';
-import {
-  applyResultPage,
-  canLoadMore,
-  markResultIncomplete,
-} from './results/resultPaging';
-import {
-  DEFAULT_OVERSCAN,
-  DEFAULT_ROW_HEIGHT,
-  PAGE_ROWS,
-  pageScrollTarget,
-  shouldLoadMore,
-  virtualWindow,
-} from './results/gridVirtualization';
-import { CellEditor, type CellEditorHandle, type CellCommitResult } from './results/CellEditor';
-import { DateEditorPopover, type DateEditorHandle } from './results/DateEditorPopover';
 import { ClobEditorDialog } from './results/ClobEditorDialog';
 import { BlobEditorPopover } from './results/BlobEditorPopover';
-import {
-  captureOriginal,
-  editKey,
-  journalSize,
-  journalForResult,
-  journaledRowIds,
-  restoreJournal,
-  setCellValue,
-  type EditJournal,
-} from './results/cellEdit';
-import { ROW_ID_PROPERTY, type EditColumn, type EditInfo } from '../electron/editTypes';
-import type { LobRef } from '../electron/lobContent';
-import {
-  formatByteSize,
-  isLobRef,
-  lobLabel,
-  LOB_PREVIEW_MAX_CHARS,
-} from '../electron/lobContent';
-import {
-  cachedLinkedQuery,
-  type FkRef,
-  type LinkedQueryRequest,
-} from './results/linkedQuery';
-import {
-  createDebugState,
-  debugBlockedForPackage,
-  debugEntryType,
-  debugUnitForEditor,
-  breakpointProgramForUnit,
-  breakpointsForUnit,
-  toggleBreakpoint,
-  pruneBreakpoints,
-  isDebugActive,
-  formatSubprogramSignature,
-  debugSubprogramLabel,
-  debugSubprogramAtLine,
-  debugSubprogramForBreakpoints,
-  debugSubprogramOptionLabel,
-  debugHoverContents,
-  isDebugIdentifier,
-  classifyDebugStop,
-  debugOerStop,
-  debugOerLabel,
-  debugExceptionLabel,
-  parseOerNumber,
-  probeSupportsOer,
-  type DebugOutValue,
-  type DebugParamSnapshot,
-  type DebugStatus,
-  type DebugTabState,
-  type DebugUnitKey,
-} from './debug/programDebug';
-import {
-  debugCommandShortcut,
-  debugCommandTitle,
-  resolveDebugChord,
-  type DebugCommandId,
-  type DebugKeymap,
-} from './debug/commands';
+import { debugEntryType } from './debug/programDebug';
+import { resolveDebugChord } from './debug/commands';
 import { DebugParamsDialog } from './debug/DebugParamsDialog';
-import { DebugExternalView } from './debug/DebugExternalView';
-import type { DebugFrame } from '../electron/debug/debugModel';
-import { normalizeDebugValue } from '../electron/debug/debugModel';
 import { renderProbe } from './debug/renderMetrics';
-import type { DebugStartValue } from './debug/paramValues';
 import type {
-  ColorKey,
-  ExportResult,
   FolderRecord,
-  ImportSummary,
-  LayoutPayload,
-  OpenResult,
   PrivilegeKey,
-  PublicConnection,
-  SaveDraft,
-  StoreMeta,
   TestResult,
-  TnsAliasesResult,
 } from './connections/types';
-import { DEFAULT_PORT } from './connections/types';
 import { BrandMark } from './ui/BrandMark';
 import {
-  ArtCode,
-  ArtConnect,
-  ArtGrid,
   IconAlert,
-  IconBraces,
   IconBug,
-  IconCheck,
-  IconChevron,
-  IconChevronDown,
-  IconChevronUp,
-  IconCode,
   IconCompile,
-  IconCrown,
-  IconDatabase,
-  IconDiagram,
-  IconHash,
-  IconIndent,
-  IconLink,
-  IconLock,
   IconMoon,
-  IconPackage,
   IconPencil,
-  IconPlay,
-  IconPlug,
-  IconPlus,
-  IconPrompt,
-  IconRefresh,
-  IconSearch,
   IconSettings,
-  IconStepInto,
-  IconStepOut,
-  IconStepOver,
-  IconStop,
-  IconCursor,
-  IconEye,
-  IconSort,
   IconSun,
-  IconTable,
-  IconTerminal,
   IconTrash,
-  IconTypeBinary,
-  IconTypeBool,
-  IconTypeDate,
-  IconTypeOther,
-  IconTypeText,
-  IconUndo,
-  IconUsers,
-  IconX,
 } from './ui/icons';
 import type {
-  Busy,
-  ColumnInfo,
-  CommandEntry,
   ConfirmState,
   ConnectionsStore,
   DebugDialogState,
   DebugExternalState,
-  DebugExternalTarget,
-  DebugParameterDescriptor,
-  DebugParamsResult,
-  DebugStartRequest,
-  DebugStopPayload,
-  DebugSubprogramDescriptor,
   DialogState,
-  DropCascadeMode,
   JoinPopupState,
   LobDialogState,
-  ObjectActionJob,
-  ObjectDetails,
-  ObjectPanel,
-  ObjectRow,
   ObjMenuState,
-  OpenConnectionOptions,
   OracleClientStatus,
-  PatchTab,
   PwPromptState,
-  RunInfo,
   ScriptStatement,
-  Session,
   SessionTab,
   SqlParamPromptState,
-  SourceEditTarget,
-  SourceRef,
   Status,
-  TableDdl,
-  TableData,
-  TableSection,
-  Tone,
   TxConfirmState,
 } from './app/types';
-import { asDate, numericColumns } from './results/gridModel';
 import { ResultGrid } from './results/ResultGrid';
-import { SessionTabBar } from './sessions/SessionTabBar';
-import { SourceView, NO_COMPILE_ERRORS, SOURCE_LINE_CAP } from './editor/SourceView';
+import { SourceView } from './editor/SourceView';
 import { ObjectDetailView } from './results/ObjectDetailView';
 import { SidebarPanels, StatusBar, TopbarActions } from './app/AppChrome';
-import { recordsEqual, sameStringLists } from './app/pure';
+import { recordsEqual } from './app/pure';
 import {
   CommandWindowMount,
   DebugExternalMount,
@@ -374,39 +114,18 @@ import {
   ProgramMount,
   SessionTabMount,
 } from './app/AppMounts';
-import { ProgramWindow } from './editor/ProgramWindow';
 import {
-  explorerGroupCount,
-  explorerTotalForRawCounts,
   isDropEnabledType,
   objectDdlLabel,
-  objectDetailsStatus,
-  objectKindOf,
-  programUnitLabel,
-  propertyOf,
-  sectionErrors,
 } from './app/objectMeta';
 import {
   api,
-  asPreviewBytes,
-  formatDebugReturn,
-  formatWhen,
   ipcMessage,
-  pick,
-  statementAtOffset,
-  tokenColor,
-  toObjectRow,
-  withUiTimeout,
 } from './app/helpers';
 import { useStatusFeed } from './app/useStatusFeed';
 import type {
   BlobEditState,
-  CellCommitArgs,
-  CellLink,
-  CellRect,
   ClobEditState,
-  GridDraft,
-  LobEditArgs,
   ResultGridHandle,
 } from './results/gridModel';
 
@@ -443,12 +162,6 @@ const DEFAULT_STATUS: Status = {
   tone: 'neutral',
   text: 'Sessão não iniciada — crie ou conecte uma conexão salva no painel Conexões.',
 };
-
-/* Defaults estáveis para não recriar arrays/objetos a cada render. */
-const EMPTY_STRING_LIST: string[] = [];
-const EMPTY_NUMBER_RECORD: Record<string, number> = {};
-const EMPTY_STRING_RECORD: Record<string, string> = {};
-
 
 export default function App() {
   if (DEV) renderProbe.bump('App');
@@ -963,7 +676,6 @@ export default function App() {
   /* Setters da aba ativa — o Explorer e o editor sempre editam a aba em foco. */
   const {
     setSql,
-    applySqlCommit,
     flushSqlCommit,
     discardSqlCommit,
     commitSqlThrottled,
@@ -978,7 +690,6 @@ export default function App() {
     draftSqlRef,
     sqlEditorRef,
     patchTab,
-    setTabs,
     setDraftSql,
     okFor,
     failFor,
@@ -1007,12 +718,7 @@ export default function App() {
     [patchTab],
   );
   /** Descarta a lista em voo e a cacheada; a próxima consulta vem do dicionário. */
-  const {
-    clearCompletionCache,
-    loadCompletionObjects,
-    loadCompletionColumns,
-    loadCompletionPackageMembers,
-  } = useCompletion({
+  const { clearCompletionCache } = useCompletion({
     activeTabId,
     activeTabIdRef,
     objectDecorRef,
@@ -1044,7 +750,6 @@ export default function App() {
     openDiagramTab,
     openLinkedQuery,
     openCommandWindow,
-    appendCommandLines,
     setCommandInput,
     commandHistoryStep,
     clearCommandWindow,
@@ -1064,7 +769,6 @@ export default function App() {
     debugStartSeqRef,
     debugOpSeqRef,
     oracleClient,
-    confirm,
     setTabs,
     setActiveTabId,
     setDraftSql,
@@ -1073,7 +777,6 @@ export default function App() {
     setPwPrompt,
     setPwError,
     setSqlHistory,
-    setTxConfirm,
     setDebugExternal,
     setJoinPopup,
     beginBusyConn,
@@ -1081,7 +784,6 @@ export default function App() {
     discardSqlCommit,
     loadDiagram,
     patchTab,
-    ok,
     info,
     fail,
     okFor,
@@ -1098,7 +800,6 @@ export default function App() {
     createSourceTab,
     setProgramUnit,
     openSourceEditor,
-    changeProgramSource,
     flushProgramCommit,
     commitProgramThrottled,
     compileProgram,
@@ -1116,7 +817,6 @@ export default function App() {
     flushSqlCommit,
     clearCompletionCache,
     patchTab,
-    ok,
     infoFor,
     fail,
     failFor,
@@ -1135,23 +835,17 @@ export default function App() {
   });
 
   const {
-    bumpExplorerSeq,
-    loadExplorerCounts,
     loadExplorerGroup,
-    loadExplorerSearch,
     loadObjects,
     toggleExplorerType,
     loadMoreExplorerGroup,
     expandAllExplorerTypes,
-    loadSource,
-    loadObjectDetails,
     loadObjectSection,
     openObject,
     openObjectMenu,
     editExplorerObject,
     openDebugExplorerObject,
     compileExplorerObject,
-    markDiagramsStale,
     refreshExplorersForDdl,
     dropExplorerObject,
   } = createExplorerController({
@@ -1165,7 +859,6 @@ export default function App() {
     okFor,
     infoFor,
     failFor,
-    ok,
     clearCompletionCache,
     listSeqRef,
     detailSeqRef,
@@ -1178,7 +871,6 @@ export default function App() {
     setPwError,
   });
   const {
-    changeProgramBreakpoint,
     toggleProgramBreakpoint,
     selectDebugSubprogram,
     removeProgramBreakpoint,
@@ -1188,19 +880,13 @@ export default function App() {
     removeDebugOer,
     clearDebugOer,
     navigateDebugFrame,
-    openDebugParams,
-    reloadDebugDialogSelection,
     reloadDebugDialogOverload,
     reloadDebugDialogSubprogram,
-    prepareDebug,
     precompileDebugAtEntry,
-    openExternalUnit,
     handleDebugFatal,
-    applyDebugStop,
     runDebugStart,
     startDebugFromDialog,
     debugContinueProgram,
-    finishDebugStop,
     debugStopProgram,
     debugRunToCursor,
     confirmDebugStop,
@@ -1211,7 +897,6 @@ export default function App() {
   } = createDebugController({
     tabsRef,
     patchTab,
-    dialog,
     debugDialog,
     skipExternal,
     compileDebugDeps,
@@ -1225,7 +910,6 @@ export default function App() {
     setPrefs,
     compileProgram,
     flushProgramCommit,
-    ok,
     infoFor,
     failFor,
     setDebugDialog,
@@ -1236,7 +920,6 @@ export default function App() {
     setPwError,
   });
   const {
-    toDraft,
     openNewDialog,
     openEditDialog,
     dialogSubmit,
@@ -1260,7 +943,6 @@ export default function App() {
     store,
     storeRef,
     oracleClient,
-    dialog,
     pwPrompt,
     folderDialog,
     confirm,
@@ -1309,7 +991,6 @@ export default function App() {
     openLob,
     saveLob,
     closeLobDialog,
-    waitPendingPosts,
     postCellEdit,
     openLobEdit,
     closeClobEdit,
@@ -1333,7 +1014,6 @@ export default function App() {
     detailSeqRef,
     clobEdit,
     blobEdit,
-    lobDialog,
     sqlParamPrompt,
     setClobEdit,
     setBlobEdit,

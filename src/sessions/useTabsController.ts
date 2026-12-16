@@ -4,7 +4,6 @@
 import { useCallback } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type {
-  ConfirmState,
   ConnectionsStore,
   DebugExternalState,
   JoinPopupState,
@@ -38,18 +37,9 @@ import { formatStatementOutput } from '../commandWindow/commandFormat';
 import { describeObject } from '../commandWindow/commandDescribe';
 import type { CommandEntry } from '../app/types';
 import {
-  commandForEvent,
-  eventChord,
-  resolveKeymap,
-} from '../services/keymap';
-import {
-  insertionIndex,
-  lastSqlTabForConnection,
   moveTab,
   nextOpenSeq,
-  sqlOrdinals,
 } from '../sessions/tabOrder';
-import { isSqlDocumentDirty } from '../editor/sqlDocument';
 import { api, ipcMessage } from '../app/helpers';
 
 const DEFAULT_SQL = '';
@@ -69,7 +59,6 @@ export interface TabsDeps {
   debugStartSeqRef: MutableRefObject<Record<string, number>>;
   debugOpSeqRef: MutableRefObject<Record<string, number>>;
   oracleClient: import('../app/types').OracleClientStatus | null;
-  confirm: ConfirmState | null;
   setTabs: (next: SessionTab[] | ((prev: SessionTab[]) => SessionTab[])) => void;
   setActiveTabId: (id: string | null) => void;
   setDraftSql: Dispatch<SetStateAction<string>>;
@@ -78,7 +67,6 @@ export interface TabsDeps {
   setPwPrompt: Dispatch<SetStateAction<PwPromptState | null>>;
   setPwError: Dispatch<SetStateAction<string | null>>;
   setSqlHistory: Dispatch<SetStateAction<SqlHistoryEntry[]>>;
-  setTxConfirm: Dispatch<SetStateAction<TxConfirmState | null>>;
   setDebugExternal: Dispatch<SetStateAction<DebugExternalState | null>>;
   setJoinPopup: Dispatch<SetStateAction<JoinPopupState | null>>;
   beginBusyConn: (id: string) => number;
@@ -86,7 +74,6 @@ export interface TabsDeps {
   discardSqlCommit: () => void;
   loadDiagram: (tabId: string) => Promise<void>;
   patchTab: PatchTab;
-  ok: (text: string) => void;
   info: (text: string) => void;
   fail: (prefix: string, e: any, tabId?: string | null) => void;
   okFor: (id: string, text: string) => void;
@@ -116,7 +103,6 @@ export function useTabsController(deps: TabsDeps) {
     debugStartSeqRef,
     debugOpSeqRef,
     oracleClient,
-    confirm,
     setTabs,
     setActiveTabId,
     setDraftSql,
@@ -125,7 +111,6 @@ export function useTabsController(deps: TabsDeps) {
     setPwPrompt,
     setPwError,
     setSqlHistory,
-    setTxConfirm,
     setDebugExternal,
     setJoinPopup,
     beginBusyConn,
@@ -133,7 +118,6 @@ export function useTabsController(deps: TabsDeps) {
     discardSqlCommit,
     loadDiagram,
     patchTab,
-    ok,
     info,
     fail,
     okFor,
@@ -875,7 +859,6 @@ export function useTabsController(deps: TabsDeps) {
     openDiagramTab,
     openLinkedQuery,
     openCommandWindow,
-    appendCommandLines,
     setCommandInput,
     commandHistoryStep,
     clearCommandWindow,

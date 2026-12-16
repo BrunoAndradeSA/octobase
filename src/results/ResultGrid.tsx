@@ -529,7 +529,7 @@ export function ResultGrid({
       }
       return result;
     },
-    [rows, onCellCommit],
+    [rows, onCellCommit, edit],
   );
 
   const commitDraft = useCallback(async () => {

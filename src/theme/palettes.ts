@@ -7,8 +7,6 @@ import {
   type ColorScheme,
   type Palette,
   type PaletteId,
-  type PaletteMonaco,
-  type PalettePreview,
 } from './paletteBuilder';
 import { VSCODE_SEEDS_BY_SCHEME } from './vscodePalettes';
 

@@ -2,7 +2,7 @@
     expansão de um nível por clique. O painel busca a raiz e as expansões; o
     cache em memória sobrevive à troca de abas. */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SchemaDiagram } from '../diagram/SchemaDiagram';
 import { callGraphToSchemaDiagram, mergeCallExpansion } from '../diagram/callModel';
 import {

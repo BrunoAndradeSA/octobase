@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { IconAlert, IconPlug, IconUnlock } from '../ui/icons';
 import { Modal } from './Modal';
 import type { PublicConnection } from './types';

@@ -5,7 +5,6 @@ import type { OnMount } from '@monaco-editor/react';
 import type {
   LobDialogState,
   PatchTab,
-  RunInfo,
   ScriptStatement,
   SessionTab,
   SqlParamPromptState,
@@ -13,33 +12,23 @@ import type {
 } from '../app/types';
 import type { BlobEditState, ClobEditState, LobEditArgs, ResultGridHandle } from './gridModel';
 import type { SqlHistoryEntry } from '../services/sqlHistory';
-import { addSqlHistory, saveSqlHistory } from '../services/sqlHistory';
+import { saveSqlHistory } from '../services/sqlHistory';
 import { scanSqlParameters, substituteSql } from '../services/sqlParameters';
-import { splitScript } from '../../electron/sqlSplit';
-import { formatCellValue, formatRowsForExport } from '../services/dataFormats';
 import { api, asPreviewBytes, ipcMessage, statementAtOffset } from '../app/helpers';
 import type { ResultExportEvent } from './ExportMenu';
 import type { Preferences } from '../preferences/preferences';
 import {
   captureOriginal,
-  editKey,
   journalSize,
-  journalForResult,
-  journaledRowIds,
   restoreJournal,
   setCellValue,
-  type EditJournal,
 } from './cellEdit';
-import { applyResultPage, canLoadMore, markResultIncomplete } from './resultPaging';
-import { ROW_ID_PROPERTY, type EditColumn, type EditInfo } from '../../electron/editTypes';
+import { ROW_ID_PROPERTY } from '../../electron/editTypes';
 import {
   formatByteSize,
-  isLobRef,
-  lobLabel,
   LOB_PREVIEW_MAX_CHARS,
   type LobRef,
 } from '../../electron/lobContent';
-import { cachedLinkedQuery, type FkRef } from './linkedQuery';
 import type { CellCommitResult } from './CellEditor';
 
 /* DDL muda o dicionário: a lista do Code Assistant é recarregada na próxima vez. */
@@ -58,7 +47,6 @@ export interface ResultsDeps {
   detailSeqRef: MutableRefObject<Record<string, number>>;
   clobEdit: ClobEditState | null;
   blobEdit: BlobEditState | null;
-  lobDialog: LobDialogState | null;
   sqlParamPrompt: SqlParamPromptState | null;
   setClobEdit: Dispatch<SetStateAction<ClobEditState | null>>;
   setBlobEdit: Dispatch<SetStateAction<BlobEditState | null>>;
@@ -104,7 +92,6 @@ export function createResultsController(deps: ResultsDeps) {
     detailSeqRef,
     clobEdit,
     blobEdit,
-    lobDialog,
     sqlParamPrompt,
     setClobEdit,
     setBlobEdit,
@@ -857,7 +844,6 @@ export function createResultsController(deps: ResultsDeps) {
     openLob,
     saveLob,
     closeLobDialog,
-    waitPendingPosts,
     postCellEdit,
     openLobEdit,
     closeClobEdit,

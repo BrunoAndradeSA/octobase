@@ -1,7 +1,7 @@
 /** Popup do Modelo de uma view referenciada. Mantém uma pilha de navegação e
     um cache em memória; Voltar não refaz a busca. */
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from '../connections/Modal';
 import { JoinModelPanel } from '../results/JoinModelPanel';
 import type { ViewJoinGraph, ViewJoinLink } from './types';

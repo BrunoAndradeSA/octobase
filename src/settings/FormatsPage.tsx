@@ -1,7 +1,6 @@
 /* Página Formatos de dados — máscaras de exibição por tipo Oracle.
    docs/GUIDELINES.md/: a preferência vale só para o grid/exportação; o valor
    nativo e o SQL não são tocados. */
-import React from 'react';
 import {
   DEFAULT_DATA_FORMATS,
   formatDateMask,

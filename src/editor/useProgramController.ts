@@ -16,7 +16,6 @@ import {
   applyUnitCompile,
   compileOrder,
   createProgramDoc,
-  normalizeCompileErrors,
   programHasDirtyUnits,
   programMatchesTarget,
   unitPathKey,
@@ -59,7 +58,6 @@ export interface ProgramDeps {
   flushSqlCommit: () => void;
   clearCompletionCache: () => void;
   patchTab: PatchTab;
-  ok: (text: string) => void;
   infoFor: (id: string, text: string) => void;
   fail: (prefix: string, e: any, tabId?: string | null) => void;
   failFor: (id: string, prefix: string, e: any) => void;
@@ -90,7 +88,6 @@ export function useProgramController(deps: ProgramDeps) {
     flushSqlCommit,
     clearCompletionCache,
     patchTab,
-    ok,
     infoFor,
     fail,
     failFor,
@@ -940,7 +937,6 @@ export function useProgramController(deps: ProgramDeps) {
     createSourceTab,
     setProgramUnit,
     openSourceEditor,
-    changeProgramSource,
     flushProgramCommit,
     commitProgramThrottled,
     compileProgram,

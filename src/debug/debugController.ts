@@ -11,7 +11,6 @@ import type {
   DebugStartRequest,
   DebugStopPayload,
   DebugSubprogramDescriptor,
-  DialogState,
   PatchTab,
   PwPromptState,
   SessionTab,
@@ -41,7 +40,6 @@ import { api, formatDebugReturn, ipcMessage, withUiTimeout } from '../app/helper
 export interface DebugDeps {
   tabsRef: { current: SessionTab[] };
   patchTab: PatchTab;
-  dialog: DialogState | null;
   debugDialog: DebugDialogState | null;
   skipExternal: boolean;
   compileDebugDeps: boolean;
@@ -55,7 +53,6 @@ export interface DebugDeps {
   setPrefs: (next: Preferences) => void;
   compileProgram: (tabId: string, opts?: { forDebug?: boolean }) => Promise<boolean>;
   flushProgramCommit: () => void;
-  ok: (text: string) => void;
   infoFor: (id: string, text: string) => void;
   failFor: (id: string, prefix: string, e: any) => void;
   setDebugDialog: Dispatch<SetStateAction<DebugDialogState | null>>;
@@ -70,7 +67,6 @@ export function createDebugController(deps: DebugDeps) {
   const {
     tabsRef,
     patchTab,
-    dialog,
     debugDialog,
     skipExternal,
     compileDebugDeps,
@@ -84,7 +80,6 @@ export function createDebugController(deps: DebugDeps) {
     setPrefs,
     compileProgram,
     flushProgramCommit,
-    ok,
     infoFor,
     failFor,
     setDebugDialog,
@@ -1720,7 +1715,6 @@ export function createDebugController(deps: DebugDeps) {
   /* --------------------------- Atalhos --------------------------------- */
 
   return {
-    changeProgramBreakpoint,
     toggleProgramBreakpoint,
     selectDebugSubprogram,
     removeProgramBreakpoint,
@@ -1730,19 +1724,13 @@ export function createDebugController(deps: DebugDeps) {
     removeDebugOer,
     clearDebugOer,
     navigateDebugFrame,
-    openDebugParams,
-    reloadDebugDialogSelection,
     reloadDebugDialogOverload,
     reloadDebugDialogSubprogram,
-    prepareDebug,
     precompileDebugAtEntry,
-    openExternalUnit,
     handleDebugFatal,
-    applyDebugStop,
     runDebugStart,
     startDebugFromDialog,
     debugContinueProgram,
-    finishDebugStop,
     debugStopProgram,
     debugRunToCursor,
     confirmDebugStop,
