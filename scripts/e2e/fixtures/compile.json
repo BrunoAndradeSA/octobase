@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "domain": "compile",
+  "description": "Compilação no Program Window via oracle:compile: sucesso, erro estruturado de ALL_ERRORS e package spec/body.",
+  "scenarios": [
+    {
+      "id": "compile-procedure-valid-and-invalid",
+      "description": "PROCEDURE válida compila; fonte inválida devolve ALL_ERRORS com a linha do erro.",
+      "cleanup": [
+        "begin execute immediate 'drop procedure qc_e2e_compile_proc'; exception when others then null; end;",
+        "begin execute immediate 'drop procedure qc_e2e_compile_bad'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "compile",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_COMPILE_PROC",
+          "type": "PROCEDURE",
+          "source": "PROCEDURE qc_e2e_compile_proc(p_in IN NUMBER) IS\n  l_out NUMBER;\nBEGIN\n  l_out := p_in + 1;\nEND qc_e2e_compile_proc;",
+          "expect": { "ok": true, "executed": true, "errorCount": 0, "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "select status from user_objects where object_name = 'QC_E2E_COMPILE_PROC' and object_type = 'PROCEDURE'",
+          "expect": { "ok": true, "columns": ["STATUS"], "rows": [{ "STATUS": "VALID" }] }
+        },
+        {
+          "op": "sql",
+          "sql": "begin qc_e2e_compile_proc(41); end;",
+          "expect": { "ok": true, "outcomeKind": "plsql" }
+        },
+        {
+          "op": "compile",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_COMPILE_BAD",
+          "type": "PROCEDURE",
+          "source": "PROCEDURE qc_e2e_compile_bad IS\nBEGIN\n  this is bad;\nEND qc_e2e_compile_bad;",
+          "expect": {
+            "ok": false,
+            "executed": true,
+            "errorsAtLeast": 1,
+            "firstErrorLine": 3,
+            "firstErrorTextIncludes": "PLS-00103"
+          }
+        }
+      ]
+    },
+    {
+      "id": "compile-package-spec-and-body",
+      "description": "PACKAGE e PACKAGE BODY compilam em sequência e a função fica executável.",
+      "cleanup": [
+        "begin execute immediate 'drop package qc_e2e_compile_pkg'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "compile",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_COMPILE_PKG",
+          "type": "PACKAGE",
+          "source": "PACKAGE qc_e2e_compile_pkg IS\n  FUNCTION double_it(p IN NUMBER) RETURN NUMBER;\nEND qc_e2e_compile_pkg;",
+          "expect": { "ok": true, "executed": true, "errorCount": 0 }
+        },
+        {
+          "op": "compile",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_COMPILE_PKG",
+          "type": "PACKAGE BODY",
+          "source": "PACKAGE BODY qc_e2e_compile_pkg IS\n  FUNCTION double_it(p IN NUMBER) RETURN NUMBER IS\n  BEGIN\n    RETURN p * 2;\n  END double_it;\nEND qc_e2e_compile_pkg;",
+          "expect": { "ok": true, "executed": true, "errorCount": 0 }
+        },
+        {
+          "op": "sql",
+          "sql": "select qc_e2e_compile_pkg.double_it(21) as v from dual",
+          "expect": { "ok": true, "columns": ["V"], "rows": [{ "V": 42 }] }
+        }
+      ]
+    }
+  ]
+}

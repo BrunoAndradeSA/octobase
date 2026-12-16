@@ -293,3 +293,25 @@ motivo aqui.
   exige `<AppView vm={viewModel} />`, os marcadores do contrato e que o
   AppView não use hooks de estado/efeito. `verify-brand-assets` passou a
   conferir `<BrandMark>` no AppView. Nenhum DOM, IPC ou comportamento mudou.
+- **2026-12-16 — G3 (suíte E2E com fixtures versionadas):** criada a suíte
+  estruturada em `scripts/e2e-suite.mjs` com fixtures JSON versionados
+  (`version: 1`) para DML, DDL, compile e debug em
+  `scripts/e2e/fixtures/*.json`. O runner sobe o Electron real, usa o
+  `window.api` (renderer → preload → IPC → main → Oracle) e executa passos
+  declarativos (`sql`, `compile`, `objectDrop`, `debug`), com `cleanup`
+  idempotente antes/depois de cada cenário, sessão própria por cenário e
+  teardown de debug/sessões em falha. O debug resolve breakpoints por marcador
+  de linha no `ALL_SOURCE` e cobre preflight, continue, step over, variáveis,
+  backtrace e stop (`targetClosed`/`supervisorClosed`). O relatório JSON
+  (padrão `.tmp/e2e/report.json`, ou `--report`) inclui tempos/evidências e
+  `rendererErrors`; exit codes 0 (ok), 1 (falha) e 2 (config/fixture inválida).
+  O runner aceita conexão salva (`OCTOBASE_E2E_CONNECTION`, padrão
+  `Oracle Docker`) ou modo credenciais por ambiente
+  (`OCTOBASE_E2E_USER/PASSWORD/CONNECT`) com perfil temporário
+  `.tmp/e2e/userdata`, permitindo execução agendada sem perfil local; senha
+  nunca é impressa nem gravada no relatório. O contrato puro de fixtures
+  (`scripts/lib/e2e-fixtures.mjs`: validação, filtros, interpolação,
+  parseConnectTarget) é coberto por `test:e2e-fixtures` no `npm test`; o runner
+  opt-in é `npm run test:e2e` e o agendamento (cron/self-hosted) está
+  documentado em `scripts/e2e/README.md`. Nenhum SQL do produto foi duplicado:
+  os passos usam os handlers reais de IPC.

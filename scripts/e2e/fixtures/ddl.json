@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "domain": "ddl",
+  "description": "DDL e ações de objeto do Explorer via IPC (CREATE/ALTER/COMMENT, view e objectDrop).",
+  "scenarios": [
+    {
+      "id": "ddl-create-alter-drop",
+      "description": "CREATE TABLE, ALTER TABLE, COMMENT e drop pelo handler do Explorer.",
+      "cleanup": [
+        "begin execute immediate 'drop table qc_e2e_ddl purge'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "create table qc_e2e_ddl (id number primary key, label varchar2(40), amount number default 0)",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE", "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "alter table qc_e2e_ddl add (note varchar2(80))",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "ALTER" }
+        },
+        {
+          "op": "sql",
+          "sql": "comment on table qc_e2e_ddl is 'E2E G3 DDL fixture'",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "sql",
+          "sql": "select column_name from user_tab_columns where table_name = 'QC_E2E_DDL' order by column_id",
+          "expect": {
+            "ok": true,
+            "columns": ["COLUMN_NAME"],
+            "rows": [
+              { "COLUMN_NAME": "ID" },
+              { "COLUMN_NAME": "LABEL" },
+              { "COLUMN_NAME": "AMOUNT" },
+              { "COLUMN_NAME": "NOTE" }
+            ]
+          }
+        },
+        {
+          "op": "objectDrop",
+          "name": "QC_E2E_DDL",
+          "type": "TABLE",
+          "expect": { "ok": true, "executed": true, "ddlIncludes": "QC_E2E_DDL", "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "select count(*) as n from user_tables where table_name = 'QC_E2E_DDL'",
+          "expect": { "ok": true, "rows": [{ "N": 0 }] }
+        }
+      ]
+    },
+    {
+      "id": "ddl-view-lifecycle",
+      "description": "View sobre tabela do fixture: criação, consulta e drop pelo Explorer.",
+      "cleanup": [
+        "begin execute immediate 'drop view qc_e2e_ddl_view'; exception when others then null; end;",
+        "begin execute immediate 'drop table qc_e2e_ddl_base purge'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "create table qc_e2e_ddl_base (id number primary key, name varchar2(40))",
+          "expect": { "ok": true, "outcomeKind": "ddl" }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_ddl_base values (1, 'alpha')",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace view qc_e2e_ddl_view as select id, name from qc_e2e_ddl_base",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE" }
+        },
+        {
+          "op": "sql",
+          "sql": "select id, name from qc_e2e_ddl_view order by id",
+          "expect": {
+            "ok": true,
+            "columns": ["ID", "NAME"],
+            "rows": [{ "ID": 1, "NAME": "alpha" }]
+          }
+        },
+        {
+          "op": "objectDrop",
+          "name": "QC_E2E_DDL_VIEW",
+          "type": "VIEW",
+          "expect": { "ok": true, "executed": true, "ddlIncludes": "QC_E2E_DDL_VIEW" }
+        },
+        {
+          "op": "sql",
+          "sql": "select count(*) as n from user_views where view_name = 'QC_E2E_DDL_VIEW'",
+          "expect": { "ok": true, "rows": [{ "N": 0 }] }
+        }
+      ]
+    }
+  ]
+}

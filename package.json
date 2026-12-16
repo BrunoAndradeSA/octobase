@@ -121,6 +121,8 @@
     "test:view-model:ui": "node scripts/view-model-ui-smoke.cjs",
     "test:g1-ui": "node scripts/g1-ui-smoke.cjs",
     "test:g3-ui": "node scripts/g3-ui-smoke.cjs",
+    "test:e2e": "node scripts/e2e-suite.mjs",
+    "test:e2e-fixtures": "node electron/tests/e2e-fixtures.test.js",
     "test:thick": "npm run test:oracle-client && npm run test:connection-target && npm run test:tns && npm run test:oracle-config && npm run test:connections-store && npm run test:smoke-checks && npm run test:native-deps && npm run test:scripts",
     "smoke:thick": "npm run build:electron && node scripts/smoke-thick.mjs",
     "smoke:debug": "npm run build:electron && node scripts/debug-smoke.mjs",

@@ -221,6 +221,8 @@ npm run smoke:debug
 # Smokes E2E do renderer (CDP + app real + Oracle salvo); em Linux headless:
 xvfb-run -a npm run test:g1-ui
 xvfb-run -a npm run test:g3-ui
+# Suíte E2E versionada (DML/DDL/compile/debug) + relatório JSON:
+xvfb-run -a npm run test:e2e -- --report .tmp/e2e/report.json
 ```
 
 O `test:g1-ui` conecta na conexão salva (padrão `Oracle Docker`), expande a
@@ -230,6 +232,13 @@ O `test:g3-ui` cobre paginação de 10k linhas com orçamento por página
 (`OCTOBASE_G3_UI_PAGES` configurável; 50 = 10k linhas), ordenação local em 3
 estados, DBMS_OUTPUT, DDL com refresh do Explorer, transação por aba com
 diálogo de confirmação de Commit/Rollback e Command Window.
+
+O `test:e2e` executa a suíte E2E estruturada com fixtures versionadas em
+`scripts/e2e/fixtures/` (DML, DDL, compile e debug) contra o Oracle de testes,
+gera relatório JSON (padrão `.tmp/e2e/report.json`) e aceita `--domain`,
+`--scenario`, `--connection`, `--port` e `--report`. Sem perfil salvo, use
+`OCTOBASE_E2E_USER`/`OCTOBASE_E2E_PASSWORD`/`OCTOBASE_E2E_CONNECT`; detalhes de
+pré-requisitos e agendamento em `scripts/e2e/README.md`.
 
 O CI em `.github/workflows/ci.yml` executa `npm ci`, typecheck, lint e a regressão
 unitária em cada push e pull request.

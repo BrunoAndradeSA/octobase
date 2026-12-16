@@ -80,6 +80,7 @@ const scripts = [
   'test:app-structure',
   'test:main-structure',
   'test:monaco-lazy',
+  'test:e2e-fixtures',
   /* test:oracle-client depende do Instant Client/libaio da máquina; fica
      opt-in (npm run test:oracle-client), como os smokes. */
   'test:connection-target',

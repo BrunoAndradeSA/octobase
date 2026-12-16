@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "domain": "debug",
+  "description": "Debug PL/SQL de ponta a ponta via IPC do app: preflight, breakpoint, step, variáveis, backtrace e teardown.",
+  "scenarios": [
+    {
+      "id": "debug-procedure-breakpoint-step",
+      "description": "PROCEDURE no schema da conexão: para no breakpoint, step over, inspeciona variável/backtrace e encerra limpo.",
+      "cleanup": [
+        "begin execute immediate 'drop procedure qc_e2e_debug_proc'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_debug = true",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "sql",
+          "sql": "alter session set plsql_optimize_level = 1",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "sql",
+          "sql": "create or replace procedure qc_e2e_debug_proc is\n  l_value number := 7;\nbegin\n  l_value := l_value + 1; -- E2E_DEBUG_BREAK\n  l_value := l_value * 2; -- E2E_DEBUG_AFTER\nend qc_e2e_debug_proc;",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE" }
+        },
+        {
+          "op": "debug",
+          "owner": "{{owner}}",
+          "name": "QC_E2E_DEBUG_PROC",
+          "type": "PROCEDURE",
+          "breakpoints": [{ "marker": "E2E_DEBUG_BREAK" }],
+          "actions": [
+            {
+              "action": "continue",
+              "expect": {
+                "reason": 3,
+                "reasonName": "reason_breakpoint",
+                "unit": "QC_E2E_DEBUG_PROC",
+                "lineMarker": "E2E_DEBUG_BREAK"
+              }
+            },
+            {
+              "action": "stepOver",
+              "expect": {
+                "reason": 9,
+                "reasonName": "reason_line",
+                "unit": "QC_E2E_DEBUG_PROC",
+                "lineMarker": "E2E_DEBUG_AFTER"
+              }
+            },
+            {
+              "action": "variables",
+              "names": ["L_VALUE"],
+              "expect": { "values": { "L_VALUE": "8" }, "statuses": { "L_VALUE": "success" } }
+            },
+            {
+              "action": "backtrace",
+              "expect": { "frameIncludes": "QC_E2E_DEBUG_PROC" }
+            },
+            {
+              "action": "continue",
+              "expect": { "ended": true }
+            }
+          ],
+          "expect": {
+            "preflightOk": true,
+            "preflightDebugInfo": "yes",
+            "stopOk": true,
+            "stopTargetClosed": true,
+            "stopSupervisorClosed": true
+          }
+        }
+      ]
+    }
+  ]
+}

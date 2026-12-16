@@ -24,6 +24,8 @@ const SCRIPTS = [
   'scripts/lib/native-deps.mjs',
   'scripts/lib/smoke-checks.mjs',
   'scripts/generate-palette-css.mjs',
+  'scripts/e2e-suite.mjs',
+  'scripts/lib/e2e-fixtures.mjs',
 ];
 
 const results = [];
@@ -34,7 +36,7 @@ for (const script of SCRIPTS) {
 }
 
 /* `--help` precisa funcionar sem tocar em rede, vendor ou node_modules. */
-for (const script of ['scripts/ensure-electron.mjs', 'scripts/fetch-instantclient.mjs', 'scripts/verify-instantclient.mjs', 'scripts/verify-package.mjs', 'scripts/prune-oracledb-glues.mjs', 'scripts/dist.mjs']) {
+for (const script of ['scripts/ensure-electron.mjs', 'scripts/fetch-instantclient.mjs', 'scripts/verify-instantclient.mjs', 'scripts/verify-package.mjs', 'scripts/prune-oracledb-glues.mjs', 'scripts/dist.mjs', 'scripts/e2e-suite.mjs']) {
   const help = spawnSync(process.execPath, [path.join(repoRoot, script), '--help'], { encoding: 'utf8' });
   results.push([`--help ${script}`, help.status === 0 && /Uso:/.test(help.stdout), (help.stderr || '').trim().split('\n').slice(0, 4).join(' | ')]);
 }

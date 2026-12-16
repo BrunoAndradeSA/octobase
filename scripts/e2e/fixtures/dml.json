@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "domain": "dml",
+  "description": "DML e transação por sessão via executeScript do app (SELECT, INSERT, UPDATE, ROLLBACK e COMMIT).",
+  "scenarios": [
+    {
+      "id": "dml-select-roundtrip",
+      "description": "SELECT literal preserva número, texto Unicode e NULL no resultado IPC.",
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "SELECT 42 AS N, 'ação € 日本' AS TXT, CAST(NULL AS VARCHAR2(10)) AS NULO FROM dual",
+          "expect": {
+            "ok": true,
+            "columns": ["N", "TXT", "NULO"],
+            "rows": [{ "N": 42, "TXT": "ação € 日本", "NULO": null }],
+            "pendingTx": false,
+            "txClosed": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "dml-crud-transaction",
+      "description": "CRUD em tabela própria: ROLLBACK desfaz writes e COMMIT persiste na mesma sessão.",
+      "cleanup": [
+        "begin execute immediate 'drop table qc_e2e_dml purge'; exception when others then null; end;"
+      ],
+      "steps": [
+        {
+          "op": "sql",
+          "sql": "create table qc_e2e_dml (id number primary key, name varchar2(40), amount number)",
+          "expect": { "ok": true, "outcomeKind": "ddl", "outcomeVerb": "CREATE", "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_dml values (1, 'um', 10)",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_dml values (2, 'dois', 20)",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "update qc_e2e_dml set amount = amount + 5 where id = 1",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "select id, name, amount from qc_e2e_dml order by id",
+          "expect": {
+            "ok": true,
+            "columns": ["ID", "NAME", "AMOUNT"],
+            "rows": [
+              { "ID": 1, "NAME": "um", "AMOUNT": 15 },
+              { "ID": 2, "NAME": "dois", "AMOUNT": 20 }
+            ],
+            "rowCount": 2,
+            "pendingTx": true
+          }
+        },
+        {
+          "op": "sql",
+          "sql": "rollback",
+          "expect": { "ok": true, "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "select count(*) as n from qc_e2e_dml",
+          "expect": { "ok": true, "columns": ["N"], "rows": [{ "N": 0 }], "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "insert into qc_e2e_dml values (3, 'três', 30)",
+          "expect": { "ok": true, "rowsAffected": 1, "pendingTx": true }
+        },
+        {
+          "op": "sql",
+          "sql": "commit",
+          "expect": { "ok": true, "pendingTx": false }
+        },
+        {
+          "op": "sql",
+          "sql": "select id, name, amount from qc_e2e_dml order by id",
+          "expect": {
+            "ok": true,
+            "rows": [{ "ID": 3, "NAME": "três", "AMOUNT": 30 }],
+            "pendingTx": false
+          }
+        }
+      ]
+    }
+  ]
+}
