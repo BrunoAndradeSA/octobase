@@ -64,16 +64,32 @@ const cases = [
     assert.strictEqual(got.tnsAdmin, '/conn/dir');
   }],
   ['nenhum caminho monta alvo direto do store (open/test/debug/DDL)', () => {
-    const main = fs.readFileSync(path.join(repoRoot, 'electron', 'main.ts'), 'utf8');
-    const offenders = main
-      .split(/\r?\n/)
-      .map((line, i) => ({ line, n: i + 1 }))
-      .filter(({ line }) => /driverConnectOptions\(\s*connStore\.targetOf\(/.test(line)
-        || /connStore\.targetOf\([^)]*\)\s*,\s*[^)]*password/.test(line));
+    /* G1-main: os caminhos vivem em connectionRuntime, connectionsIpc e
+     * compileIpc; a varredura cobre todo o processo principal. */
+    const sources = [];
+    const walk = dir => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== 'tests') walk(full);
+        } else if (entry.name.endsWith('.ts')) {
+          sources.push({ file: path.relative(repoRoot, full), text: fs.readFileSync(full, 'utf8') });
+        }
+      }
+    };
+    walk(path.join(repoRoot, 'electron'));
+    const offenders = sources.flatMap(({ file, text }) =>
+      text
+        .split(/\r?\n/)
+        .map((line, i) => ({ file, line, n: i + 1 }))
+        .filter(({ line }) => /driverConnectOptions\(\s*connStore\.targetOf\(/.test(line)
+          || /connStore\.targetOf\([^)]*\)\s*,\s*[^)]*password/.test(line)),
+    );
     assert.deepStrictEqual(offenders, [], `caminhos sem resolução de alias: ${JSON.stringify(offenders)}`);
     // Toda chamada de driver passa por prepareConnectionTarget ou pelo logon cru.
-    const calls = (main.match(/oracledb\.getConnection\(/g) ?? []).length;
-    const resolved = (main.match(/prepareConnectionTarget\(/g) ?? []).length;
+    const all = sources.map(source => source.text).join('\n');
+    const calls = (all.match(/oracledb\.getConnection\(/g) ?? []).length;
+    const resolved = (all.match(/(?<!function )prepareConnectionTarget\(/g) ?? []).length;
     assert.ok(calls >= 4, `esperava >= 4 getConnection, vi ${calls}`);
     assert.ok(resolved >= 4, `esperava >= 4 prepareConnectionTarget (open/test/debug/DDL), vi ${resolved}`);
   }],

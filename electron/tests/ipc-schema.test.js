@@ -13,20 +13,37 @@ const {
 
 const root = path.resolve(__dirname, '../..');
 const preload = fs.readFileSync(path.join(root, 'electron/preload.ts'), 'utf8');
-const main = fs.readFileSync(path.join(root, 'electron/main.ts'), 'utf8');
 
 function channels(source, pattern) {
   return [...source.matchAll(pattern)].map(match => match[1]);
 }
 
+/* G1-main: os handlers são registrados nos módulos de domínio, não só no
+ * main.ts; varre todo o processo principal para manter o invariante de que
+ * cada canal do preload tem schema e exatamente um handler. */
+function electronSources(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== 'tests') out.push(...electronSources(full));
+    } else if (entry.name.endsWith('.ts')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
 const invoked = channels(preload, /ipcRenderer\.invoke\(\s*['"]([^'"]+)['"]/g);
-const handled = channels(main, /handleIpc\(\s*['"]([^'"]+)['"]/g);
+const handled = electronSources(path.join(root, 'electron')).flatMap(file =>
+  channels(fs.readFileSync(file, 'utf8'), /handleIpc\(\s*['"]([^'"]+)['"]/g),
+);
 const schemas = Object.keys(IPC_SCHEMAS).sort();
 
 assert.strictEqual(new Set(invoked).size, invoked.length, 'preload com canal duplicado');
-assert.strictEqual(new Set(handled).size, handled.length, 'main com handler duplicado');
+assert.strictEqual(new Set(handled).size, handled.length, 'processo principal com handler duplicado');
 assert.deepStrictEqual([...new Set(invoked)].sort(), schemas, 'schema ausente/sobrando para canal do preload');
-assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do main');
+assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do processo principal');
 assert.strictEqual(schemas.length, 76, 'todos os canais devem estar cobertos');
 
 /* Amostra válida gerada do próprio schema: garante que nenhuma regra é

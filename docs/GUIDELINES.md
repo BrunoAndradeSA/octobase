@@ -247,6 +247,24 @@ motivo aqui.
   modelo; `src/main.tsx` filtra apenas `name/message === 'Canceled'` no
   `unhandledrejection` (rever quando o Monaco for atualizado). O ESLint agora
   cobre `scripts/**/*.cjs`.
+- **2026-12-16 — G1-main (decomposição do processo principal):**
+  `electron/main.ts` caiu de 6.119 para ~190 linhas e ficou só com o wiring do
+  processo (single instance, `whenReady`, shut down com Commit/Rollback e
+  imports de efeito). O registro IPC validado (origem + schema M18) vive em
+  `ipcRegistry.ts`; o shell Electron em `appShell.ts` + `appState.ts`; o
+  debugger em `debug/debugMain.ts`; as sessões Oracle em `oracleSessions.ts`,
+  `sessionLifecycle.ts`, `sessionIdentity.ts` e `connectionRuntime.ts`; o
+  Explorer em `explorerService.ts`; o catálogo/detalhes de objetos em
+  `objectCatalog.ts`; e os canais IPC por domínio em `executionIpc.ts`,
+  `editIpc.ts`, `oracleMetadataIpc.ts`, `sessionOpsIpc.ts`, `explorerIpc.ts`,
+  `codeAssistantIpc.ts`, `compileIpc.ts`, `sqlFilesIpc.ts` e
+  `connectionsIpc.ts`. O main permanece como compositor de propósito: os
+  módulos de IPC registram os handlers no load e o `appShell` importa o
+  `debugMain`, preservando a ordem de registro e o boot. O teste
+  `electron/tests/main-structure.test.js` (`test:main-structure`) trava o teto
+  de 260 linhas, proíbe `handleIpc`/domínios no main e exige os marcadores dos
+  módulos extraídos. Nenhum canal, payload ou semântica de sessão/transação
+  mudou.
 - **2026-12-16 — Bloco M (performance e cobertura):** o runtime local do Monaco
   (`edcore.main`, ~3,3 MB) saiu do boot: `src/editor/monacoLoader.ts` carrega o
   chunk sob demanda e configura o loader; `src/editor/MonacoEditor.tsx` adia a

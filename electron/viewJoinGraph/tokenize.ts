@@ -26,10 +26,6 @@ const IDENT_PART = /[\p{L}\p{N}_$#]/u;
 const DIGIT = /[0-9]/;
 const SPACE = /\s/;
 
-function isQuoteDelimiter(ch: string): boolean {
-  return ch === '[' || ch === '{' || ch === '(' || ch === '<';
-}
-
 function closingDelimiter(ch: string): string {
   if (ch === '[') return ']';
   if (ch === '{') return '}';
