@@ -785,7 +785,7 @@ export function useTabsController(deps: TabsDeps) {
           case 'describe': {
             const lines = await describeObject(
               async (sql, binds) => {
-                const res: any = await api().execute(tabId, sql, binds);
+                const res = await api().execute(tabId, sql, binds);
                 if (res?.ok === false) {
                   throw new Error(String(res?.error ?? 'falha ao consultar o dicionário'));
                 }
@@ -807,7 +807,7 @@ export function useTabsController(deps: TabsDeps) {
             break;
           }
           case 'sql': {
-            const res: any = (await api().executeScript(tabId, action.sql)) ?? {};
+            const res = (await api().executeScript(tabId, action.sql)) ?? {};
             const statements: ScriptStatement[] = Array.isArray(res.statements)
               ? res.statements
               : [];

@@ -15,6 +15,54 @@ import type {
   TestResult,
   TnsAliasesResult,
 } from '../connections/types';
+import type {
+  CompileRequest,
+  CompileResult,
+  DebugBacktraceRequest,
+  DebugBacktraceResponse,
+  DebugBreakpointsRequest,
+  DebugBreakpointsResponse,
+  DebugCompileDependenciesRequest,
+  DebugCompileDependenciesResponse,
+  DebugCompileForDebugResponse,
+  DebugCompileRequest,
+  DebugContinueRequest,
+  DebugContinueResponse,
+  DebugOerRequest,
+  DebugOerResponse,
+  DebugParamsRequest,
+  DebugParamsResponse,
+  DebugPreflightRequest,
+  DebugPreflightResponse,
+  DebugSourceUnitRequest,
+  DebugSourceUnitResponse,
+  DebugStartRequest,
+  DebugStartResponse,
+  DebugStopRequest,
+  DebugStopResponse,
+  DebugVariablesRequest,
+  DebugVariablesResponse,
+  ExecuteResult,
+  ExecuteScriptResult,
+  ExportProgressEvent,
+  ExportResultsRequest,
+  ExportResultsResult,
+  LobBlobPreviewResult,
+  LobPreviewRequest,
+  LobPreviewResult,
+  LobReadRequest,
+  LobSaveRequest,
+  LobSaveResult,
+  ObjectActionRequest,
+  ObjectCompileResult,
+  ObjectDropResult,
+  OracleErrorRow,
+  PickBlobFileRequest,
+  PickBlobFileResult,
+  PostCellIpcRequest,
+  PostCellIpcResult,
+  ResultPageResult,
+} from '../../electron/ipcApiTypes';
 
 export type ConnectionsStore = {
   connections: PublicConnection[];
@@ -50,26 +98,26 @@ export interface OctoBaseApi {
   oracleClientStatus(): Promise<any>;
   oracleClientFailureDialog(): Promise<any>;
   disconnect(sessionId: string, opts?: { force?: boolean }): Promise<any>;
-  execute(sessionId: string, sql: string, binds?: any): Promise<any>;
+  execute(sessionId: string, sql: string, binds?: Record<string, unknown>): Promise<ExecuteResult>;
   executeScript(
     sessionId: string,
     script: string,
     options?: { binds?: Record<string, unknown> },
-  ): Promise<any>;
+  ): Promise<ExecuteScriptResult>;
   break(sessionId: string): Promise<{ ok: boolean; error?: string }>;
-  resultPage(sessionId: string, cursorId: string, pageSize?: number): Promise<any>;
+  resultPage(sessionId: string, cursorId: string, pageSize?: number): Promise<ResultPageResult>;
   pickExportPath(p: { format: string }): Promise<PickExportPathResult>;
-  exportResults(p: any): Promise<any>;
+  exportResults(p: ExportResultsRequest): Promise<ExportResultsResult>;
   cancelExport(p: { token: string }): Promise<{ canceled: boolean }>;
   onExportProgress(
-    listener: (event: { token: string; rows: number; bytes: number }) => void,
+    listener: (event: ExportProgressEvent) => void,
   ): () => void;
-  readLob(p: any): Promise<any>;
-  previewLob(p: any): Promise<any>;
-  saveLob(p: any): Promise<any>;
-  postCell(p: any): Promise<any>;
-  pickBlobFile(p: any): Promise<any>;
-  readLobText(p: any): Promise<any>;
+  readLob(p: LobReadRequest): Promise<LobPreviewResult>;
+  previewLob(p: LobPreviewRequest): Promise<LobBlobPreviewResult>;
+  saveLob(p: LobSaveRequest): Promise<LobSaveResult>;
+  postCell(p: PostCellIpcRequest): Promise<PostCellIpcResult>;
+  pickBlobFile(p: PickBlobFileRequest): Promise<PickBlobFileResult>;
+  readLobText(p: LobReadRequest): Promise<LobPreviewResult>;
   commit(sessionId: string): Promise<any>;
   rollback(sessionId: string): Promise<any>;
   sessionsList(sessionId: string): Promise<any>;
@@ -84,7 +132,7 @@ export interface OctoBaseApi {
   completionObjects(sessionId: string): Promise<any>;
   completionColumns(sessionId: string, owner: string, table: string): Promise<any>;
   completionPackageMembers(sessionId: string, owner: string, name: string): Promise<any>;
-  source(sessionId: string, owner: string, name: string, type: string): Promise<any>;
+  source(sessionId: string, owner: string, name: string, type: string): Promise<string>;
   tableDetails(sessionId: string, owner: string, table: string): Promise<any>;
   schemaDiagram(sessionId: string): Promise<any>;
   objectDetails(sessionId: string, owner: string, name: string, type: string): Promise<any>;
@@ -99,10 +147,10 @@ export interface OctoBaseApi {
   viewJoinGraph(sessionId: string, owner: string, name: string): Promise<any>;
   callGraph(sessionId: string, owner: string, name: string, type: string): Promise<any>;
   callExpand(sessionId: string, target: any): Promise<any>;
-  errors(sessionId: string, owner: string, name: string, type?: string): Promise<any>;
-  compile(sessionId: string, request: any): Promise<any>;
-  objectCompile(p: any): Promise<any>;
-  objectDrop(p: any): Promise<any>;
+  errors(sessionId: string, owner: string, name: string, type?: string): Promise<OracleErrorRow[]>;
+  compile(sessionId: string, request: CompileRequest): Promise<CompileResult>;
+  objectCompile(p: ObjectActionRequest): Promise<ObjectCompileResult>;
+  objectDrop(p: ObjectActionRequest): Promise<ObjectDropResult>;
   openSqlFile(): Promise<OpenSqlFileResult>;
   saveSqlFile(p: {
     path?: string | null;
@@ -126,23 +174,23 @@ export interface OctoBaseApi {
   foldersDelete(id: string): Promise<any>;
   connectionsExportFile(): Promise<any>;
   connectionsImportFile(): Promise<ImportSummary | { canceled: true }>;
-  debugPreflight(p: any): Promise<any>;
-  debugParams(p: any): Promise<any>;
-  debugStart(p: any): Promise<any>;
-  debugContinue(p: any): Promise<any>;
-  debugStepOver(p: any): Promise<any>;
-  debugStepInto(p: any): Promise<any>;
-  debugStepOut(p: any): Promise<any>;
-  debugStop(p: any): Promise<any>;
-  debugEnd(p: any): Promise<any>;
-  debugAbort(p: any): Promise<any>;
-  debugVariables(p: any): Promise<any>;
-  debugBacktrace(p: any): Promise<any>;
-  debugSourceUnit(p: any): Promise<any>;
-  debugBreakpoints(p: any): Promise<any>;
-  debugOerBreakpoints(p: any): Promise<any>;
-  debugCompileDependencies(p: any): Promise<any>;
-  debugCompileForDebug(p: any): Promise<any>;
+  debugPreflight(p: DebugPreflightRequest): Promise<DebugPreflightResponse>;
+  debugParams(p: DebugParamsRequest): Promise<DebugParamsResponse>;
+  debugStart(p: DebugStartRequest): Promise<DebugStartResponse>;
+  debugContinue(p: DebugContinueRequest): Promise<DebugContinueResponse>;
+  debugStepOver(p: DebugContinueRequest): Promise<DebugContinueResponse>;
+  debugStepInto(p: DebugContinueRequest): Promise<DebugContinueResponse>;
+  debugStepOut(p: DebugContinueRequest): Promise<DebugContinueResponse>;
+  debugStop(p: DebugStopRequest): Promise<DebugStopResponse>;
+  debugEnd(p: DebugStopRequest): Promise<DebugStopResponse>;
+  debugAbort(p: DebugStopRequest): Promise<DebugStopResponse>;
+  debugVariables(p: DebugVariablesRequest): Promise<DebugVariablesResponse>;
+  debugBacktrace(p: DebugBacktraceRequest): Promise<DebugBacktraceResponse>;
+  debugSourceUnit(p: DebugSourceUnitRequest): Promise<DebugSourceUnitResponse>;
+  debugBreakpoints(p: DebugBreakpointsRequest): Promise<DebugBreakpointsResponse>;
+  debugOerBreakpoints(p: DebugOerRequest): Promise<DebugOerResponse>;
+  debugCompileDependencies(p: DebugCompileDependenciesRequest): Promise<DebugCompileDependenciesResponse>;
+  debugCompileForDebug(p: DebugCompileRequest): Promise<DebugCompileForDebugResponse>;
 }
 
 declare global {

@@ -122,6 +122,26 @@ assert.throws(
 );
 assert.doesNotThrow(() => validateIpcArgs('oracle:objectsInvalidate', [null]));
 
+/* Drop reativo do Explorer: cascade aceita 'constraints'/'force' (string),
+ * nunca boolean — handler traduz para CASCADE CONSTRAINTS/FORCE. */
+assert.doesNotThrow(() =>
+  validateIpcArgs('oracle:objectDrop', [
+    { connectionId: 'c-1', owner: 'DES', name: 'T', type: 'TABLE', cascade: 'constraints' },
+  ]),
+);
+assert.doesNotThrow(() =>
+  validateIpcArgs('oracle:objectDrop', [
+    { connectionId: 'c-1', owner: 'DES', name: 'T', type: 'TYPE', cascade: 'force' },
+  ]),
+);
+assert.throws(
+  () =>
+    validateIpcArgs('oracle:objectDrop', [
+      { connectionId: 'c-1', owner: 'DES', name: 'T', type: 'TABLE', cascade: true },
+    ]),
+  /cascade|enum|esperado/i,
+);
+
 /* Command Window abre sessão própria identificada no v$session. */
 assert.doesNotThrow(() =>
   validateIpcArgs('connections:open', [{ id: 'c-1', role: 'command' }]),

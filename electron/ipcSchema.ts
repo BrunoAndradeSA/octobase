@@ -168,7 +168,7 @@ const objectAction = obj({
   name: name(),
   type: objectType(),
   password: opt(password()),
-  cascade: opt(bool()),
+  cascade: opt(enumOf('constraints', 'force')),
 });
 
 const compileRequest = obj({

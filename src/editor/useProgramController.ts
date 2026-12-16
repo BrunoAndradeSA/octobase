@@ -605,7 +605,7 @@ export function useProgramController(deps: ProgramDeps) {
             lastError: null,
             status: { tone: 'neutral', text: `Compilando ${label(unit)}…` },
           });
-          const res: any = await api().compile(tabId, {
+          const res = await api().compile(tabId, {
             owner: start.owner,
             name: start.name,
             type: unit.type,
@@ -820,7 +820,7 @@ export function useProgramController(deps: ProgramDeps) {
           try {
             /* A confirmação de fechamento já avisou do rollback: autoriza o
                teardown mesmo com TADDR aberto. */
-            const stopRes: any = await api().debugStop({
+            const stopRes = await api().debugStop({
               debugId: debug.debugId,
               confirmTx: true,
             });

@@ -475,7 +475,7 @@ export function ProgramEditor({
                 const cached = hoverCacheRef.current.get(key);
                 if (cached) return cached;
                 try {
-                  const result: any = await api().debugVariables({
+                  const result = await api().debugVariables({
                     debugId,
                     names: [word],
                     frame: debugFrameRef.current,

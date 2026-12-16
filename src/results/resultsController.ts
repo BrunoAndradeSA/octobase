@@ -265,7 +265,7 @@ export function createResultsController(deps: ResultsDeps) {
       return;
     }
     try {
-      const result: any = await api().break(tabId);
+      const result = await api().break(tabId);
       if (result?.ok === false) {
         failFor(tabId, 'Falha ao interromper a execução', new Error(result.error ?? 'Break falhou'));
         return;

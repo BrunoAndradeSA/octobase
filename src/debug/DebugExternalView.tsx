@@ -128,7 +128,7 @@ export function DebugExternalView({
         const cached = hoverCacheRef.current.get(key);
         if (cached) return cached;
         try {
-          const result: any = await api().debugVariables({
+          const result = await api().debugVariables({
             debugId: id,
             names: [word],
             frame: currentFrame,

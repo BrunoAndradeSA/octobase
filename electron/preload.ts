@@ -1,5 +1,53 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
+import type {
+  CompileRequest,
+  CompileResult,
+  DebugBacktraceRequest,
+  DebugBacktraceResponse,
+  DebugBreakpointsRequest,
+  DebugBreakpointsResponse,
+  DebugCompileDependenciesRequest,
+  DebugCompileDependenciesResponse,
+  DebugCompileForDebugResponse,
+  DebugCompileRequest,
+  DebugContinueRequest,
+  DebugContinueResponse,
+  DebugOerRequest,
+  DebugOerResponse,
+  DebugParamsRequest,
+  DebugParamsResponse,
+  DebugPreflightRequest,
+  DebugPreflightResponse,
+  DebugSourceUnitRequest,
+  DebugSourceUnitResponse,
+  DebugStartRequest,
+  DebugStartResponse,
+  DebugStopRequest,
+  DebugStopResponse,
+  DebugVariablesRequest,
+  DebugVariablesResponse,
+  ExecuteResult,
+  ExecuteScriptResult,
+  ExportProgressEvent,
+  ExportResultsRequest,
+  ExportResultsResult,
+  LobBlobPreviewResult,
+  LobPreviewRequest,
+  LobPreviewResult,
+  LobReadRequest,
+  LobSaveRequest,
+  LobSaveResult,
+  ObjectActionRequest,
+  ObjectCompileResult,
+  ObjectDropResult,
+  OracleErrorRow,
+  PickBlobFileRequest,
+  PickBlobFileResult,
+  PostCellIpcRequest,
+  PostCellIpcResult,
+  ResultPageResult,
+} from './ipcApiTypes';
 
 /* O preload não importa tipos de `src/`: isso puxaria o projeto para o rootDir
    do build Electron e mudaria a saída para `dist-electron/electron/main.js`.
@@ -27,33 +75,44 @@ const api = {
   oracleClientFailureDialog: () => ipcRenderer.invoke('oracle:clientFailureDialog'),
   /* Toda chamada Oracle carrega o id da sessão da aba de execução (modo multi-sessão). */
   disconnect: (sessionId: string, opts?: any) => ipcRenderer.invoke('oracle:disconnect', sessionId, opts),
-  execute: (sessionId: string, sql: string, binds?: any) =>
+  execute: (sessionId: string, sql: string, binds?: Record<string, unknown>): Promise<ExecuteResult> =>
     ipcRenderer.invoke('oracle:execute', sessionId, sql, binds ?? {}),
-  executeScript: (sessionId: string, script: string, options?: { binds?: Record<string, unknown> }) =>
+  executeScript: (
+    sessionId: string,
+    script: string,
+    options?: { binds?: Record<string, unknown> },
+  ): Promise<ExecuteScriptResult> =>
     ipcRenderer.invoke('oracle:executeScript', sessionId, script, options),
   /** Interrompe a execução em voo sem destruir a sessão/transação (Break). */
   break: (sessionId: string) => ipcRenderer.invoke('oracle:break', sessionId),
   /* Paginação do resultado no scroll: página fixa de 200 linhas. */
-  resultPage: (sessionId: string, cursorId: string, pageSize?: number) =>
+  resultPage: (sessionId: string, cursorId: string, pageSize?: number): Promise<ResultPageResult> =>
     ipcRenderer.invoke('oracle:resultPage', { sessionId, cursorId, pageSize }),
   // Exportação da grade de resultados (CSV, JSON, XML, HTML) — docs/GUIDELINES.md
   pickExportPath: (p: { format: string }) => ipcRenderer.invoke('results:pickExportPath', p),
-  exportResults: (p: any) => ipcRenderer.invoke('results:exportFile', p),
+  exportResults: (p: ExportResultsRequest): Promise<ExportResultsResult> =>
+    ipcRenderer.invoke('results:exportFile', p),
   cancelExport: (p: { token: string }) => ipcRenderer.invoke('results:cancelExport', p),
-  onExportProgress: (listener: (event: { token: string; rows: number; bytes: number }) => void) => {
-    const handler = (_event: IpcRendererEvent, payload: any) => listener(payload);
+  onExportProgress: (listener: (event: ExportProgressEvent) => void) => {
+    const handler = (_event: IpcRendererEvent, payload: ExportProgressEvent) => listener(payload);
     ipcRenderer.on('results:exportProgress', handler);
     return () => ipcRenderer.removeListener('results:exportProgress', handler);
   },
   // LOB sob demanda: preview do CLOB e download do BLOB/CLOB em chunks.
-  readLob: (p: any) => ipcRenderer.invoke('results:lobRead', p),
-  previewLob: (p: any) => ipcRenderer.invoke('results:lobPreview', p),
-  saveLob: (p: any) => ipcRenderer.invoke('results:lobSave', p),
+  readLob: (p: LobReadRequest): Promise<LobPreviewResult> =>
+    ipcRenderer.invoke('results:lobRead', p),
+  previewLob: (p: LobPreviewRequest): Promise<LobBlobPreviewResult> =>
+    ipcRenderer.invoke('results:lobPreview', p),
+  saveLob: (p: LobSaveRequest): Promise<LobSaveResult> =>
+    ipcRenderer.invoke('results:lobSave', p),
   /* Edição in-cell: post por ROWID, upload de BLOB e leitura de CLOB por token
      ou por { editId, rowId, column }. */
-  postCell: (p: any) => ipcRenderer.invoke('results:postCell', p),
-  pickBlobFile: (p: any) => ipcRenderer.invoke('results:pickBlobFile', p),
-  readLobText: (p: any) => ipcRenderer.invoke('results:lobEditText', p),
+  postCell: (p: PostCellIpcRequest): Promise<PostCellIpcResult> =>
+    ipcRenderer.invoke('results:postCell', p),
+  pickBlobFile: (p: PickBlobFileRequest): Promise<PickBlobFileResult> =>
+    ipcRenderer.invoke('results:pickBlobFile', p),
+  readLobText: (p: LobReadRequest): Promise<LobPreviewResult> =>
+    ipcRenderer.invoke('results:lobEditText', p),
   commit: (sessionId: string) => ipcRenderer.invoke('oracle:commit', sessionId),
   rollback: (sessionId: string) => ipcRenderer.invoke('oracle:rollback', sessionId),
   /* Conexões ativas (decisão local §7.20): lista na sessão da aba; Kill numa
@@ -80,7 +139,7 @@ const api = {
   /* Membros de package + assinaturas para o Code Assistant (§6.2). */
   completionPackageMembers: (sessionId: string, owner: string, name: string) =>
     ipcRenderer.invoke('oracle:completionPackageMembers', sessionId, owner, name),
-  source: (sessionId: string, owner: string, name: string, type: string) =>
+  source: (sessionId: string, owner: string, name: string, type: string): Promise<string> =>
     ipcRenderer.invoke('oracle:source', sessionId, owner, name, type),
   tableDetails: (sessionId: string, owner: string, table: string) =>
     ipcRenderer.invoke('oracle:tableDetails', sessionId, owner, table),
@@ -103,16 +162,19 @@ const api = {
   callExpand: (sessionId: string, target: any) =>
     ipcRenderer.invoke('oracle:callExpand', sessionId, target),
   /* ALL_ERRORS por objeto; o tipo separa cabeçalho e corpo de package. */
-  errors: (sessionId: string, owner: string, name: string, type?: string) =>
+  errors: (sessionId: string, owner: string, name: string, type?: string): Promise<OracleErrorRow[]> =>
     ipcRenderer.invoke('oracle:errors', sessionId, owner, name, type),
   /* Program Window: envia o buffer atual + identidade do objeto e recebe
      ALL_ERRORS estruturado (line/position/text) para marcar o Monaco. */
-  compile: (sessionId: string, request: any) => ipcRenderer.invoke('oracle:compile', sessionId, request),
+  compile: (sessionId: string, request: CompileRequest): Promise<CompileResult> =>
+    ipcRenderer.invoke('oracle:compile', sessionId, request),
   /* Ações de contexto do Explorer:
      DDL numa sessão transitória do main — compila a fonte armazenada e
      dropa o objeto, nunca na sessão da SQL Window. */
-  objectCompile: (p: any) => ipcRenderer.invoke('oracle:objectCompile', p),
-  objectDrop: (p: any) => ipcRenderer.invoke('oracle:objectDrop', p),
+  objectCompile: (p: ObjectActionRequest): Promise<ObjectCompileResult> =>
+    ipcRenderer.invoke('oracle:objectCompile', p),
+  objectDrop: (p: ObjectActionRequest): Promise<ObjectDropResult> =>
+    ipcRenderer.invoke('oracle:objectDrop', p),
   /* Documento SQL em arquivo (M10): abertura/salvamento nativos no main. */
   openSqlFile: () => ipcRenderer.invoke('files:openSql'),
   saveSqlFile: (p: { path?: string | null; text: string; suggestedName?: string }) =>
@@ -149,23 +211,40 @@ const api = {
      o renderer guarda só o `debugId`; IDs Oracle ficam no main. Erros de
      negócio chegam como `{ ok:false, code, message }` (o `code` não
      sobrevive ao IPC do Electron de outra forma). */
-  debugPreflight: (p: any) => ipcRenderer.invoke('debug:preflight', p),
-  debugParams: (p: any) => ipcRenderer.invoke('debug:params', p),
-  debugStart: (p: any) => ipcRenderer.invoke('debug:start', p),
-  debugContinue: (p: any) => ipcRenderer.invoke('debug:continue', p),
-  debugStepOver: (p: any) => ipcRenderer.invoke('debug:stepOver', p),
-  debugStepInto: (p: any) => ipcRenderer.invoke('debug:stepInto', p),
-  debugStepOut: (p: any) => ipcRenderer.invoke('debug:stepOut', p),
-  debugStop: (p: any) => ipcRenderer.invoke('debug:stop', p),
-  debugEnd: (p: any) => ipcRenderer.invoke('debug:end', p),
-  debugAbort: (p: any) => ipcRenderer.invoke('debug:abort', p),
-  debugVariables: (p: any) => ipcRenderer.invoke('debug:variables', p),
-  debugBacktrace: (p: any) => ipcRenderer.invoke('debug:backtrace', p),
-  debugSourceUnit: (p: any) => ipcRenderer.invoke('debug:sourceUnit', p),
-  debugBreakpoints: (p: any) => ipcRenderer.invoke('debug:breakpoints', p),
-  debugOerBreakpoints: (p: any) => ipcRenderer.invoke('debug:oerBreakpoints', p),
-  debugCompileDependencies: (p: any) => ipcRenderer.invoke('debug:compileDependencies', p),
-  debugCompileForDebug: (p: any) => ipcRenderer.invoke('debug:compileForDebug', p)
+  debugPreflight: (p: DebugPreflightRequest): Promise<DebugPreflightResponse> =>
+    ipcRenderer.invoke('debug:preflight', p),
+  debugParams: (p: DebugParamsRequest): Promise<DebugParamsResponse> =>
+    ipcRenderer.invoke('debug:params', p),
+  debugStart: (p: DebugStartRequest): Promise<DebugStartResponse> =>
+    ipcRenderer.invoke('debug:start', p),
+  debugContinue: (p: DebugContinueRequest): Promise<DebugContinueResponse> =>
+    ipcRenderer.invoke('debug:continue', p),
+  debugStepOver: (p: DebugContinueRequest): Promise<DebugContinueResponse> =>
+    ipcRenderer.invoke('debug:stepOver', p),
+  debugStepInto: (p: DebugContinueRequest): Promise<DebugContinueResponse> =>
+    ipcRenderer.invoke('debug:stepInto', p),
+  debugStepOut: (p: DebugContinueRequest): Promise<DebugContinueResponse> =>
+    ipcRenderer.invoke('debug:stepOut', p),
+  debugStop: (p: DebugStopRequest): Promise<DebugStopResponse> =>
+    ipcRenderer.invoke('debug:stop', p),
+  debugEnd: (p: DebugStopRequest): Promise<DebugStopResponse> =>
+    ipcRenderer.invoke('debug:end', p),
+  debugAbort: (p: DebugStopRequest): Promise<DebugStopResponse> =>
+    ipcRenderer.invoke('debug:abort', p),
+  debugVariables: (p: DebugVariablesRequest): Promise<DebugVariablesResponse> =>
+    ipcRenderer.invoke('debug:variables', p),
+  debugBacktrace: (p: DebugBacktraceRequest): Promise<DebugBacktraceResponse> =>
+    ipcRenderer.invoke('debug:backtrace', p),
+  debugSourceUnit: (p: DebugSourceUnitRequest): Promise<DebugSourceUnitResponse> =>
+    ipcRenderer.invoke('debug:sourceUnit', p),
+  debugBreakpoints: (p: DebugBreakpointsRequest): Promise<DebugBreakpointsResponse> =>
+    ipcRenderer.invoke('debug:breakpoints', p),
+  debugOerBreakpoints: (p: DebugOerRequest): Promise<DebugOerResponse> =>
+    ipcRenderer.invoke('debug:oerBreakpoints', p),
+  debugCompileDependencies: (p: DebugCompileDependenciesRequest): Promise<DebugCompileDependenciesResponse> =>
+    ipcRenderer.invoke('debug:compileDependencies', p),
+  debugCompileForDebug: (p: DebugCompileRequest): Promise<DebugCompileForDebugResponse> =>
+    ipcRenderer.invoke('debug:compileForDebug', p)
 };
 
 contextBridge.exposeInMainWorld('api', api);

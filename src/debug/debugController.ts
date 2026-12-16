@@ -618,6 +618,7 @@ export function createDebugController(deps: DebugDeps) {
     const dialog = debugDialog;
     if (!dialog) return;
     const tab = tabsRef.current.find(item => item.id === dialog.tabId);
+    if (!tab?.debug) return;
     patchTab(dialog.tabId, current =>
       current.debug ? { debug: { ...current.debug, subprogram, overload } } : {},
     );
@@ -627,7 +628,7 @@ export function createDebugController(deps: DebugDeps) {
     try {
       const res: DebugParamsResult = await withUiTimeout(
         api().debugParams({
-          connectionId: tab?.connectionId,
+          connectionId: tab.connectionId,
           sessionId: dialog.tabId,
           owner: dialog.owner,
           name: dialog.name,

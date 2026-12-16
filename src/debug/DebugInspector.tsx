@@ -290,7 +290,7 @@ export function DebugInspector({
       api().debugVariables({ debugId, names, frame: frameRef.current }),
       30000,
     )
-      .then((result: any) => {
+      .then(result => {
         if (stopKeyRef.current !== key) return;
         if (!Array.isArray(result)) {
           const message = String(result?.message ?? 'Falha ao ler variáveis.');
