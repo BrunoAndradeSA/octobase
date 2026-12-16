@@ -228,8 +228,9 @@ motivo aqui.
   `useConnectionsController`, `createResultsController`); completion em
   `src/editor/useCompletion.ts`. O render principal permanece no App de
   propósito: o view-model teria 87 campos e a extração custaria a tipagem sem
-  ganho de isolamento. `electron/tests/app-structure.test.js` trava o teto de
-  2.800 linhas e a existência dos módulos; qualquer novo domínio deve sair do
+  ganho de isolamento (superado pelo G2 de 2026-12-16, que extraiu o render
+  para `AppView` com `AppViewModel` tipado). `electron/tests/app-structure.test.js`
+  trava o teto de linhas e a existência dos módulos; qualquer novo domínio deve sair do
   App, não voltar para ele. A ordem dos hooks foi preservada por hooks/fábricas
   chamados na posição original; dependências cruzadas tardias (ex.:
   `refreshAfterExecution` no `runCommandWindow`) usam refs estáveis. O smoke
@@ -280,3 +281,15 @@ motivo aqui.
   paginação/sort/DBMS/DDL/transação com diálogo (`confirmCommitRollback=true`)/
   Command Window; a medição de 10k linhas (50 páginas) deu ~22 ms/página e
   ~13 ms para sort local das 10k, com orçamento de 1500 ms por operação.
+- **2026-12-16 — G2 (render do App em AppView tipado):** o JSX principal saiu
+  de `src/App.tsx` para `src/app/AppView.tsx`, com `AppViewModel` explícito
+  agrupado em slices (`preferences`, `shell`, `workspace`, `program`,
+  `dialogs`) e sem `any`/imports de hooks de estado no view. O App continua
+  orquestrando estado, efeitos, controladores e refs e passa
+  `<AppView vm={viewModel} />`; componentes de UI, ícones, diálogos lazy e
+  helpers de apresentação são importados pelo AppView. `App.tsx` caiu para
+  ~1.590 linhas; `electron/tests/app-structure.test.js` baixou o teto para
+  1.750 linhas, proíbe markup do shell (`app`, `topbar`, `shell`) no App,
+  exige `<AppView vm={viewModel} />`, os marcadores do contrato e que o
+  AppView não use hooks de estado/efeito. `verify-brand-assets` passou a
+  conferir `<BrandMark>` no AppView. Nenhum DOM, IPC ou comportamento mudou.

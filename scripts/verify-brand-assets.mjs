@@ -108,8 +108,8 @@ const html = read('index.html');
 if (html && !html.includes('rel="icon"') ) fail('index.html sem <link rel="icon">');
 if (html && !html.includes('/favicon.svg')) fail('index.html sem /favicon.svg');
 
-const app = read('src/App.tsx');
-if (app && !app.includes('<BrandMark')) fail('src/App.tsx não usa <BrandMark>');
+const shell = read('src/app/AppView.tsx');
+if (shell && !shell.includes('<BrandMark')) fail('src/app/AppView.tsx não usa <BrandMark>');
 
 const brandMark = read('src/ui/BrandMark.tsx');
 if (brandMark && !brandMark.includes('viewBox="0 0 64 64"')) {

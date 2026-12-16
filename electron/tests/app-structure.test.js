@@ -11,16 +11,19 @@ const appPath = path.join(root, 'src', 'App.tsx');
 const app = fs.readFileSync(appPath, 'utf8');
 const lineCount = app.split('\n').length;
 
-/* Orçamento do G1: componentes, tipos, helpers e hooks de domínio fora do App.
- * O render principal permanece no App de propósito (view-model de 87 campos
- * traria perda de tipos); o teto trava regressões. */
-const MAX_APP_LINES = 2800;
+/* Orçamento do G1/G2: componentes, tipos, helpers, hooks e render fora do App.
+ * O App mantém estado, efeitos e orquestração; o layout vive no AppView com
+ * AppViewModel tipado. O teto trava regressões. */
+const MAX_APP_LINES = 1750;
 assert.ok(
   lineCount <= MAX_APP_LINES,
   `src/App.tsx tem ${lineCount} linhas (teto ${MAX_APP_LINES}); extraia o domínio para módulos.`,
 );
 
 const forbidden = [
+  ['markup do shell', /className="app\$\{/],
+  ['topbar', /className="topbar"/],
+  ['shell', /className="shell"/],
   ['ResultGrid', /export function ResultGrid\s*\(/],
   ['SessionTabBar', /const SessionTabBar = React\.memo/],
   ['SourceView', /export function SourceView\s*\(/],
@@ -38,6 +41,7 @@ for (const [name, pattern] of forbidden) {
 
 const modules = {
   'src/app/types.ts': ['export type SessionTab', 'export type ObjectPanel'],
+  'src/app/AppView.tsx': ['export type AppViewModel', 'export function AppView'],
   'src/app/helpers.ts': ['export function formatWhen'],
   'src/app/objectMeta.ts': ['export function objectKindOf'],
   'src/app/pure.ts': ['export function sameStringLists'],
@@ -67,5 +71,15 @@ for (const [relative, markers] of Object.entries(modules)) {
     assert.ok(text.includes(marker), `${relative} não contém "${marker}"`);
   }
 }
+
+const appView = fs.readFileSync(path.join(root, 'src', 'app', 'AppView.tsx'), 'utf8');
+assert.ok(
+  !/\buse(State|Effect|Memo|Ref|Callback)\(/.test(appView),
+  'src/app/AppView.tsx deve ser presentational (sem hooks de estado/efeito); o estado fica no App.',
+);
+assert.ok(
+  app.includes('<AppView vm={viewModel} />'),
+  'src/App.tsx deve renderizar <AppView vm={viewModel} />.',
+);
 
 console.log(`app-structure: ok (App.tsx com ${lineCount} linhas)`);

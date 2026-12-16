@@ -147,10 +147,8 @@
 - Create: `src/app/AppView.tsx`
 - Modify: `src/App.tsx`, `electron/tests/app-structure.test.js`
 
-- [ ] **Step 1: Extrair o JSX para `AppView` com view-model tipado.**
-  - Avaliado e revertido: o view-model tem 87 campos e a extração trocaria
-    tipagem por um `any`; o render fica no App até haver um contrato tipado
-    gerado. Registrado em `docs/GUIDELINES.md`.
+- [x] **Step 1: Extrair o JSX para `AppView` com view-model tipado.**
+  - Avaliado e revertido no G1; concluído no G2 (`2026-12-16-bloco-g2-appview.md`) com `AppViewModel` tipado por domínios.
 - [x] **Step 2: Baixar o teto do `App.tsx` para 2.800 linhas** (atingido: ~2.519).
 - [x] **Step 3: `npm test`, `npm run build`, smoke Electron.**
   - Smoke CDP de boot/render: 0 exceções.
