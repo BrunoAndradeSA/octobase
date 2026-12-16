@@ -45,7 +45,6 @@ import type { CommandId } from '../services/keymap';
 import type { PrivilegeKey } from '../connections/types';
 import type { ObjectTarget } from '../editor/objectNavigation';
 
-const DEV = import.meta.env.DEV;
 
 /** Wiring estável do Monaco da SQL Window (refs do App; identidade fixa). */
 type SqlWiring = {
@@ -103,7 +102,7 @@ function SqlWorkspaceInner({
   keymap,
   wiring,
 }: Props) {
-  if (DEV) renderProbe.bump('SqlWorkspace');
+  renderProbe.bump('SqlWorkspace');
   const actionsRef = useRef({ open: onOpenSql, save: onSaveSql, recall: onRecall });
   actionsRef.current = { open: onOpenSql, save: onSaveSql, recall: onRecall };
   const [editorReady, setEditorReady] = useState(false);

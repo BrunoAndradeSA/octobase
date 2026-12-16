@@ -120,7 +120,7 @@ function ExplorerPanelInner({
   openConnection,
   actions,
 }: Props) {
-  if (DEV) renderProbe.bump('ExplorerPanel');
+  renderProbe.bump('ExplorerPanel');
   /* Última SQL Window (id): o objeto inteiro mudaria a cada patchTab e
      derrotaria o memo; a string não. */
   const sqlTabId = useTabsSelector(s => {

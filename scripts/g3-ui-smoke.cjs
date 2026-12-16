@@ -9,6 +9,8 @@
  *  - transação por aba: INSERT -> Rollback/Commit com diálogo de confirmação
  *    (confirmCommitRollback=true, M5) e COUNT na mesma sessão
  *  - Command Window
+ *  - instrumentação contínua (G4): boot/query/página dentro dos orçamentos de
+ *    `window.__octobasePerf` e `renderProbe` ativo no build de produção
  *
  * Entrada de SQL determinística pelo Recall (histórico semeado em localStorage),
  * com oráculo de tamanho pelo contador "N car" do painel.
@@ -244,6 +246,16 @@ async function main() {
         ),
       ),
       'conexão visível após reload',
+    );
+    check(
+      await waitFor(
+        () =>
+          cdp.evaluate(
+            `Boolean(window.__octobasePerf && window.__renderProbe && window.__octobasePerf.snapshot().timings['boot.ready'])`,
+          ),
+        15000,
+      ),
+      'probe contínuo disponível e boot.ready registrado',
     );
 
     await cdp.evaluate(`(() => {
@@ -624,6 +636,54 @@ async function main() {
     );
     check(result.commandTranscript, 'transcript do comando concluído', result.commandTranscript);
     check(/CMD/.test(result.commandTranscript ?? ''), 'saída do comando contém CMD');
+
+    /* 8) Instrumentação contínua (G4): boot, consulta e páginas dentro do orçamento. */
+    const perf = await cdp.evaluate(`window.__octobasePerf.snapshot()`);
+    const bootSample = perf?.timings?.['boot.ready'];
+    const querySample = perf?.timings?.['query.execute'];
+    const pageSample = perf?.timings?.['query.page'];
+    result.perf = {
+      budgets: perf?.budgets ?? null,
+      marks: perf?.marks ?? {},
+      bootMs: bootSample?.last ?? null,
+      bootBudgetMs: perf?.budgets?.bootMs ?? null,
+      queryCount: querySample?.count ?? 0,
+      queryMaxMs: querySample?.max ?? null,
+      queryBudgetMs: perf?.budgets?.queryMs ?? null,
+      pageCount: pageSample?.count ?? 0,
+      pageMaxMs: pageSample?.max ?? null,
+      pageBudgetMs: perf?.budgets?.pageMs ?? null,
+      renderCounts: perf?.renders ?? {},
+      violations: perf?.violations ?? [],
+    };
+    check(Number.isFinite(result.perf.bootMs), 'métrica boot.ready registrada', result.perf.bootMs);
+    check(
+      result.perf.bootMs <= result.perf.bootBudgetMs,
+      `orçamento de boot (${result.perf.bootMs}ms <= ${result.perf.bootBudgetMs}ms)`,
+    );
+    check(result.perf.queryCount > 0, 'métrica query.execute registrada');
+    check(
+      result.perf.queryMaxMs <= result.perf.queryBudgetMs,
+      `orçamento de query (max ${result.perf.queryMaxMs}ms <= ${result.perf.queryBudgetMs}ms)`,
+    );
+    check(
+      result.perf.pageCount >= PAGES - 1,
+      `métrica query.page registrada (${result.perf.pageCount} >= ${PAGES - 1})`,
+    );
+    check(
+      result.perf.pageMaxMs <= result.perf.pageBudgetMs,
+      `orçamento contínuo de página (max ${result.perf.pageMaxMs}ms <= ${result.perf.pageBudgetMs}ms)`,
+    );
+    check(
+      Array.isArray(result.perf.violations) && result.perf.violations.length === 0,
+      'sem violações de orçamento no probe contínuo',
+      JSON.stringify(result.perf.violations),
+    );
+    check(
+      (result.perf.renderCounts?.App ?? 0) > 0,
+      'renderProbe ativo também no build de produção',
+      JSON.stringify(result.perf.renderCounts),
+    );
 
     result.rendererErrors = cdp.errors.filter(e => !/favicon|Autofill/i.test(e));
     check(!result.rendererErrors.length, 'sem erros no renderer', result.rendererErrors.join(' | '));

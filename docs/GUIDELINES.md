@@ -315,3 +315,21 @@ motivo aqui.
   opt-in é `npm run test:e2e` e o agendamento (cron/self-hosted) está
   documentado em `scripts/e2e/README.md`. Nenhum SQL do produto foi duplicado:
   os passos usam os handlers reais de IPC.
+- **2026-12-16 — G4 (instrumentação contínua de performance):** o probe de
+  `src/debug/renderMetrics.ts` deixou de ser exclusivo de DEV e passou a ser
+  instrumentação contínua no build de produção: expõe `window.__octobasePerf`
+  (e o alias `window.__renderProbe`) a partir de `src/main.tsx`, com contagem
+  de renders sempre ativa (`App`, `ConnectionSidebar`, `ExplorerPanel`,
+  `SqlWorkspace`, `ResultsPanel`) e custo de um `Map` por render. O probe agora
+  registra marcos (`boot.start`, `boot.app-mount`, `boot.store-ready`,
+  `boot.ready`), timings com `count/last/max/total/overBudget` e violações de
+  orçamento em `snapshot().violations`. Orçamentos centrais em
+  `PERF_BUDGETS`/`METRIC_BUDGETS`: boot do renderer (desde a navegação até
+  store + status do Oracle Client) 2000 ms, execução de query 1500 ms e
+  carregamento de página 1500 ms. `useTabsController` registra
+  `query.execute` (sucesso e erro) e `query.page`; `App` registra `boot.ready`.
+  O smoke `test:g3-ui` passou a esperar `boot.ready` e falha se boot/query/
+  página excederem o orçamento ou se houver violação no probe contínuo,
+  mantendo os orçamentos de página/sort por parede. `render-metrics.test.js`
+  cobre agregação, relógio injetável, marcos, idempotência de `start` e
+  detecção de over-budget. Nenhum contrato IPC/schema foi alterado.

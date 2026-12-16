@@ -53,7 +53,7 @@ import {
   type PackageCompletion,
 } from './editor/packageCompletion';
 import { resolveDebugChord } from './debug/commands';
-import { renderProbe } from './debug/renderMetrics';
+import { perfProbe, renderProbe } from './debug/renderMetrics';
 import type {
   FolderRecord,
   PrivilegeKey,
@@ -89,14 +89,6 @@ import type {
   ResultGridHandle,
 } from './results/gridModel';
 
-/* Probe de re-render (gate do plano estado-por-aba): em DEV conta renders por
-   rótulo e expõe window.__renderProbe; em produção import.meta.env.DEV é
-   substituído estaticamente pelo Vite e tudo aqui é eliminado no build. */
-const DEV = import.meta.env.DEV;
-if (DEV) (window as any).__renderProbe = renderProbe;
-
-
-
 /* O editor abre vazio; o usuário não recebe SQL de exemplo no primeiro start
    nem ao abrir novas abas. Texto digitado antes de conectar continua preservado
    em `draftSql` e vai para a primeira aba. */
@@ -107,7 +99,7 @@ const DEFAULT_STATUS: Status = {
 };
 
 export default function App() {
-  if (DEV) renderProbe.bump('App');
+  renderProbe.bump('App');
   const {
     prefs,
     saved: savedPrefs,
@@ -164,6 +156,22 @@ export default function App() {
   /* false até o primeiro connectionsList responder: evita o empty state falso
      ("Nenhuma conexão salva") em todo boot. */
   const [storeReady, setStoreReady] = useState(false);
+  /* Marcos de boot (G4): mount -> storeReady -> pronto (store + client status). */
+  const bootReadyRecordedRef = useRef(false);
+  useEffect(() => {
+    perfProbe.mark('boot.app-mount');
+  }, []);
+  useEffect(() => {
+    if (storeReady) perfProbe.mark('boot.store-ready');
+  }, [storeReady]);
+  useEffect(() => {
+    if (!storeReady || oracleClient === null || bootReadyRecordedRef.current) return;
+    bootReadyRecordedRef.current = true;
+    perfProbe.mark('boot.ready');
+    /* Boot do renderer = tempo desde a navegação (inclui parse do bundle e
+       avaliação dos módulos), não só o trecho após `boot.start`. */
+    perfProbe.record('boot.ready', performance.now());
+  }, [storeReady, oracleClient]);
 
   /* Recarrega conexões/pastas do main no mesmo caminho do startup. */
   async function refreshStore(): Promise<void> {

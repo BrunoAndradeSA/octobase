@@ -49,6 +49,7 @@ import {
   nextOpenSeq,
 } from '../sessions/tabOrder';
 import { api, ipcMessage } from '../app/helpers';
+import { perfProbe } from '../debug/renderMetrics';
 
 const DEFAULT_SQL = '';
 
@@ -286,11 +287,13 @@ export function useTabsController(deps: TabsDeps) {
         const returned = list.reduce((acc, s) => acc + (s.rows?.length ?? 0), 0);
         const affected = list.reduce((acc, s) => acc + (s.rowsAffected ?? 0), 0);
         const hasMore = list.some(s => s.ok && s.more);
+        const elapsedMs = Math.round(performance.now() - t0);
+        perfProbe.record('query.execute', elapsedMs);
         const patch: Partial<SessionTab> = {
           txPending: Boolean(res.pendingTx),
           execTabs: list,
           execIdx: failed >= 0 ? failed : 0,
-          lastRun: { ms: Math.round(performance.now() - t0), rows: returned, affected },
+          lastRun: { ms: elapsedMs, rows: returned, affected },
           busy: null,
           lastError: null,
         };
@@ -329,6 +332,7 @@ export function useTabsController(deps: TabsDeps) {
         patchTab(tabId, patch);
         return list;
       } catch (e: any) {
+        perfProbe.record('query.execute', Math.round(performance.now() - t0));
         patchTab(tabId, { busy: null, execTabs: [] });
         failFor(tabId, 'Erro na execução', e);
         return [];
@@ -357,6 +361,7 @@ export function useTabsController(deps: TabsDeps) {
           status: { tone: 'neutral', text: 'Carregando a próxima página…' },
         };
       });
+      const pageStartedAt = performance.now();
       try {
         const page = await api().resultPage(tabId, cursorId, current.pageSize);
         patchTab(tabId, prev => {
@@ -405,6 +410,7 @@ export function useTabsController(deps: TabsDeps) {
           };
         });
       } finally {
+        perfProbe.record('query.page', Math.round(performance.now() - pageStartedAt));
         resultPagesInFlight.current.delete(cursorId);
       }
     },

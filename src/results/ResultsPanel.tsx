@@ -52,7 +52,6 @@ import type { SourceView } from '../editor/SourceView';
 import type { ObjectDetailView } from './ObjectDetailView';
 import { ResultGrid } from './ResultGrid';
 
-const DEV = import.meta.env.DEV;
 
 /* Fallbacks com identidade estável (evitam array novo por chamada do seletor). */
 const EMPTY_EXEC: ScriptStatement[] = [];
@@ -194,7 +193,7 @@ function ResultsPanelInner({
   ObjectDetailViewC,
   CallModelPanelC,
 }: Props) {
-  if (DEV) renderProbe.bump('ResultsPanel');
+  renderProbe.bump('ResultsPanel');
   /* Dados da aba ativa/execução por seletor: patchTab alheio não muda estes
      campos e o memo segura o painel. */
   const tabId = useTabsSelector(s => s.activeTabId);

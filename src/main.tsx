@@ -9,6 +9,13 @@ import './styles/app.css';
 import './styles/diagram.css';
 import App from './App';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { perfProbe, renderProbe } from './debug/renderMetrics';
+
+/* Instrumentação contínua (G4): o probe fica disponível também no build de
+   produção para smokes/E2E e para diagnóstico de campo. */
+perfProbe.mark('boot.start');
+(window as any).__octobasePerf = perfProbe;
+(window as any).__renderProbe = renderProbe;
 
 /* Monaco 0.52: WordHighlighterContribution descarta o WordHighlighter no
    onDidChangeModel; o Delayer interno é cancelado via dispose() e a promise

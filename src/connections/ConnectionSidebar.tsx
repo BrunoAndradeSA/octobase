@@ -12,7 +12,6 @@ import { useActiveTabField, useTabsSelector } from '../state/useTabs';
 import { renderProbe } from '../debug/renderMetrics';
 import type { FolderRecord, LayoutPayload, PublicConnection } from './types';
 
-const DEV = import.meta.env.DEV;
 
 /** Ações do App com identidade estável (ver connectionActions no App). */
 export interface ConnectionActions {
@@ -61,7 +60,7 @@ function ConnectionSidebarInner({
   loading = false,
   actions,
 }: Props) {
-  if (DEV) renderProbe.bump('ConnectionSidebar');
+  renderProbe.bump('ConnectionSidebar');
   /* Aba ativa por seletor: patchTab alheio não muda connectionId/session. */
   const activeId = useActiveTabField(t => t?.connectionId ?? null);
   const session = useActiveTabField(t => t?.session ?? null);
