@@ -12,124 +12,24 @@
    ========================================================================== */
 'use strict';
 
-const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert');
+const {
+  Cdp,
+  assertClientPresent,
+  spawnElectron,
+  stopElectron,
+  waitFor,
+  waitForTarget,
+} = require('./lib/cdp-harness.mjs');
 
 const ROOT = path.join(__dirname, '..');
 const ELECTRON_BIN = require('electron');
 const PORT = Number(process.env.QC_CG_UI_PORT || 9342);
-const CLIENT_DIR = path.join(ROOT, 'vendor', 'instantclient', `${process.platform}-${process.arch}`);
 const CONNECTION = process.env.QC_CG_UI_CONNECTION || 'Oracle Docker';
 const PACKAGE_NAME = 'QC_CG_PKG_A';
 const FUNCTION_NAME = 'QC_CG_F';
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-async function waitFor(fn, timeoutMs = 20000, intervalMs = 200) {
-  const deadline = Date.now() + timeoutMs;
-  let last = null;
-  while (Date.now() < deadline) {
-    try {
-      last = await fn();
-    } catch {
-      last = null;
-    }
-    if (last) return last;
-    await sleep(intervalMs);
-  }
-  return last;
-}
-
-async function waitForTarget() {
-  const deadline = Date.now() + 30000;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-      if (response.ok) {
-        const targets = await response.json();
-        const page = targets.find(target =>
-          target.type === 'page' && /index\.html|file:/.test(target.url));
-        if (page?.webSocketDebuggerUrl) return page;
-      }
-    } catch {
-      /* ainda subindo */
-    }
-    await sleep(250);
-  }
-  throw new Error(`CDP não ficou pronto na porta ${PORT}`);
-}
-
-class Cdp {
-  constructor(url) {
-    this.nextId = 1;
-    this.pending = new Map();
-    this.errors = [];
-    this.ws = new WebSocket(url);
-    this.ready = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve());
-      this.ws.addEventListener('error', event => reject(new Error(String(event?.message ?? 'ws'))));
-    });
-    this.ws.addEventListener('message', event => {
-      let message;
-      try {
-        message = JSON.parse(String(event.data));
-      } catch {
-        return;
-      }
-      if (message.id) {
-        const entry = this.pending.get(message.id);
-        if (!entry) return;
-        this.pending.delete(message.id);
-        if (message.error) entry.reject(new Error(message.error.message || 'CDP error'));
-        else entry.resolve(message.result);
-        return;
-      }
-      if (message.method === 'Runtime.exceptionThrown') {
-        const text = message.params?.exceptionDetails?.exception?.description
-          ?? message.params?.exceptionDetails?.text
-          ?? 'exception';
-        this.errors.push(String(text));
-      }
-      if (message.method === 'Log.entryAdded' && message.params?.entry?.level === 'error') {
-        this.errors.push(String(message.params.entry.text));
-      }
-    });
-  }
-
-  async send(method, params = {}) {
-    await this.ready;
-    const id = this.nextId++;
-    const result = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-    });
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return result;
-  }
-
-  async evaluate(expression, awaitPromise = true) {
-    const result = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise,
-      returnByValue: true,
-    });
-    if (result.exceptionDetails) {
-      throw new Error(result.exceptionDetails.text || 'evaluate exception');
-    }
-    return result.result?.value;
-  }
-
-  close() {
-    try {
-      this.ws.close();
-    } catch {
-      /* ignore */
-    }
-  }
-}
 
 function isBenignError(text) {
   return /message channel closed|listener indicated|Fontconfig|Gtk-WARNING/i.test(text);
@@ -163,38 +63,17 @@ async function filterAndOpen(cdp, name) {
 }
 
 async function main() {
-  if (!fs.existsSync(path.join(CLIENT_DIR, 'libclntsh.so'))) {
-    throw new Error(`Instant Client não encontrado em ${CLIENT_DIR}`);
-  }
-  const env = {
-    ...process.env,
-    ELECTRON_DISABLE_SECURITY_WARNINGS: '1',
-    OCTOBASE_CLIENT_REEXEC: '1',
-    LD_LIBRARY_PATH: [CLIENT_DIR, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
-  };
-  const child = spawn(ELECTRON_BIN, [
-    '.',
-    `--remote-debugging-port=${PORT}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-  ], {
-    cwd: ROOT,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
+  assertClientPresent(ROOT);
+  const { child, log } = spawnElectron({
+    root: ROOT,
+    electronBin: ELECTRON_BIN,
+    port: PORT,
+    logLimit: 200,
   });
-  const log = [];
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.on('data', chunk => {
-      const text = String(chunk);
-      log.push(text);
-      if (log.length > 200) log.shift();
-    });
-  }
 
   let cdp = null;
   try {
-    const target = await waitForTarget();
+    const target = await waitForTarget(PORT);
     cdp = new Cdp(target.webSocketDebuggerUrl);
     await cdp.send('Runtime.enable');
     await cdp.send('Log.enable');
@@ -578,7 +457,7 @@ async function main() {
     process.exitCode = 1;
   } finally {
     cdp?.close();
-    child.kill('SIGKILL');
+    await stopElectron(child);
   }
 }
 

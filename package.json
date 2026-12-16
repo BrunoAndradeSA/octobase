@@ -95,6 +95,7 @@
     "test:tab-store": "tsc src/state/tabStore.ts --outDir .tmp/tabstore --rootDir src --module commonjs --target es2020 --strict && node electron/tests/tab-store.test.js",
     "test:app-structure": "node electron/tests/app-structure.test.js",
     "test:main-structure": "node electron/tests/main-structure.test.js",
+    "test:main-helpers": "tsc electron/sqlText.ts electron/compileText.ts electron/dropDdl.ts electron/sessionErrors.ts electron/sessionText.ts electron/resultCursor.ts electron/cursorRequest.ts electron/oracledb.d.ts --outDir .tmp/mainhelpers --rootDir electron --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/main-helpers.test.js",
     "test:monaco-lazy": "node electron/tests/monaco-lazy.test.js",
     "test:oracle-client": "tsc electron/oracleClient.ts electron/connectionOptions.ts --outDir .tmp/oracleclient --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/oracle-client.test.js",
     "test:connection-target": "tsc electron/connectionTarget.ts electron/tnsnames.ts --outDir .tmp/conntarget --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/connection-target.test.js",

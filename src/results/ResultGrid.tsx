@@ -8,6 +8,7 @@ import {
 } from './CellEditor';
 import { DateEditorPopover, type DateEditorHandle } from './DateEditorPopover';
 import { CopyMenu } from './CopyMenu';
+import { perfProbe } from '../debug/renderMetrics';
 import { ExportMenu, type ResultExportEvent } from './ExportMenu';
 import { clampGridCursor, moveGridCursor, type GridCursor } from './gridCursor';
 import {
@@ -603,6 +604,7 @@ export function ResultGrid({
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
+    const sortStartedAt = performance.now();
     const kind = kindOf(sort.col);
     const sign = sort.dir === 'asc' ? 1 : -1;
     const missing = (v: any) => v === null || v === undefined;
@@ -632,7 +634,7 @@ export function ResultGrid({
           return String(a).localeCompare(String(b), 'pt-BR', { numeric: true, sensitivity: 'base' });
       }
     };
-    return [...rows].sort((ra, rb) => {
+    const result = [...rows].sort((ra, rb) => {
       const a = ra?.[sort.col];
       const b = rb?.[sort.col];
       /* Oracle: ASC joga NULL por último; DESC joga NULL primeiro. */
@@ -642,6 +644,8 @@ export function ResultGrid({
       }
       return sign * compare(a, b);
     });
+    perfProbe.record('query.sort', performance.now() - sortStartedAt);
+    return result;
   }, [rows, sort, kindOf]);
 
   /* Cursor não pode apontar para linha/coluna que sumiu (sort/página nova). */

@@ -58,6 +58,25 @@ export function parseConnectTarget(connect) {
   return { connectionType: 'tns', tnsAlias: raw };
 }
 
+/** Draft salvo via connections:save no modo credenciais do test:e2e (M3).
+ *  Guarda a senha só no armazenamento local do Electron; nunca é logada. */
+export function buildConnectionDraft({ connection, user, password, connect }) {
+  const name = String(connection ?? '').trim();
+  const username = String(user ?? '').trim();
+  const secret = String(password ?? '');
+  if (!name) throw new Error('nome da conexão vazio');
+  if (!username) throw new Error('usuário vazio');
+  if (!secret) throw new Error('senha vazia');
+  return {
+    name,
+    user: username,
+    password: secret,
+    savePassword: true,
+    privilege: 'normal',
+    ...parseConnectTarget(connect),
+  };
+}
+
 function validateExpect(expect, where, issues) {
   if (expect == null) return;
   if (!isObject(expect)) {

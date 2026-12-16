@@ -26,6 +26,7 @@ const SCRIPTS = [
   'scripts/generate-palette-css.mjs',
   'scripts/e2e-suite.mjs',
   'scripts/lib/e2e-fixtures.mjs',
+  'scripts/lib/cdp-harness.mjs',
 ];
 
 const results = [];
@@ -42,7 +43,7 @@ for (const script of ['scripts/ensure-electron.mjs', 'scripts/fetch-instantclien
 }
 
 /* Os módulos puros precisam importar sem efeitos colaterais. */
-for (const lib of ['scripts/lib/native-deps.mjs', 'scripts/lib/smoke-checks.mjs']) {
+for (const lib of ['scripts/lib/native-deps.mjs', 'scripts/lib/smoke-checks.mjs', 'scripts/lib/cdp-harness.mjs']) {
   const probe = spawnSync(process.execPath, ['--input-type=module', '-e', `await import('${path.join(repoRoot, lib)}');`], { encoding: 'utf8' });
   results.push([`import ${lib}`, probe.status === 0, (probe.stderr || '').trim().split('\n').slice(0, 4).join(' | ')]);
 }

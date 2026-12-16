@@ -43,9 +43,11 @@ const {
   assert.ok(PERF_BUDGETS.bootMs > 0);
   assert.ok(PERF_BUDGETS.queryMs > 0);
   assert.ok(PERF_BUDGETS.pageMs > 0);
+  assert.ok(PERF_BUDGETS.sortMs > 0);
   assert.strictEqual(METRIC_BUDGETS['boot.ready'], PERF_BUDGETS.bootMs);
   assert.strictEqual(METRIC_BUDGETS['query.execute'], PERF_BUDGETS.queryMs);
   assert.strictEqual(METRIC_BUDGETS['query.page'], PERF_BUDGETS.pageMs);
+  assert.strictEqual(METRIC_BUDGETS['query.sort'], PERF_BUDGETS.sortMs);
 }
 
 // Cenário 4 — record agrega count/last/total/max e detecta overBudget.
@@ -91,6 +93,8 @@ const {
   assert.strictEqual(p.snapshot().timings['query.page'].budgetMs, PERF_BUDGETS.pageMs);
   p.record('boot.ready', 10);
   assert.strictEqual(p.snapshot().timings['boot.ready'].budgetMs, PERF_BUDGETS.bootMs);
+  p.record('query.sort', 10);
+  assert.strictEqual(p.snapshot().timings['query.sort'].budgetMs, PERF_BUDGETS.sortMs);
 }
 
 // Cenário 6 — marcos e elapsedSince usam o relógio injetado.

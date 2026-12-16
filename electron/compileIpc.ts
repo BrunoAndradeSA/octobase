@@ -13,9 +13,15 @@ import {
 } from './oracleSessions';
 import { clearCallParseCache } from './plsqlCallGraph';
 import { buildCompileDdl } from './compileDdl';
+import { DROP_DDL_TYPES, buildDropDdl } from './dropDdl';
 import { withDebugSessionSettings } from './debug/sessionCompile';
 import { driverConnectOptions } from './connectionOptions';
-import { normalizeCompileType } from './codeAssistantIpc';
+import {
+  COMPILABLE_SOURCE_TYPES,
+  cleanCompileDdl,
+  normalizeCompileType,
+  startsWithCreate,
+} from './compileText';
 
 /* Program Window: compila o buffer atual em uma sessão própria. A fonte vem de
    ALL_SOURCE sem o "CREATE OR REPLACE" inicial; o prefixo é aplicado aqui, na
@@ -39,35 +45,6 @@ type CompileErrorRow = {
   type: string;
   sequence: number;
 };
-
-const COMPILABLE_SOURCE_TYPES = new Set([
-  'PROCEDURE',
-  'FUNCTION',
-  'PACKAGE',
-  'PACKAGE BODY',
-  'TRIGGER',
-  'TYPE',
-  'TYPE BODY',
-]);
-
-/** Detecta um CREATE já presente, ignorando comentários iniciais. */
-function startsWithCreate(source: string): boolean {
-  let s = source.replace(/^\uFEFF/, '');
-  for (;;) {
-    const m = s.match(/^\s*(?:--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)/);
-    if (!m) break;
-    s = s.slice(m[0].length);
-  }
-  return /^CREATE\s+(?:OR\s+REPLACE\s+)?/i.test(s);
-}
-
-/** Mantém as linhas iniciais intactas (ALL_ERRORS.LINE ↔ editor) e remove só
-    um "/" isolado na última linha, que é sintaxe de SQL*Plus, não do driver. */
-function cleanCompileDdl(ddl: string): string {
-  const lines = ddl.trimEnd().split(/\r?\n/);
-  if (lines.length && lines[lines.length - 1].trim() === '/') lines.pop();
-  return lines.join('\n');
-}
 
 handleIpc('oracle:compile', async (_e, sessionId: string, request: CompileRequest) => {
   clearCallParseCache();
@@ -192,100 +169,6 @@ async function openTransientDdlSession(connectionId: string, password?: string):
     // identificação é best-effort e o DDL segue mesmo assim
   }
   return { status: 'connected' as const, conn };
-}
-
-/** Nome já no formato de banco; sempre citado por segurança de caixa e
-    palavras reservadas — `"SCOTT"."EMP"` é aceito pelo Oracle em todos os
-    comandos DDL desta lista. */
-function oracleQuotedIdent(value: unknown): string {
-  /* Preserva a caixa de objetos citados ("MyPackage"); os nomes unquoted do
-     dicionário já chegam em maiúsculas. */
-  return `"${String(value ?? '').trim().replace(/"/g, '""')}"`;
-}
-
-/* Tipos com DDL de drop direto e único — sufixos `drop `, `drop public `,
-   `BODY`, `cascade constraint`, ` cascade`. Tipos especiais (AQ, scheduler,
-   job, dblink) e itens de sistema (LOB) ficam fora: exigem blocos PL/SQL
-   diferentes ou dono diferente (registrado como lacuna em docs/GUIDELINES.md). */
-const DROP_DDL_TYPES = new Set<string>([
-  'TABLE',
-  'VIEW',
-  'MATERIALIZED VIEW',
-  'SYNONYM',
-  'PACKAGE',
-  'PACKAGE BODY',
-  'PROCEDURE',
-  'FUNCTION',
-  'TRIGGER',
-  'TYPE',
-  'TYPE BODY',
-  'SEQUENCE',
-  'INDEX',
-]);
-
-/* Sufixos de dependência: `cascade constraints` em ORA-2449 (drop de TABLE
-   referenciada por FKs) e `force` em ORA-2303 (drop de TYPE com
-   tabelas/objetos dependentes). O próximo sufixo é confirmado pelo usuário no
-   diálogo. */
-function buildDropDdl(
-  type: string,
-  owner: string,
-  name: string,
-  cascade: string,
-): string {
-  const t = normalizeCompileType(type);
-  const o = oracleQuotedIdent(owner);
-  const n = oracleQuotedIdent(name);
-  let ddl: string;
-  switch (t) {
-    case 'TABLE':
-      ddl = `drop table ${o}.${n}`;
-      break;
-    case 'VIEW':
-      ddl = `drop view ${o}.${n}`;
-      break;
-    case 'MATERIALIZED VIEW':
-      ddl = `drop materialized view ${o}.${n}`;
-      break;
-    case 'SYNONYM':
-      // all_objects lista sinônimos públicos com owner PUBLIC — "drop public synonym"
-      ddl = owner.trim().toUpperCase() === 'PUBLIC' ? `drop public synonym ${n}` : `drop synonym ${o}.${n}`;
-      break;
-    case 'PACKAGE':
-      ddl = `drop package ${o}.${n}`;
-      break;
-    case 'PACKAGE BODY':
-      ddl = `drop package body ${o}.${n}`;
-      break;
-    case 'PROCEDURE':
-      ddl = `drop procedure ${o}.${n}`;
-      break;
-    case 'FUNCTION':
-      ddl = `drop function ${o}.${n}`;
-      break;
-    case 'TRIGGER':
-      ddl = `drop trigger ${o}.${n}`;
-      break;
-    case 'TYPE':
-      ddl = `drop type ${o}.${n}`;
-      break;
-    case 'TYPE BODY':
-      ddl = `drop type body ${o}.${n}`;
-      break;
-    case 'SEQUENCE':
-      ddl = `drop sequence ${o}.${n}`;
-      break;
-    case 'INDEX':
-      ddl = `drop index ${o}.${n}`;
-      break;
-    default:
-      throw new Error(`Tipo de objeto não droppável: ${t || '(vazio)'}.`);
-  }
-  if (cascade) {
-    if (t === 'TABLE') ddl += ' cascade constraints';
-    else if (t === 'TYPE') ddl += ' force';
-  }
-  return ddl;
 }
 
 handleIpc('oracle:objectDrop', async (_e, p: ObjectActionRequest) => {

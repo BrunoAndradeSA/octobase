@@ -20,6 +20,7 @@ export const PERF_BUDGETS = {
   bootMs: 2000,
   queryMs: 1500,
   pageMs: 1500,
+  sortMs: 1500,
 } as const;
 
 export type PerfBudgetKey = keyof typeof PERF_BUDGETS;
@@ -29,6 +30,7 @@ export const METRIC_BUDGETS: Readonly<Record<string, number>> = {
   'boot.ready': PERF_BUDGETS.bootMs,
   'query.execute': PERF_BUDGETS.queryMs,
   'query.page': PERF_BUDGETS.pageMs,
+  'query.sort': PERF_BUDGETS.sortMs,
 };
 
 export interface PerfSample {
@@ -57,6 +59,7 @@ export interface PerfSnapshot {
     bootMs: number;
     queryMs: number;
     pageMs: number;
+    sortMs: number;
   };
   metricBudgets: Record<string, number>;
   violations: PerfViolation[];

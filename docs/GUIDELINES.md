@@ -350,3 +350,29 @@ motivo aqui.
   `error` no ESLint. Documentado que smokes/E2E não podem rodar em paralelo
   nem com o app aberto por causa do lock de instância única do Electron
   (`scripts/e2e/README.md` e README). Nenhum comportamento de UI/negócio mudou.
+- **2026-12-16 — Bloco M (2ª rodada):** (M1) o harness CDP/Electron virou
+  `scripts/lib/cdp-harness.mjs` (`Cdp`, `waitFor`, `waitForTarget`,
+  `spawnElectron`, `stopElectron` com SIGTERM→SIGKILL, `electronEnv` com o
+  Instant Client e `assertClientPresent`), importado pelos 6 smokes
+  (`g1-ui`, `g3-ui`, `debug-ui`, `view-model-ui`, `call-graph-ui`,
+  `e2e-suite`); o timeout do CDP agora aponta o lock de instância única.
+  (M2) helpers puros do G1-main ganharam módulos testáveis:
+  `compileText.ts` (`COMPILABLE_SOURCE_TYPES`, `normalizeCompileType`,
+  `startsWithCreate`, `cleanCompileDdl`), `dropDdl.ts`
+  (`oracleQuotedIdent`, `DROP_DDL_TYPES`, `buildDropDdl`), `sessionErrors.ts`
+  (`oracleMessage`, `sessionKillError`), `sessionText.ts`
+  (`truncateOracleText`, `connectionFingerprint`, reexportados por
+  `oracleSessions.ts`) e `cursorRequest.ts` (`cursorRequest`, `cursorFailure`,
+  `isCursorBusy`); `test:main-helpers` cobre todos e revelou/corrigiu um bug de
+  `startsWithCreate` com comentário seguido de newline. (M3) o draft do modo
+  credenciais virou `buildConnectionDraft` em `scripts/lib/e2e-fixtures.mjs`
+  (testado) e o `test:e2e` no modo `OCTOBASE_E2E_USER/PASSWORD/CONNECT` foi
+  executado de ponta a ponta contra um usuário Oracle temporário (7 cenários
+  passando; usuário removido ao final). (M4) orçamentos unificados em
+  `PERF_BUDGETS`/`METRIC_BUDGETS`: `sortMs`/`query.sort` adicionados (medido
+  no `ResultGrid`), e o `test:g3-ui` deixou de ter constantes de budget
+  próprias — lê `snapshot().budgets` e cobre boot/query/página/sort. (M5)
+  `scripts/debug-poc.mjs` (POC descartável de 3.291 linhas) foi aposentado; a
+  cobertura viva fica em `scripts/debug-smoke.mjs`, `scripts/debug-ui-smoke.mjs`
+  e `electron/tests/debug-*.test.js`, e as referências em
+  `docs/plsql-debugger/` e `scripts/setup-debug-test.sql` foram atualizadas.

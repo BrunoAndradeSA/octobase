@@ -24,6 +24,7 @@ async function main() {
     selectScenarios,
     interpolate,
     parseConnectTarget,
+    buildConnectionDraft,
   } = await import(pathToFileURL(path.join(root, 'scripts', 'lib', 'e2e-fixtures.mjs')).href);
 
   const cases = [];
@@ -134,6 +135,42 @@ async function main() {
     });
     assert.deepEqual(parseConnectTarget('ORCL'), { connectionType: 'tns', tnsAlias: 'ORCL' });
     assert.throws(() => parseConnectTarget('   '), /connect vazio/);
+  });
+
+  test('buildConnectionDraft monta o draft do modo credenciais', () => {
+    const draft = buildConnectionDraft({
+      connection: 'E2E Oracle',
+      user: 'QC_E2E_ENV',
+      password: 'segredo',
+      connect: 'localhost:1521/XEPDB1',
+    });
+    assert.deepEqual(draft, {
+      name: 'E2E Oracle',
+      user: 'QC_E2E_ENV',
+      password: 'segredo',
+      savePassword: true,
+      privilege: 'normal',
+      connectionType: 'serviceName',
+      host: 'localhost',
+      port: 1521,
+      serviceName: 'XEPDB1',
+    });
+    assert.deepEqual(
+      buildConnectionDraft({ connection: 'X', user: 'U', password: 'P', connect: 'ORCL' }),
+      {
+        name: 'X',
+        user: 'U',
+        password: 'P',
+        savePassword: true,
+        privilege: 'normal',
+        connectionType: 'tns',
+        tnsAlias: 'ORCL',
+      },
+    );
+    assert.throws(
+      () => buildConnectionDraft({ connection: 'X', user: 'U', password: '', connect: 'ORCL' }),
+      /senha vazia/,
+    );
   });
 
   test('runner --help e --list funcionam sem Oracle', () => {

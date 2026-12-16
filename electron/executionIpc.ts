@@ -26,6 +26,12 @@ import {
   type OracleSession,
 } from './oracleSessions';
 import { closeSession } from './sessionLifecycle';
+import {
+  cursorFailure,
+  cursorRequest,
+  isCursorBusy,
+  type ResultCursorRequest,
+} from './cursorRequest';
 import { clearCallParseCache } from './plsqlCallGraph';
 import { splitScript } from './sqlSplit';
 import { statementOutcome } from './statement-outcome';
@@ -67,8 +73,6 @@ import {
   type TableRef,
 } from './fkMeta';
 import {
-  RESULT_CURSOR_BUSY,
-  RESULT_CURSOR_EXPIRED,
   RESULT_PAGE_SIZE,
   ResultPager,
   iteratePagerRows,
@@ -691,34 +695,9 @@ handleIpc('oracle:executeScript', async (
   }
 });
 
-/* Próxima página do scroll da SQL Window. O cursor
-   pertence à sessão que o abriu; qualquer falha de fetch o encerra e pede uma
-   nova execução — nunca fica um cursor meio-vivo no registry. */
-type ResultCursorRequest = { sessionId?: unknown; cursorId?: unknown; pageSize?: unknown };
-
-function cursorRequest(request: ResultCursorRequest) {
-  const session = sessionOf(String(request?.sessionId ?? ''));
-  const cursorId = String(request?.cursorId ?? '');
-  return { session, cursorId, entry: resultCursors.get(cursorId, session.id) };
-}
-
-function cursorFailure(error: unknown): Error {
-  const message = String((error as any)?.message ?? error ?? '');
-  if (message.startsWith(RESULT_CURSOR_EXPIRED) || message.startsWith(RESULT_CURSOR_BUSY)) {
-    return error as Error;
-  }
-  /* Concorrência no driver não invalida o cursor: pede para tentar de novo. */
-  if (/NJS-017/.test(message)) {
-    return new Error('O resultado está em uso — tente novamente.');
-  }
-  return new Error(`${RESULT_CURSOR_EXPIRED} (${message})`);
-}
-
-function isCursorBusy(error: unknown): boolean {
-  const message = String((error as any)?.message ?? error ?? '');
-  return message.startsWith(RESULT_CURSOR_BUSY) || /NJS-017/.test(message);
-}
-
+/* Próxima página do scroll da SQL Window. O cursor pertence à sessão que o
+   abriu; qualquer falha de fetch o encerra e pede uma nova execução — nunca
+   fica um cursor meio-vivo no registry. */
 handleIpc('oracle:resultPage', async (_e, request: ResultCursorRequest) => {
   const req = request ?? {};
   const { session, cursorId, entry } = cursorRequest(req);

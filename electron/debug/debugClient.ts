@@ -2,8 +2,8 @@
    conexão estrutural `{ execute(sql, binds) }`, o que permite testar com fake e
    reutilizar tanto a sessão alvo quanto a supervisora.
 
-   Fonte de comportamento: spec §6.5 (B1–B7) e POC do PRD-001
-   (scripts/debug-poc.mjs). Chamadas de ciclo de vida executam no alvo; as
+   Fonte de comportamento: spec §6.5 (B1–B7) e POC do PRD-001 (histórico,
+   aposentado no bloco M; cobertura viva em scripts/debug-smoke.mjs). Chamadas de ciclo de vida executam no alvo; as
    demais, na supervisora — a escolha da conexão é do chamador.
 
    Erros do driver são propagados. Retornos de SYNCHRONIZE/CONTINUE (`ret !== 0`)

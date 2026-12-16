@@ -12,11 +12,19 @@
  * Requisitos: `npm run build` antes, Oracle de teste e QC_TEST_* no ambiente.
  * Nenhuma senha é impressa nem gravada no relatório.
  */
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import oracledb from 'oracledb';
+import {
+  Cdp,
+  resolveClientDir,
+  sleep,
+  spawnElectron,
+  stopElectron,
+  waitFor,
+  waitForTarget,
+} from './lib/cdp-harness.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
@@ -43,7 +51,7 @@ const checks = [];
 const startedAt = new Date().toISOString();
 const runId = `ui-smoke-${Date.now()}`;
 const userDataDir = path.join(ROOT, '.tmp', runId);
-const electronLog = [];
+let electronLog = [];
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -68,25 +76,6 @@ async function check(name, fn) {
   }
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitFor(fn, timeoutMs = 15000, intervalMs = 250) {
-  const deadline = Date.now() + timeoutMs;
-  let last = null;
-  while (Date.now() < deadline) {
-    try {
-      last = await fn();
-    } catch {
-      last = null;
-    }
-    if (last) return last;
-    await sleep(intervalMs);
-  }
-  return last;
-}
-
 async function debugSessionCount(conn) {
   const result = await conn.execute(
     `select count(*) as n from v$session
@@ -94,146 +83,6 @@ async function debugSessionCount(conn) {
         and username = user`,
   );
   return Number(result.rows?.[0]?.N ?? 0);
-}
-
-async function waitForTarget(port, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  let lastError = null;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-      if (res.ok) {
-        const targets = await res.json();
-        const page = targets.find(
-          (target) => target.type === 'page' && /index\.html|file:/.test(target.url),
-        );
-        if (page?.webSocketDebuggerUrl) return page;
-      }
-    } catch (error) {
-      lastError = error;
-    }
-    await sleep(250);
-  }
-  throw new Error(`CDP não ficou pronto em ${timeoutMs} ms (${lastError?.message ?? 'sem alvo'})`);
-}
-
-class Cdp {
-  constructor(url) {
-    this.url = url;
-    this.nextId = 1;
-    this.pending = new Map();
-    this.ws = new WebSocket(url);
-    this.ready = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve());
-      this.ws.addEventListener('error', (event) => reject(new Error(`WebSocket: ${event?.message ?? 'erro'}`)));
-    });
-    this.ws.addEventListener('message', (event) => {
-      let message;
-      try {
-        message = JSON.parse(String(event.data));
-      } catch {
-        return;
-      }
-      if (!message.id) return;
-      const entry = this.pending.get(message.id);
-      if (!entry) return;
-      this.pending.delete(message.id);
-      if (message.error) entry.reject(new Error(message.error.message || 'CDP error'));
-      else entry.resolve(message.result);
-    });
-  }
-
-  async send(method, params = {}) {
-    await this.ready;
-    const id = this.nextId++;
-    const result = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-    });
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return result;
-  }
-
-  async evaluate(expression, { awaitPromise = true } = {}) {
-    const result = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise,
-      returnByValue: true,
-      userGesture: true,
-    });
-    if (result.exceptionDetails) {
-      const detail =
-        result.exceptionDetails.exception?.description ||
-        result.exceptionDetails.text ||
-        'erro de avaliação';
-      throw new Error(detail);
-    }
-    return result.result?.value;
-  }
-
-  close() {
-    try {
-      this.ws.close();
-    } catch {
-      /* já fechado */
-    }
-  }
-}
-
-function startElectron() {
-  const args = [
-    path.join(ROOT, 'dist-electron', 'main.js'),
-    `--remote-debugging-port=${CONFIG.port}`,
-    `--user-data-dir=${userDataDir}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-  ];
-  /* Em Linux o app re-executa a si mesmo para colocar o Instant Client em
-     `LD_LIBRARY_PATH` antes do loader. Num smoke isso é venenoso: o processo
-     original morre, o detached neto fica dono da porta CDP e o `stopElectron`
-     não o alcança. Preparamos o ambiente aqui para o app não precisar
-     reiniciar, e marcamos como já reiniciado por segurança. */
-  const env = {
-    ...process.env,
-    ELECTRON_DISABLE_SECURITY_WARNINGS: '1',
-    OCTOBASE_CLIENT_REEXEC: '1',
-  };
-  const clientDir = smokeClientDir();
-  if (clientDir) {
-    const current = String(env.LD_LIBRARY_PATH ?? '').split(':').filter(Boolean);
-    env.LD_LIBRARY_PATH = [clientDir, ...current.filter(entry => entry !== clientDir)].join(':');
-  }
-  const child = spawn(ELECTRON_BIN, args, {
-    cwd: ROOT,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.on('data', (chunk) => {
-      const line = String(chunk).trim();
-      if (!line) return;
-      electronLog.push(line);
-      if (electronLog.length > 400) electronLog.shift();
-    });
-  }
-  return child;
-}
-
-/** Pasta do Instant Client que o app usaria neste host (vendor/<platform>-<arch>). */
-function smokeClientDir() {
-  const override = String(process.env.OCTOBASE_CLIENT_LIB_DIR ?? process.env.ORACLE_CLIENT_LIB_DIR ?? '').trim();
-  if (override) return override;
-  if (process.platform !== 'linux') return null;
-  const dir = path.join(ROOT, 'vendor', 'instantclient', `${process.platform}-${process.arch}`);
-  return fs.existsSync(path.join(dir, 'libclntsh.so')) ? dir : null;
-}
-
-async function stopElectron(child) {
-  if (!child || child.exitCode != null) return;
-  child.kill('SIGTERM');
-  const deadline = Date.now() + 5000;
-  while (child.exitCode == null && Date.now() < deadline) await sleep(100);
-  if (child.exitCode == null) child.kill('SIGKILL');
 }
 
 async function findLine(conn, name, type, marker) {
@@ -288,7 +137,17 @@ async function main() {
   );
 
   fs.mkdirSync(userDataDir, { recursive: true });
-  const child = startElectron();
+  const launch = spawnElectron({
+    root: ROOT,
+    electronBin: ELECTRON_BIN,
+    port: CONFIG.port,
+    main: path.join(ROOT, 'dist-electron', 'main.js'),
+    userDataDir,
+    clientDir: resolveClientDir(ROOT),
+    logLimit: 400,
+  });
+  electronLog = launch.log;
+  const child = launch.child;
   let cdp = null;
   try {
     const target = await waitForTarget(CONFIG.port, CONFIG.timeoutMs);

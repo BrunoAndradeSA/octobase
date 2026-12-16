@@ -79,6 +79,7 @@ const scripts = [
   'test:tab-store',
   'test:app-structure',
   'test:main-structure',
+  'test:main-helpers',
   'test:monaco-lazy',
   'test:e2e-fixtures',
   /* test:oracle-client depende do Instant Client/libaio da máquina; fica

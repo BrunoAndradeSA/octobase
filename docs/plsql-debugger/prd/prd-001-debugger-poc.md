@@ -47,7 +47,7 @@ o relatório go/no-go que autoriza os PRDs seguintes.
       executável (`NULL;` é otimizado fora; ver FR-5);
     - `dbg_poc_log` — tabela de DML para provar rollback.
   - Rodar o script **duas vezes** e provar que não falha (idempotência).
-- **Script `scripts/debug-poc.mjs`** (Node + `oracledb`), credenciais via `QC_TEST_*`,
+- **Script `scripts/debug-poc.mjs`** (Node + `oracledb`), credenciais via `QC_TEST_*` — histórico; **aposentado no bloco M** (cobertura viva: `scripts/debug-smoke.mjs`, `scripts/debug-ui-smoke.mjs` e `electron/tests/debug-*.test.js`),
   executando o roteiro abaixo. Nenhum valor de bind é concatenado; identificadores
   validados/citados.
 - **Relatório** `docs/plsql-debugger/functional/debugger-plsql-poc.md` com a matriz
@@ -152,8 +152,8 @@ o relatório go/no-go que autoriza os PRDs seguintes.
 
 - `scripts/setup-debug-test.sql` (idempotente; senha por `ACCEPT`; grants/quota;
   objetos de teste).
-- `scripts/debug-poc.mjs` (rodável via `node scripts/debug-poc.mjs`, credenciais via
-  env `QC_TEST_*`, nunca em arquivo).
+- `scripts/debug-poc.mjs` (histórico; aposentado no bloco M — a suíte de produção é
+  `scripts/debug-smoke.mjs`, credenciais via env `QC_TEST_*`, nunca em arquivo).
 - **Relatório** `docs/plsql-debugger/functional/debugger-plsql-poc.md` com:
   - matriz de resultados por FR (pass/fail + evidência bruta: SQL/blocos e retornos);
   - decisões confirmadas ou revisadas (IDs, `run_info`, `PRINT_BACKTRACE`, OER);
@@ -194,7 +194,7 @@ Execução: 2026-11-06 · veredito publicado em 2026-11-07 · **GO** para os PRD
 
 | Item | Resultado |
 |---|---|
-| Suíte `scripts/debug-poc.mjs` | **21 pass, 0 fail, 0 skip** (121 s) |
+| Suíte histórica `scripts/debug-poc.mjs` (aposentada no bloco M) | **21 pass, 0 fail, 0 skip** (121 s) |
 | FR-1..FR-16 | todos **PASS**; nenhum item crítico sem evidência |
 | Evidência bruta | [`debugger-plsql-poc.json`](../functional/debugger-plsql-poc.json) |
 | Relatório | [`debugger-plsql-poc.md`](../functional/debugger-plsql-poc.md) |

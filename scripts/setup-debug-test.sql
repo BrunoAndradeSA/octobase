@@ -6,7 +6,7 @@
 --
 -- O script pede a senha de QC_DEBUG_TEST (ACCEPT ... HIDE) e o connect string
 -- usado para reconectar como o próprio schema de teste. A senha deve ser a
--- mesma de QC_TEST_PASSWORD em scripts/debug-poc.mjs.
+-- mesma de QC_TEST_PASSWORD em scripts/debug-smoke.mjs.
 --
 -- Idempotente: pode ser executado várias vezes. Só mexe em objetos com prefixo
 -- DBG_POC_/DBG_SMOKE_ no schema QC_DEBUG_TEST.

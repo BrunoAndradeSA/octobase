@@ -1,6 +1,6 @@
 /* Constantes, tipos e serialização de `sys.dbms_debug.runtime_info`.
    Fonte de comportamento: docs/plsql-debugger/functional/debugger-plsql.md §6.5
-   (B1–B7) e medições do POC (scripts/debug-poc.mjs, PRD-001). Nenhum valor do
+   (B1–B7) e medições do POC histórico (PRD-001; script aposentado no bloco M). Nenhum valor do
    alvo é interpolado: este módulo só monta binds e blocos PL/SQL fixos. */
 
 /// <reference path="../oracledb.d.ts" />

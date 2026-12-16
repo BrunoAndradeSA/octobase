@@ -236,8 +236,9 @@ O `test:g3-ui` cobre paginação de 10k linhas com orçamento por página
 (`OCTOBASE_G3_UI_PAGES` configurável; 50 = 10k linhas), ordenação local em 3
 estados, DBMS_OUTPUT, DDL com refresh do Explorer, transação por aba com
 diálogo de confirmação de Commit/Rollback e Command Window; também valida os
-orçamentos contínuos de boot/consulta/página expostos em `window.__octobasePerf`
-(probe sempre ativo, inclusive no build de produção).
+orçamentos contínuos de boot/consulta/página/sort expostos em
+`window.__octobasePerf` (probe sempre ativo, inclusive no build de produção;
+orçamentos centralizados em `PERF_BUDGETS`).
 
 O `test:e2e` executa a suíte E2E estruturada com fixtures versionadas em
 `scripts/e2e/fixtures/` (DML, DDL, compile e debug) contra o Oracle de testes,

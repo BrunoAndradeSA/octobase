@@ -1,5 +1,8 @@
 # POC do motor `DBMS_DEBUG` — relatório go/no-go (PRD-001)
 
+> **Nota (2026-12-16 — bloco M):** o script descartável `scripts/debug-poc.mjs` foi aposentado. A cobertura viva do protocolo/DBMS_DEBUG está em `scripts/debug-smoke.mjs` (motor de produção), `scripts/debug-ui-smoke.mjs` (app real + IPC/UI) e nos testes de `electron/debug/`; este documento permanece como relatório histórico do go/no-go original.
+
+
 Execução: 2026-11-06 · Relatório: 2026-11-07 · Status: **GO** para os PRDs 002+,
 com as correções de contrato listadas em [Desvios e decisões](#desvios-e-decisões).
 
@@ -15,7 +18,7 @@ com as correções de contrato listadas em [Desvios e decisões](#desvios-e-deci
 | Evidência bruta | [`debugger-plsql-poc.json`](debugger-plsql-poc.json) |
 | Resultado da suíte | **21 pass, 0 fail, 0 skip** (121 s) |
 
-Comandos usados:
+Comandos usados (histórico da POC — ver nota acima):
 
 ```bash
 # setup (SYSDBA; pede a senha por ACCEPT ... HIDE)
@@ -27,7 +30,7 @@ QC_TEST_USER=qc_debug_test \
 QC_TEST_PASSWORD=... \
 QC_TEST_CONNECT=localhost:1521/XEPDB1 \
 QC_POC_LONG_SLEEP=65 \
-node scripts/debug-poc.mjs
+node scripts/debug-smoke.mjs   # script atual (o POC original foi aposentado)
 ```
 
 O setup foi executado três vezes com exit 0; a última execução listou **7 objetos**
@@ -366,7 +369,7 @@ viabilidade do `DBMS_DEBUG`.
 ## Artefatos
 
 - `scripts/setup-debug-test.sql` — ambiente idempotente (7 objetos, grants, quota).
-- `scripts/debug-poc.mjs` — suíte FR-1..FR-16, credenciais via `QC_TEST_*`.
+- `scripts/debug-poc.mjs` — suíte histórica FR-1..FR-16, credenciais via `QC_TEST_*` (aposentado no bloco M; cobertura viva em `scripts/debug-smoke.mjs` + `scripts/debug-ui-smoke.mjs` + `npm run test:debug-*`).
 - `docs/plsql-debugger/functional/debugger-plsql-poc.json` — evidência bruta desta
   execução (21 pass).
 - Este relatório.

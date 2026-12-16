@@ -6,6 +6,8 @@ import { prepareConnectionTarget as resolveDriverTarget, type DriverTarget } fro
 import { ResultCursorRegistry } from './resultCursor';
 import { EditRegistry } from './editRegistry';
 import { BlobFileRegistry } from './blobFiles';
+import { truncateOracleText } from './sessionText';
+export { connectionFingerprint, truncateOracleText } from './sessionText';
 
 export const OCTOBASE_MODULE = 'OctoBase';
 export const OCTOBASE_CLIENT_PREFIX = 'octobase';
@@ -61,18 +63,6 @@ export type OracleSessionKind =
   | 'metadata'
   | 'diagram'
   | 'command';
-
-/* MODULE/ACTION/CLIENT_IDENTIFIER/CLIENT_INFO são bytes no servidor; cortar por
-   bytes evita ORA-06502 em nomes com acentos, sem quebrar o UTF-8. */
-export function truncateOracleText(value: string, maxBytes: number): string {
-  if (Buffer.byteLength(value, 'utf8') <= maxBytes) return value;
-  let out = '';
-  for (const ch of value) {
-    if (Buffer.byteLength(out + ch, 'utf8') > maxBytes) break;
-    out += ch;
-  }
-  return out;
-}
 
 /* Marca a sessão para que ela apareça no v$session como OctoBase. É
    best-effort: pacote sem EXECUTE ou versão antiga não pode derrubar a conexão. */
@@ -142,11 +132,6 @@ export function withSessionOp<T>(
     () => undefined,
   );
   return next;
-}
-
-/** Identidade do alvo salvo; impede que um Kill use uma conexão editada. */
-export function connectionFingerprint(user: string, connectString: string): string {
-  return `${user}\u0000${connectString}`;
 }
 
 export function privValue(p: string | undefined): number | undefined {

@@ -28,18 +28,25 @@
  *   Sem OCTOBASE_E2E_PASSWORD, usa a conexão salva do perfil atual do app.
  *   A senha nunca é impressa nem gravada no relatório.
  */
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  Cdp,
+  assertClientPresent,
+  spawnElectron,
+  stopElectron,
+  waitFor,
+  waitForTarget,
+} from './lib/cdp-harness.mjs';
+import {
   FIXTURE_VERSION,
   loadFixtures,
   selectScenarios,
   interpolate,
-  parseConnectTarget,
+  buildConnectionDraft,
 } from './lib/e2e-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,8 +56,6 @@ const DEFAULT_FIXTURES = path.join(ROOT, 'scripts', 'e2e', 'fixtures');
 const DEFAULT_REPORT = path.join(ROOT, '.tmp', 'e2e', 'report.json');
 const DEFAULT_PORT = 9355;
 const TEMP_PROFILE = path.join(ROOT, '.tmp', 'e2e', 'userdata');
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function envInt(name, fallback) {
   const raw = process.env[name];
@@ -153,180 +158,23 @@ function printList(fixtures) {
   }
 }
 
-async function waitFor(fn, timeoutMs = 20000, intervalMs = 150) {
-  const deadline = Date.now() + timeoutMs;
-  let last = null;
-  while (Date.now() < deadline) {
-    try {
-      last = await fn();
-    } catch {
-      last = null;
-    }
-    if (last) return last;
-    await sleep(intervalMs);
-  }
-  return last;
-}
-
-class Cdp {
-  constructor(url) {
-    this.nextId = 1;
-    this.pending = new Map();
-    this.errors = [];
-    this.ws = new WebSocket(url);
-    this.ready = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve());
-      this.ws.addEventListener('error', event => reject(new Error(String(event?.message ?? 'ws'))));
-    });
-    this.ws.addEventListener('message', event => {
-      let message;
-      try {
-        message = JSON.parse(String(event.data));
-      } catch {
-        return;
-      }
-      if (message.id) {
-        const entry = this.pending.get(message.id);
-        if (!entry) return;
-        this.pending.delete(message.id);
-        if (message.error) entry.reject(new Error(message.error.message || 'CDP error'));
-        else entry.resolve(message.result);
-        return;
-      }
-      if (message.method === 'Runtime.exceptionThrown') {
-        this.errors.push(
-          String(
-            message.params?.exceptionDetails?.exception?.description ??
-              message.params?.exceptionDetails?.text ??
-              'exception',
-          ),
-        );
-      }
-      if (message.method === 'Log.entryAdded' && message.params?.entry?.level === 'error') {
-        this.errors.push(String(message.params.entry.text));
-      }
-    });
-  }
-
-  async send(method, params = {}) {
-    await this.ready;
-    const id = this.nextId++;
-    const result = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return result;
-  }
-
-  async evaluate(expression, awaitPromise = true) {
-    const result = await this.send('Runtime.evaluate', {
-      expression,
-      awaitPromise,
-      returnByValue: true,
-      userGesture: true,
-    });
-    if (result.exceptionDetails) {
-      throw new Error(
-        result.exceptionDetails.exception?.description ||
-          result.exceptionDetails.text ||
-          'evaluate exception',
-      );
-    }
-    return result.result?.value;
-  }
-
-  close() {
-    try {
-      this.ws.close();
-    } catch {
-      /* já fechado */
-    }
-  }
-}
-
-async function waitForTarget(port, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  let lastError = null;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-      if (response.ok) {
-        const targets = await response.json();
-        const page = targets.find(
-          target => target.type === 'page' && /index\.html|file:/.test(target.url),
-        );
-        if (page?.webSocketDebuggerUrl) return page;
-      }
-    } catch (error) {
-      lastError = error;
-    }
-    await sleep(250);
-  }
-  throw new Error(
-    `CDP não ficou pronto na porta ${port} em ${timeoutMs} ms (${lastError?.message ?? 'sem alvo'})`,
-  );
-}
-
-function clientDir() {
-  const override = String(
-    process.env.OCTOBASE_CLIENT_LIB_DIR ?? process.env.ORACLE_CLIENT_LIB_DIR ?? '',
-  ).trim();
-  if (override) return override;
-  return path.join(ROOT, 'vendor', 'instantclient', `${process.platform}-${process.arch}`);
-}
-
-function launchEnv() {
-  const dir = clientDir();
-  if (process.platform === 'linux' && !fs.existsSync(path.join(dir, 'libclntsh.so'))) {
-    throw new Error(
-      `Instant Client não encontrado em ${dir}; rode npm run vendor:instantclient ou defina OCTOBASE_CLIENT_LIB_DIR`,
-    );
-  }
-  return { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', OCTOBASE_CLIENT_REEXEC: '1' };
-}
-
 function startElectron(opts) {
   if (!fs.existsSync(path.join(ROOT, 'dist-electron', 'main.js')) ||
       !fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
     throw new Error('build ausente (dist/profile); rode npm run build antes da suíte E2E');
   }
-  const env = launchEnv();
-  if (process.platform === 'linux') {
-    const dir = clientDir();
-    const current = String(env.LD_LIBRARY_PATH ?? '').split(':').filter(Boolean);
-    env.LD_LIBRARY_PATH = [dir, ...current.filter(entry => entry !== dir)].join(':');
-  }
-  const args = [
-    '.',
-    `--remote-debugging-port=${opts.port}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-  ];
+  const dir = assertClientPresent(ROOT);
   if (opts.mode === 'env') {
     fs.rmSync(TEMP_PROFILE, { recursive: true, force: true });
-    args.push(`--user-data-dir=${TEMP_PROFILE}`);
   }
-  const child = spawn(ELECTRON_BIN, args, {
-    cwd: ROOT,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const log = [];
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.on('data', chunk => {
-      log.push(String(chunk));
-      if (log.length > 400) log.shift();
-    });
-  }
-  child.__log = log;
-  return child;
-}
-
-async function stopElectron(child) {
-  if (!child || child.exitCode != null) return;
-  child.kill('SIGTERM');
-  const deadline = Date.now() + 5000;
-  while (child.exitCode == null && Date.now() < deadline) await sleep(100);
-  if (child.exitCode == null) child.kill('SIGKILL');
+  return spawnElectron({
+    root: ROOT,
+    electronBin: ELECTRON_BIN,
+    port: opts.port,
+    userDataDir: opts.mode === 'env' ? TEMP_PROFILE : null,
+    clientDir: dir,
+    logLimit: 400,
+  }).child;
 }
 
 function jsonArg(value) {
@@ -356,14 +204,12 @@ function assertContains(label, actual, expected) {
 
 async function resolveConnection(cdp, opts) {
   if (opts.mode === 'env') {
-    const draft = {
-      name: opts.connection,
+    const draft = buildConnectionDraft({
+      connection: opts.connection,
       user: opts.user,
       password: opts.password,
-      savePassword: true,
-      privilege: 'normal',
-      ...parseConnectTarget(opts.connect),
-    };
+      connect: opts.connect,
+    });
     const saved = await cdp.evaluate(`(async () => {
       const draft = ${jsonArg(draft)};
       return window.api.connectionsSave(draft);

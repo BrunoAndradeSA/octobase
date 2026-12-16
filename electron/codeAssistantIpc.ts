@@ -12,6 +12,7 @@ import {
 } from './packageMembers';
 import { packageArgumentType, packageMode } from './debug/shared';
 import type { EditInfo } from './editTypes';
+import { normalizeCompileType } from './compileText';
 
 handleIpc('oracle:completionObjects', async (_e, sessionId: string) => {
   const session = sessionOf(sessionId);
@@ -425,10 +426,3 @@ handleIpc('oracle:errors', async (_e, sessionId: string, owner: string, name: st
   const r = await session.conn.execute(sql, binds, { outFormat: oracledb.OUT_FORMAT_OBJECT });
   return r.rows;
 });
-
-export function normalizeCompileType(value: unknown): string {
-  return String(value ?? '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, ' ');
-}
