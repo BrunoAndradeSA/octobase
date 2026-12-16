@@ -209,7 +209,7 @@ export function useProgramController(deps: ProgramDeps) {
         return next;
       });
     },
-    [],
+    [setTabs],
   );
 
   /** Abre a sessão própria do Program Window. Uma sessão separada garante que o
@@ -366,7 +366,7 @@ export function useProgramController(deps: ProgramDeps) {
         endBusyConn(busyOp);
       }
     },
-    [activateSessionTab, failFor, infoFor, makeSessionTab, patchTab],
+    [activateSessionTab, failFor, infoFor, makeSessionTab, patchTab, beginBusyConn, endBusyConn, pendingProgramOpenRef, setActiveTabId, setConnError, setPwError, setPwPrompt, tabsRef],
   );
 
   /** Troca a sub-aba de unit ativa do documento.
@@ -452,7 +452,7 @@ export function useProgramController(deps: ProgramDeps) {
       }
       void createSourceTab(target);
     },
-    [createSourceTab, failFor, patchTab, setProgramUnit],
+    [createSourceTab, failFor, patchTab, setProgramUnit, infoFor, setActiveTabId, tabsRef],
   );
 
   /** Editar invalida uma compilação em voo e limpa marcadores antigos — só da
@@ -496,7 +496,7 @@ export function useProgramController(deps: ProgramDeps) {
         },
       });
     },
-    [patchTab],
+    [compileSeqRef, patchTab, tabsRef],
   );
 
   /* Commit throttled do Program Window — mesmo scheduler puro do SQL Editor
@@ -733,7 +733,7 @@ export function useProgramController(deps: ProgramDeps) {
         }
       }
     },
-    [clearCompletionCache, flushProgramCommit, patchExplorerObjectStatus, patchProgramOrigin, patchTab, setProgramUnit],
+    [clearCompletionCache, flushProgramCommit, patchExplorerObjectStatus, patchProgramOrigin, patchTab, setProgramUnit, compileSeqRef, infoFor, tabsRef],
   );
 
   /** Fecha uma aba SQL salvando o arquivo antes (se o usuário escolheu). */
@@ -885,7 +885,7 @@ export function useProgramController(deps: ProgramDeps) {
         failFor(sessionId, 'Falha ao fechar a aba', e);
       }
     },
-    [failFor, flushProgramCommit, removeTabState],
+    [failFor, flushProgramCommit, flushSqlCommit, removeTabState, debugOpSeqRef, debugStartSeqRef, patchTab, setConfirm, setGlobalStatus, tabsRef],
   );
 
   /** Desconecta a conexão inteira: fecha todas as abas/sessões abertas para ela. */
@@ -926,7 +926,7 @@ export function useProgramController(deps: ProgramDeps) {
         endBusyConn(busyOp);
       }
     },
-    [fail, flushProgramCommit, removeConnectionTabs],
+    [fail, flushProgramCommit, removeConnectionTabs, beginBusyConn, endBusyConn, setConfirm, setGlobalStatus, tabsRef],
   );
 
   return {

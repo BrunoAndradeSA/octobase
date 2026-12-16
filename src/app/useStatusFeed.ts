@@ -58,7 +58,7 @@ const ok = useCallback(
     if (id) okFor(id, text);
     else setGlobalStatus({ tone: 'ok', text });
   },
-  [okFor],
+  [okFor, activeTabIdRef, setGlobalStatus],
 );
 const info = useCallback(
   (text: string) => {
@@ -66,7 +66,7 @@ const info = useCallback(
     if (id) infoFor(id, text);
     else setGlobalStatus({ tone: 'neutral', text });
   },
-  [infoFor],
+  [infoFor, activeTabIdRef, setGlobalStatus],
 );
 const fail = useCallback(
   (prefix: string, e: any, tabId?: string | null) => {
@@ -78,7 +78,7 @@ const fail = useCallback(
       setGlobalStatus({ tone: 'danger', text: `${prefix}: ${msg}` });
     }
   },
-  [failFor],
+  [failFor, setGlobalStatus],
 );
 
 /* Alteração externa do .sql: o watcher do main é o caminho principal; o foco

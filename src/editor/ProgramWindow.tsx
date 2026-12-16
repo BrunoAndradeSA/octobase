@@ -152,7 +152,8 @@ export function ProgramEditor({
   const debugStopSeqRef = useRef(debugStopSeq);
   const debugFrameRef = useRef(debugFrame);
   const debugParametersRef = useRef(debugParameters);
-  const unitKeyRef = useRef(unitPathKey(unit));
+  const unitKey = unitPathKey(unit);
+  const unitKeyRef = useRef(unitKey);
   const cursorListenerRef = useRef<{ dispose(): void } | null>(null);
   const hoverProviderRef = useRef<{ dispose(): void } | null>(null);
   const hoverCacheRef = useRef<Map<string, any>>(new Map());
@@ -166,12 +167,12 @@ export function ProgramEditor({
     debugStopSeqRef.current = debugStopSeq;
     debugFrameRef.current = debugFrame;
     debugParametersRef.current = debugParameters;
-    unitKeyRef.current = unitPathKey(unit);
+    unitKeyRef.current = unitKey;
   });
 
   useEffect(() => {
     hoverCacheRef.current.clear();
-  }, [debugStopSeq, unitPathKey(unit), tabId]);
+  }, [debugStopSeq, unitKey, tabId]);
 
   /* Cabeçalho do package não executa: sem gutter (PRD-003, FR-5). */
   const gutterEnabled = debug && unit.type !== 'PACKAGE';
@@ -189,6 +190,7 @@ export function ProgramEditor({
   }
 
   useEffect(() => {
+    const hoverCache = hoverCacheRef.current;
     return () => {
       layoutCleanupRef.current?.();
       keywordRef.current?.dispose();
@@ -199,7 +201,7 @@ export function ProgramEditor({
       cursorListenerRef.current = null;
       hoverProviderRef.current?.dispose();
       hoverProviderRef.current = null;
-      hoverCacheRef.current.clear();
+      hoverCache.clear();
     };
   }, []);
 
@@ -231,7 +233,7 @@ export function ProgramEditor({
     };
     /* unitPathKey nas deps: cada unit tem modelo próprio — a troca de sub-aba
        (mesmo com erros vazios) reaplica os marcadores no modelo atual. */
-  }, [unit.errors, unitPathKey(unit), tabId, editorReady]);
+  }, [unit.errors, unitKey, tabId, editorReady]);
 
   /* Além do squiggle/gutter do marker, tinge a linha inteira: fica evidente qual
      linha do buffer o ALL_ERRORS aponta, mesmo com o editor sem foco. */
@@ -270,7 +272,7 @@ export function ProgramEditor({
       errorDecorationsRef.current = null;
       if (editor.getModel()) editor.render(true);
     };
-  }, [unit.errors, unitPathKey(unit), tabId, editorReady]);
+  }, [unit.errors, unitKey, tabId, editorReady]);
 
   /* Gutter de breakpoints (PRD-003): decoração no glyph margin do modelo
      ativo. O clique alterna só o estado local — nenhuma chamada ao banco. */
@@ -316,7 +318,7 @@ export function ProgramEditor({
       breakpointDecorationsRef.current = null;
       if (editor.getModel()) editor.render(true);
     };
-  }, [breakpointLines, ghostBreakpointLines, gutterEnabled, unitPathKey(unit), tabId, editorReady]);
+  }, [breakpointLines, ghostBreakpointLines, gutterEnabled, unitKey, tabId, editorReady]);
 
   /* Linha atual do stop (PRD-004): decoração whole-line âmbar + reveal.
      A limpeza é garantida quando a unit/linha muda ou o editor desmonta. */
@@ -361,7 +363,7 @@ export function ProgramEditor({
       currentLineDecorationsRef.current = null;
       if (editor.getModel()) editor.render(true);
     };
-  }, [currentLine, unitPathKey(unit), tabId, editorReady]);
+  }, [currentLine, unitKey, tabId, editorReady]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -375,7 +377,7 @@ export function ProgramEditor({
       onToggleBreakpointRef.current(line);
     });
     return () => disposable.dispose();
-  }, [gutterEnabled, unitPathKey(unit), tabId, editorReady]);
+  }, [gutterEnabled, unitKey, tabId, editorReady]);
 
   useEffect(() => {
     const at = unit.errorsAt ?? 0;
@@ -413,7 +415,7 @@ export function ProgramEditor({
           height="100%"
           language={PLSQL_LANG}
           theme={monacoTheme}
-          path={programModelPath(tabId, unitPathKey(unit))}
+          path={programModelPath(tabId, unitKey)}
           /* Não-controlado (padrão do SQL Editor): o modelo é a fonte de verdade
              e o defaultValue só semeia na criação do modelo. O commit para o
              estado é throttled em commitProgramThrottled (App). */

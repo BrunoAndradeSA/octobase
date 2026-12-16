@@ -225,6 +225,10 @@ xvfb-run -a npm run test:g3-ui
 xvfb-run -a npm run test:e2e -- --report .tmp/e2e/report.json
 ```
 
+Os smokes/E2E abrem o Electron real e disputam o lock de instância única do
+`userData`: rode **um por vez** e com o app fechado (em paralelo o segundo
+processo sai e a porta CDP não sobe).
+
 O `test:g1-ui` conecta na conexão salva (padrão `Oracle Docker`), expande a
 lista do Explorer, executa um `SELECT` pela UI e confere o grid; aceita
 `OCTOBASE_G1_UI_CONNECTION`, `OCTOBASE_G1_UI_SQL` e `OCTOBASE_G1_UI_EXPECT`.

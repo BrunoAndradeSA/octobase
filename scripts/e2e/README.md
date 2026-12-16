@@ -27,6 +27,13 @@ Fixtures têm `version: 1`, `domain`, `description`, `scenarios[].steps[]` e
   `OCTOBASE_CLIENT_LIB_DIR`.
 - Uma conexão salva no app (padrão `Oracle Docker`) **ou** credenciais por
   ambiente (modo temporário, ver abaixo).
+- **Instância única do Electron:** o OctoBase usa `requestSingleInstanceLock`
+  no mesmo `userData`. Feche uma janela aberta do app e **não rode dois
+  smokes/E2E em paralelo** (o segundo processo sai e a porta CDP nunca abre,
+  com `SingletonLock: Arquivo existe`). Em Linux headless, execute um
+  `xvfb-run -a ...` por vez; o modo de credenciais usa perfil temporário
+  `.tmp/e2e/userdata`, mas ainda conflita se houver outro Electron com o mesmo
+  perfil aberto.
 - Schema de teste com privilégios para os fixtures: `CREATE TABLE`,
   `CREATE PROCEDURE`, `DROP TABLE/PROCEDURE`, `ALTER SESSION` e os grants de
   debug (`DEBUG CONNECT SESSION`, `DEBUG ANY PROCEDURE`, leitura de

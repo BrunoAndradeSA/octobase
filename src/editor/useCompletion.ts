@@ -52,7 +52,7 @@ const clearCompletionCache = useCallback(() => {
   columnPromiseRef.current.clear();
   packageCacheRef.current.clear();
   packagePromiseRef.current.clear();
-}, []);
+}, [completionGenRef, completionCacheRef, completionPromiseRef, columnCacheRef, columnPromiseRef, packageCacheRef, packagePromiseRef]);
 
 const completionKey = activeTabId ?? '';
 const loadCompletionObjects = useCallback(async (): Promise<NavigationObject[]> => {
@@ -85,7 +85,7 @@ const loadCompletionObjects = useCallback(async (): Promise<NavigationObject[]> 
     });
   completionPromiseRef.current = p;
   return p;
-}, []);
+}, [activeTabIdRef, completionCacheRef, completionPromiseRef, completionGenRef]);
 
 /* Colunas do alias: uma consulta por tabela/sessão; chamadas concorrentes do
    provider (trigger + digitação) compartilham a mesma promise. */
@@ -122,7 +122,7 @@ const loadCompletionColumns = useCallback<CompletionColumnsLoader>(
     columnPromiseRef.current.set(key, p);
     return p;
   },
-  [],
+  [activeTabIdRef, columnCacheRef, columnPromiseRef, completionGenRef],
 );
 
 /* Membros de package: uma consulta por sessão + owner.package. O teste de
@@ -190,7 +190,7 @@ const loadCompletionPackageMembers = useCallback<CompletionPackageMembersLoader>
     packagePromiseRef.current.set(key, p);
     return p;
   },
-  [loadCompletionObjects],
+  [loadCompletionObjects, activeTabIdRef, packageCacheRef, packagePromiseRef, completionGenRef],
 );
 
 useEffect(() => {
@@ -212,6 +212,16 @@ useEffect(() => {
   loadCompletionObjects,
   loadCompletionColumns,
   loadCompletionPackageMembers,
+  objectDecorRef,
+  completionCacheRef,
+  completionPromiseRef,
+  columnCacheRef,
+  columnPromiseRef,
+  packageCacheRef,
+  packagePromiseRef,
+  completionLoaderRef,
+  columnLoaderRef,
+  packageLoaderRef,
 ]);
 
   return { clearCompletionCache };

@@ -45,7 +45,7 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
       if (id) patchTab(id, { sql: value });
       else setDraftSql(value);
     },
-    [patchTab],
+    [patchTab, activeTabIdRef, setDraftSql],
   );
 
   /* Commit do texto com throttle. O SQL Editor é não-controlado: o modelo do
@@ -60,7 +60,7 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
       if (pending.id) patchTab(pending.id, { sql: pending.value });
       else setDraftSql(pending.value);
     },
-    [patchTab],
+    [patchTab, setDraftSql],
   );
   /* Scheduler puro do throttle (src/editor/sqlCommit.ts). O commit pendente
      carrega o id capturado na tecla; o scheduler faz flush do pendente de outra
@@ -83,7 +83,7 @@ export function useSqlDocuments(deps: SqlDocumentsDeps) {
       if (!id) draftSqlRef.current = value;
       sqlCommitSchedulerRef.current!.commit({ id, value });
     },
-    [],
+    [activeTabIdRef, draftSqlRef],
   );
   /** Abre um .sql na aba ativa (M10). Só SQL Window: Program/DER têm modelo próprio. */
   async function openSqlFile(): Promise<void> {

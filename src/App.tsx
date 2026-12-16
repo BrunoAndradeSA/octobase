@@ -325,6 +325,8 @@ export default function App() {
           void precompileDebugAtEntry(tab.id);
         }
       }),
+    // precompileDebugAtEntry lê refs atualizados do controller; assinatura única no mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
   /** Geração de Continue/Step: Stop/Close invalida respostas antigas. */
@@ -383,7 +385,7 @@ export default function App() {
       if (!changed) return prev;
       return next;
     });
-  }, [store.connections]);
+  }, [store.connections, setTabs]);
 
   const patchTab = useCallback(
     (id: string, patch: Partial<SessionTab> | ((tab: SessionTab) => Partial<SessionTab>)) => {
@@ -479,7 +481,7 @@ export default function App() {
     };
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
-  }, [noteExternalSqlChange]);
+  }, [noteExternalSqlChange, activeTabIdRef, tabsRef]);
 
   const watchedSqlTabId = useTabsSelector(s => s.activeTabId);
   const watchedSqlPath = useActiveTabField(t => t?.sqlFile?.path ?? null);
@@ -500,7 +502,7 @@ export default function App() {
         }
       }
     });
-  }, [noteExternalSqlChange]);
+  }, [noteExternalSqlChange, tabsRef]);
 
   /* Só o arquivo da aba ativa fica observado; ao trocar de aba, o main troca o
      watcher e o stat inicial cobre mudanças ocorridas enquanto ela estava oculta. */
@@ -533,14 +535,14 @@ export default function App() {
       cancelled = true;
       void client.watchSqlFile({ path: null }).catch(() => undefined);
     };
-  }, [watchedSqlTabId, watchedSqlPath, noteExternalSqlChange]);
+  }, [watchedSqlTabId, watchedSqlPath, noteExternalSqlChange, tabsRef]);
 
   /* Popup do Modelo de view: o callback é estável para o ResultsPanel memoizado
      não re-renderizar a cada tecla do SQL Window. */
   const openJoinPopup = useCallback((link: { owner: string; name: string }) => {
     const id = activeTabIdRef.current;
     if (id) setJoinPopup({ tabId: id, owner: link.owner, name: link.name });
-  }, []);
+  }, [activeTabIdRef]);
 
   /* Carga do dicionário da aba DER (§9.2): o owner vem da sessão no main; o
      renderer nunca o envia. A geração por aba descarta respostas antigas depois
@@ -621,7 +623,7 @@ export default function App() {
         }
       }
     },
-    [failFor, okFor, patchTab],
+    [failFor, okFor, patchTab, tabsRef],
   );
 
   /* Setters da aba ativa — o Explorer e o editor sempre editam a aba em foco. */
@@ -659,14 +661,14 @@ export default function App() {
         ),
       );
     },
-    [],
+    [activeTabIdRef, setTabs],
   );
   const setObjType = useCallback(
     (value: string) => {
       const id = activeTabIdRef.current;
       if (id) patchTab(id, { objType: value });
     },
-    [patchTab],
+    [activeTabIdRef, patchTab],
   );
   /** Descarta a lista em voo e a cacheada; a próxima consulta vem do dicionário. */
   const { clearCompletionCache } = useCompletion({
@@ -1011,6 +1013,8 @@ export default function App() {
   const commitRef = useRef(commit);
   const rollbackRef = useRef(rollback);
   const dispatchDebugCommandRef = useRef(dispatchDebugCommand);
+  // Refs espelham o render atual a cada commit (sem deps): handlers/keymap leem o valor fresco.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     runRef.current = run;
     keymapRef.current = resolvedKeymap;
@@ -1167,7 +1171,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [activeTabIdRef, cancelPrefs, tabsRef]);
 
   /* Debug no capture: com o foco dentro do Monaco o keydown é consumido pelo
      editor e não chega ao handler global. O keymap central vale nos dois casos;
@@ -1198,7 +1202,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onDebugKey, true);
     return () => window.removeEventListener('keydown', onDebugKey, true);
-  }, []);
+  }, [activeTabIdRef, tabsRef]);
 
   /* ---------------------------- Derivados ------------------------------ */
 
@@ -1274,7 +1278,7 @@ export default function App() {
       if (changed) return next;
       return prev;
     });
-  }, [store.connections]);
+  }, [store.connections, setTabs]);
 
 
 

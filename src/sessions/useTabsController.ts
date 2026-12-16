@@ -175,14 +175,14 @@ export function useTabsController(deps: TabsDeps) {
         }
       }
     }
-  }, [discardSqlCommit]);
+  }, [discardSqlCommit, activeTabIdRef, debugOpSeqRef, debugStartSeqRef, detailSeqRef, diagramSeqRef, draftSqlRef, listSeqRef, setActiveTabId, setDebugExternal, setDraftSql, setJoinPopup, setTabs, sqlEditorRef, sqlMonacoRef, tabsRef]);
 
   const removeConnectionTabs = useCallback(
     (connectionId: string) => {
       const ids = tabsRef.current.filter(tab => tab.connectionId === connectionId).map(tab => tab.id);
       for (const id of ids) removeTabState(id);
     },
-    [removeTabState],
+    [removeTabState, tabsRef],
   );
 
   /** Base comum às SQL Windows e Program Windows: uma aba = uma sessão. */
@@ -229,14 +229,14 @@ export function useTabsController(deps: TabsDeps) {
         status: args.status,
       };
     },
-    [],
+    [storeRef],
   );
 
   const activateSessionTab = useCallback((tab: SessionTab) => {
     const next = [...tabsRef.current, tab];
     setTabs(next);
     setActiveTabId(tab.id);
-  }, []);
+  }, [setActiveTabId, setTabs, tabsRef]);
 
   /** Move a aba no array `tabs`; a posição é só visual, a sessão não muda. */
   const reorderTabs = useCallback((id: string, toIndex: number) => {
@@ -246,7 +246,7 @@ export function useTabsController(deps: TabsDeps) {
       const next = moveTab(prev, from, toIndex);
       return next;
     });
-  }, []);
+  }, [setTabs]);
 
   /** Cauda comum de execução: usada pelo Ctrl+Enter e pela linked query de FK.
       O chamador cuida do contexto da aba (Program Window, detalhe, DDL). */
@@ -338,7 +338,7 @@ export function useTabsController(deps: TabsDeps) {
         return [];
       }
     },
-    [failFor, patchTab],
+    [failFor, patchTab, resultRunSeqRef, setSqlHistory, tabsRef],
   );
 
   /** Próxima página (200 linhas) do resultado da SQL Window:
@@ -414,7 +414,7 @@ export function useTabsController(deps: TabsDeps) {
         resultPagesInFlight.current.delete(cursorId);
       }
     },
-    [patchTab],
+    [patchTab, resultPagesInFlight, tabsRef],
   );
 
   const openConnection = useCallback(
@@ -508,7 +508,7 @@ export function useTabsController(deps: TabsDeps) {
         endBusyConn(busyOp);
       }
     },
-    [activateSessionTab, executeSqlInTab, fail, loadDiagram, makeSessionTab, okFor, oracleClient],
+    [activateSessionTab, executeSqlInTab, fail, loadDiagram, makeSessionTab, okFor, oracleClient, beginBusyConn, draftSqlRef, endBusyConn, setConnError, setGlobalStatus, setPwError, setPwPrompt, tabsRef],
   );
 
   /** Abre (ou reativa) o DER da conexão/owner da SQL Window ativa (§5.1/§9.2).
@@ -532,7 +532,7 @@ export function useTabsController(deps: TabsDeps) {
       return;
     }
     void openConnection(source.connectionId, undefined, { mode: 'diagram' });
-  }, [loadDiagram, openConnection]);
+  }, [loadDiagram, openConnection, activeTabIdRef, setActiveTabId, tabsRef]);
 
   /** Abre uma nova sessão da conexão de origem já com o SELECT do registro pai
       e executa na sequência. A aba de origem permanece intacta. */
@@ -549,7 +549,7 @@ export function useTabsController(deps: TabsDeps) {
         scope: 'Linked query — ',
       });
     },
-    [info, openConnection],
+    [info, openConnection, activeTabIdRef, tabsRef],
   );
 
   /** Abre uma Command Window para a conexão da aba ativa. A nova aba tem sessão
@@ -561,7 +561,7 @@ export function useTabsController(deps: TabsDeps) {
       return;
     }
     void openConnection(source.connectionId, undefined, { mode: 'command' });
-  }, [info, openConnection]);
+  }, [info, openConnection, activeTabIdRef, tabsRef]);
 
   const appendCommandLines = useCallback(
     (tabId: string, entries: CommandEntry[]) => {
@@ -844,7 +844,7 @@ export function useTabsController(deps: TabsDeps) {
         });
       }
     },
-    [appendCommandLines, patchTab],
+    [appendCommandLines, patchTab, getCommandTx, refreshAfterExecution, tabsRef],
   );
 
   /** Sincroniza a origem com o resultado do DDL. `text` só é enviado quando o

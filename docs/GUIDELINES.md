@@ -333,3 +333,20 @@ motivo aqui.
   mantendo os orçamentos de página/sort por parede. `render-metrics.test.js`
   cobre agregação, relógio injetável, marcos, idempotência de `start` e
   detecção de over-budget. Nenhum contrato IPC/schema foi alterado.
+- **2026-12-16 — Bloco P (2ª rodada):** `ResultGrid` memoiza `cols`/`colsKey`
+  e `kindOf` (`useCallback` com `metaOf`/`nums`), desfazendo a recriação de
+  dependências a cada render e estabilizando o handler de cópia e o `useMemo`
+  de ordenação; `resetToken ?? rows` virou `resetKey`. `PerfProbe.start()`
+  fecha sobre `record` local (não depende mais de `this`, então `start`
+  desestruturado funciona; teste adicionado). A triagem de
+  `react-hooks/exhaustive-deps` eliminou os 58 avisos: deps estáveis
+  (refs/setters/callbacks memoizados) foram incluídas, `useProgramController`
+  recebeu as deps reais, `ProgramWindow` extraiu `unitKey` e capturou
+  `hoverCache` no cleanup, `DebugInspector` usa `onFatalDebugRef` no backtrace,
+  `SchemaDiagram` inclui `diagram.variant` nas deps estreitas e `AppMounts`
+  evita depender de `debug.current`; exceções intencionais (assinatura única
+  de store/refs sincronizados a cada render) têm `eslint-disable` com
+  justificativa. A regra `react-hooks/exhaustive-deps` passou de `off` para
+  `error` no ESLint. Documentado que smokes/E2E não podem rodar em paralelo
+  nem com o app aberto por causa do lock de instância única do Electron
+  (`scripts/e2e/README.md` e README). Nenhum comportamento de UI/negócio mudou.

@@ -91,6 +91,34 @@ export function createPerfProbe(now: () => number = () => performance.now()): Pe
   const timings = new Map<string, PerfSample>();
   const marks = new Map<string, number>();
 
+  const record = (name: string, ms: number): PerfSample => {
+    const value = cleanMs(ms);
+    const budgetMs = Object.prototype.hasOwnProperty.call(METRIC_BUDGETS, name)
+      ? METRIC_BUDGETS[name]
+      : null;
+    const previous = timings.get(name) ?? {
+      count: 0,
+      last: 0,
+      total: 0,
+      max: 0,
+      budgetMs,
+      overBudget: 0,
+      lastOverBudget: false,
+    };
+    const over = budgetMs !== null && value > budgetMs;
+    const next: PerfSample = {
+      count: previous.count + 1,
+      last: value,
+      total: cleanMs(previous.total + value),
+      max: Math.max(previous.max, value),
+      budgetMs,
+      overBudget: previous.overBudget + (over ? 1 : 0),
+      lastOverBudget: over,
+    };
+    timings.set(name, next);
+    return next;
+  };
+
   return {
     bump(label: string): void {
       counts.set(label, (counts.get(label) ?? 0) + 1);
@@ -117,33 +145,7 @@ export function createPerfProbe(now: () => number = () => performance.now()): Pe
       if (start === undefined) return null;
       return cleanMs(now() - start);
     },
-    record(name: string, ms: number): PerfSample {
-      const value = cleanMs(ms);
-      const budgetMs = Object.prototype.hasOwnProperty.call(METRIC_BUDGETS, name)
-        ? METRIC_BUDGETS[name]
-        : null;
-      const previous = timings.get(name) ?? {
-        count: 0,
-        last: 0,
-        total: 0,
-        max: 0,
-        budgetMs,
-        overBudget: 0,
-        lastOverBudget: false,
-      };
-      const over = budgetMs !== null && value > budgetMs;
-      const next: PerfSample = {
-        count: previous.count + 1,
-        last: value,
-        total: cleanMs(previous.total + value),
-        max: Math.max(previous.max, value),
-        budgetMs,
-        overBudget: previous.overBudget + (over ? 1 : 0),
-        lastOverBudget: over,
-      };
-      timings.set(name, next);
-      return next;
-    },
+    record,
     start(name: string): () => number {
       const startedAt = now();
       let stopped = false;
@@ -151,7 +153,7 @@ export function createPerfProbe(now: () => number = () => performance.now()): Pe
         if (stopped) return timings.get(name)?.last ?? 0;
         stopped = true;
         const elapsed = cleanMs(now() - startedAt);
-        this.record(name, elapsed);
+        record(name, elapsed);
         return elapsed;
       };
     },

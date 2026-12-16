@@ -193,6 +193,9 @@ export function DebugInspector({
   const isPackage = debug.type === 'PACKAGE';
   const noSubprogram = isPackage && !debug.subprogram;
   const activeUnit = program.units[program.unitIdx] ?? program.units[0];
+  const debugSubprogram = debug.subprogram;
+  const currentEntrypoint = debug.current?.entrypoint ?? null;
+  const currentLine = debug.current?.line ?? null;
   const localsAvailable =
     !debug.current ||
     (debug.current.namespace === 2
@@ -203,16 +206,16 @@ export function DebugInspector({
       localsAvailable
         ? parseLocalDeclarations(activeUnit?.text ?? '', {
             packageBody: program.units.length > 1,
-            subprogram: debug.current?.entrypoint ?? debug.subprogram,
-            line: debug.current?.line ?? null,
+            subprogram: currentEntrypoint ?? debugSubprogram,
+            line: currentLine,
           })
         : { locals: [], unidentified: 0, packageGlobals: false },
     [
       activeUnit?.text,
       program.units.length,
-      debug.subprogram,
-      debug.current?.entrypoint,
-      debug.current?.line,
+      debugSubprogram,
+      currentEntrypoint,
+      currentLine,
       localsAvailable,
     ],
   );
@@ -430,7 +433,7 @@ export function DebugInspector({
         if (!Array.isArray(result?.frames)) {
           setFrames([]);
           const message = String(result?.message ?? 'Pilha indisponível.');
-          if (result?.code === 'E_DEBUG_COMMUNICATION') onFatalDebug(result);
+          if (result?.code === 'E_DEBUG_COMMUNICATION') onFatalDebugRef.current(result);
           setStackError(message);
           return;
         }

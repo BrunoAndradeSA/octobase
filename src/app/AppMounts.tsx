@@ -239,15 +239,16 @@ export function ProgramMount({
         : [],
     [debug, activeDebugUnit],
   );
+  const debugCurrent = debug?.current ?? null;
   const activeDebugLine = useMemo(() => {
-    const current = debug?.current;
+    const current = debugCurrent;
     const doc = program;
     if (!current || !doc || !activeDebugUnit) return null;
     if (current.owner !== doc.owner || current.unit !== doc.name) return null;
     if (activeDebugUnit === 'body' && current.namespace !== 2) return null;
     if (activeDebugUnit === 'main' && current.namespace === 2) return null;
     return current.line;
-  }, [debug?.current, program, activeDebugUnit]);
+  }, [debugCurrent, program, activeDebugUnit]);
 
   if (!program || !tabId) return null;
   const unit = program.units[program.unitIdx] ?? program.units[0];

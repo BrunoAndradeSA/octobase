@@ -371,9 +371,12 @@ export function ResultGrid({
   /** Muda quando uma nova execução começa; páginas anexadas não resetam o sort. */
   resetToken?: unknown;
 }) {
-  const cols = columns?.length ? columns : rows.length ? Object.keys(rows[0]) : [];
-  const colsKey = cols.join('\u0000');
-  const nums = useMemo(() => numericColumns(cols, rows), [colsKey, rows]);
+  const cols = useMemo(
+    () => (columns?.length ? columns : rows.length ? Object.keys(rows[0]) : []),
+    [columns, rows],
+  );
+  const colsKey = useMemo(() => cols.join('\u0000'), [cols]);
+  const nums = useMemo(() => numericColumns(cols, rows), [cols, rows]);
   const [sort, setSort] = useState<SortState>(null);
   /** Cursor de célula (linha absoluta em `sorted`, coluna em `cols`). */
   const [cursor, setCursor] = useState<GridCursor | null>(null);
@@ -402,6 +405,7 @@ export function ResultGrid({
     draftRef.current = draft;
   }, [draft]);
 
+  const resetKey = resetToken ?? rows;
   /* Nova execução/aba = ordem original e topo; páginas anexadas não resetam. */
   useLayoutEffect(() => {
     if (rafRef.current) {
@@ -423,7 +427,7 @@ export function ResultGrid({
       el.scrollLeft = 0;
     }
     setScrollTop(0);
-  }, [resetToken ?? rows]);
+  }, [resetKey]);
 
   /* Page Down que caiu além do carregado: após a página chegar, rola até o alvo. */
   useLayoutEffect(() => {
@@ -446,10 +450,10 @@ export function ResultGrid({
     const byName = new Map((info ?? []).map(item => [item.name, item] as const));
     return (c: string) => byName.get(c);
   }, [info]);
-  const kindOf = (c: string): ColKind => {
+  const kindOf = useCallback((c: string): ColKind => {
     const m = metaOf(c);
     return m ? colKind(m.type) : nums.has(c) ? 'number' : 'text';
-  };
+  }, [metaOf, nums]);
 
   const startEdit = (row: any, column: string, anchor: CellRect) => {
     if (!edit?.editable || edit.expired) return;
@@ -638,7 +642,7 @@ export function ResultGrid({
       }
       return sign * compare(a, b);
     });
-  }, [rows, sort, info, nums]);
+  }, [rows, sort, kindOf]);
 
   /* Cursor não pode apontar para linha/coluna que sumiu (sort/página nova). */
   useEffect(() => {

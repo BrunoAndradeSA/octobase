@@ -126,6 +126,17 @@ const {
   assert.strictEqual(p.snapshot().timings['query.execute'].count, 1);
 }
 
+// Cenário 7b — start() desestruturado não depende de `this` (P2).
+{
+  let clock = 10;
+  const p = createPerfProbe(() => clock);
+  const { start } = p;
+  const stop = start('query.page');
+  clock = 34;
+  assert.strictEqual(stop(), 24);
+  assert.strictEqual(p.snapshot().timings['query.page'].last, 24);
+}
+
 // Cenário 8 — reset sem rótulo limpa timings/marcos/renders; com rótulo só render.
 {
   let clock = 0;

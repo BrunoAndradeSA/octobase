@@ -315,12 +315,16 @@ export function SchemaDiagram({
   const lastPositionKeyRef = useRef(positionKey);
   const lastLayoutModeRef = useRef(layoutMode);
 
+  const diagramVariant = diagram.variant;
   const baseLayout = useMemo(
     () => buildSchemaDiagramLayout(diagram, {
       expandedTables: expanded,
       layout: layoutMode,
     }),
-    [diagram.tables, diagram.relations, expanded, layoutMode],
+    // O layout só lê tables/relations/variant do diagrama; identidade do objeto
+    // muda a cada patch da aba e recomputaria o grafo inteiro sem necessidade.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [diagram.tables, diagram.relations, diagramVariant, expanded, layoutMode],
   );
   const layout = useMemo(
     () => manualPositions.size > 0

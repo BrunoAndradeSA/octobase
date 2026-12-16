@@ -44,9 +44,10 @@ export default [
       'no-unreachable': 'error',
       'no-fallthrough': 'error',
       'no-constant-condition': ['error', { checkLoops: 'allExceptWhileTrue' }],
-      /* Regra existe para as diretivas eslint-disable já presentes; a baseline
-         não tenta reformar as dependências de hooks neste momento. */
-      'react-hooks/exhaustive-deps': 'off',
+      /* P (rodada 2): triagem concluída — zero warnings; exceções
+         intencionais usam eslint-disable com justificativa (refs/assinatura
+         única). A regra fica em error para travar regressões de stale closure. */
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
 ];
