@@ -404,3 +404,22 @@ motivo aqui.
   esperado inclui o formato real `<CLOB · N caracteres>`. O validador de
   fixtures e `test:e2e-fixtures` cobrem a nova ação/domínio; `scripts/e2e/README.md`
   documenta os passos `ui`. Nenhum comportamento do produto foi alterado.
+- **2026-12-16 — Regra de cobertura (todo código tem teste):** auditamos os
+  módulos-fonte que não eram compilados por nenhum script de teste e cobrimos
+  os helpers puros restantes, que agora têm prova de eficácia direta na
+  regressão unitária (`npm test`, sem Oracle/Electron). Novos scripts:
+  `test:pure-helpers` (`app/pure.ts`, `explorer/limits.ts`,
+  `services/beautifier.ts`, `connections/colors.ts`, `diagram/joinPositions.ts`,
+  `diagram/viewJoinCache.ts`), `test:monaco-keymap` (`editor/monacoKeymap.ts` —
+  mapeamento de acordes + ciclo de vida das actions com Monaco falso),
+  `test:object-meta` (`app/objectMeta.ts`, `explorer/canonical.ts`,
+  `editor/sourceType.ts`), `test:palette-builder` (`theme/paletteBuilder.ts` —
+  contraste ≥ 4.5:1 e artefatos), `test:package-members`
+  (`electron/packageMembers.ts` — parser do spec de package),
+  `test:row-sanitize` (`electron/rowSanitize.ts` — Date→ISO/Buffer→hex/LOB
+  intacto), `test:grid-model` (`results/gridModel.ts`) e
+  `test:number-fetchers` (`electron/numberFetchers.ts` — NUMBER→STRING). Os
+  controladores/IPC e componentes React continuam cobertos pelos smokes/E2E
+  (que exercitam o caminho real renderer→preload→IPC→Oracle). A regra passa a
+  valer para código novo: nenhum módulo entra sem um teste que prove o
+  comportamento esperado.
