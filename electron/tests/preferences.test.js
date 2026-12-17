@@ -117,7 +117,7 @@ class MemoryStorage {
 const cases = [
   ['sem nada salvo: segue o sistema com paletas default', () => {
     assert.deepStrictEqual(prefs.normalizePreferences(null), {
-      version: 4,
+      version: 5,
       appearance: { mode: 'system', darkPalette: 'default', lightPalette: 'default' },
       dataFormats: prefs.DEFAULT_PREFERENCES.dataFormats,
       behavior: prefs.DEFAULT_PREFERENCES.behavior,
@@ -141,15 +141,15 @@ const cases = [
       darkPalette: 'dracula',
       lightPalette: 'default',
     });
-    assert.strictEqual(normalized.version, 4);
+    assert.strictEqual(normalized.version, 5);
   }],
 
-  ['schema v1 migra para v4 preservando aparência e preenchendo formatos', () => {
+  ['schema v1 migra para v5 preservando aparência e preenchendo formatos', () => {
     const migrated = prefs.normalizePreferences({
       version: 1,
       appearance: { mode: 'dark', darkPalette: 'dracula', lightPalette: 'gruvbox' },
     });
-    assert.strictEqual(migrated.version, 4);
+    assert.strictEqual(migrated.version, 5);
     assert.deepStrictEqual(migrated.appearance, {
       mode: 'dark',
       darkPalette: 'dracula',
@@ -209,14 +209,14 @@ const cases = [
     assert.deepStrictEqual(watched, next);
   }],
 
-  ['v3 migra para v4 com keymap default e overrides válidos', () => {
+  ['v3 migra para v5 com keymap default e overrides válidos', () => {
     const migrated = prefs.normalizePreferences({
       version: 3,
       appearance: { mode: 'dark', darkPalette: 'dracula', lightPalette: 'gruvbox' },
       dataFormats: prefs.DEFAULT_PREFERENCES.dataFormats,
       behavior: { confirmCommitRollback: true, debugSkipExternal: false },
     });
-    assert.strictEqual(migrated.version, 4);
+    assert.strictEqual(migrated.version, 5);
     assert.deepStrictEqual(migrated.keymap['app.run'], ['Ctrl+Enter']);
     assert.strictEqual(migrated.behavior.confirmCommitRollback, true);
     const custom = prefs.normalizePreferences({
@@ -226,19 +226,48 @@ const cases = [
     assert.deepStrictEqual(custom.keymap['app.run'], ['F8']);
     assert.deepStrictEqual(custom.keymap['app.save'], []);
   }],
-  ['v2 migra para v4 preservando aparência e formatos, com defaults de comportamento', () => {
+  ['v2 migra para v5 preservando aparência e formatos, com defaults de comportamento', () => {
     const migrated = prefs.normalizePreferences({
       version: 2,
       appearance: { mode: 'dark', darkPalette: 'dracula', lightPalette: 'gruvbox' },
       dataFormats: { ...prefs.DEFAULT_PREFERENCES.dataFormats, date: 'DD/MM/YYYY' },
     });
-    assert.strictEqual(migrated.version, 4);
+    assert.strictEqual(migrated.version, 5);
     assert.strictEqual(migrated.appearance.darkPalette, 'dracula');
     assert.strictEqual(migrated.dataFormats.date, 'DD/MM/YYYY');
     assert.deepStrictEqual(migrated.behavior, {
       confirmCommitRollback: false,
       debugSkipExternal: true,
     });
+  }],
+  ['v4 migra para v5 preservando máscaras e adicionando locale pt-BR', () => {
+    const migrated = prefs.normalizePreferences({
+      version: 4,
+      appearance: { mode: 'dark', darkPalette: 'dracula', lightPalette: 'gruvbox' },
+      dataFormats: {
+        date: 'DD/MM/YYYY',
+        timestamp: 'HH24:MI',
+        timestampTz: 'HH24:MI',
+        timestampLtz: 'HH24:MI',
+        number: 'TM9',
+      },
+    });
+    assert.strictEqual(migrated.version, 5);
+    assert.strictEqual(migrated.dataFormats.locale, 'pt-BR');
+    assert.strictEqual(migrated.dataFormats.date, 'DD/MM/YYYY');
+    assert.strictEqual(migrated.dataFormats.number, 'TM9');
+  }],
+  ['v5 preserva locale válido e cai em pt-BR para locale inválido', () => {
+    const preserved = prefs.normalizePreferences({
+      version: 5,
+      dataFormats: { ...prefs.DEFAULT_PREFERENCES.dataFormats, locale: 'en-US' },
+    });
+    assert.strictEqual(preserved.dataFormats.locale, 'en-US');
+    const invalid = prefs.normalizePreferences({
+      version: 5,
+      dataFormats: { ...prefs.DEFAULT_PREFERENCES.dataFormats, locale: 'xx-XX' },
+    });
+    assert.strictEqual(invalid.dataFormats.locale, 'pt-BR');
   }],
   ['behavior faz round-trip e normaliza booleanos inválidos', () => {
     const normalized = prefs.normalizePreferences({
@@ -432,7 +461,7 @@ const cases = [
 
   ['bootstrap do index.html espelha as paletas por scheme', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
-    assert.match(html, /prefs\.version\s*>\s*4/);
+    assert.match(html, /prefs\.version\s*>\s*5/);
     const dark = html.match(/dark:\s*\[([^\]]*)\]/);
     const light = html.match(/light:\s*\[([^\]]*)\]/);
     assert.ok(dark && light, 'index.html sem as listas de paletas');

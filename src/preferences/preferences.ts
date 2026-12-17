@@ -32,7 +32,7 @@ export interface BehaviorPreferences {
 }
 
 export interface Preferences {
-  version: 4;
+  version: 5;
   appearance: AppearancePreferences;
   dataFormats: DataFormats;
   behavior: BehaviorPreferences;
@@ -45,7 +45,7 @@ export const LEGACY_STORAGE_KEY = 'querycraft.preferences';
 export const LEGACY_THEME_KEY = 'querycraft.theme';
 
 export const DEFAULT_PREFERENCES: Preferences = Object.freeze({
-  version: 4,
+  version: 5,
   appearance: Object.freeze({
     mode: 'system',
     darkPalette: 'default',
@@ -89,7 +89,7 @@ function isTheme(value: unknown): value is Theme {
 export function normalizePreferences(raw: unknown, legacyTheme?: string | null): Preferences {
   const version = raw && typeof raw === 'object' ? (raw as { version?: unknown }).version : null;
   /* Schema futuro: não rebaixa nem adivinha campos — cai nos defaults. */
-  if (typeof version === 'number' && version > 4) return DEFAULT_PREFERENCES;
+  if (typeof version === 'number' && version > 5) return DEFAULT_PREFERENCES;
 
   const appearance = raw && typeof raw === 'object' ? (raw as { appearance?: unknown }).appearance : null;
   const stored = appearance && typeof appearance === 'object' ? (appearance as Record<string, unknown>) : null;
@@ -110,7 +110,7 @@ export function normalizePreferences(raw: unknown, legacyTheme?: string | null):
   const lightPalette = isPaletteId('light', stored?.lightPalette) ? stored.lightPalette : 'default';
 
   return {
-    version: 4,
+    version: 5,
     appearance: { mode, darkPalette, lightPalette },
     dataFormats: normalizeDataFormats(storedFormats),
     behavior: {

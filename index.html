@@ -24,7 +24,7 @@
     />
     <script>
       /* Aplica tema + paleta antes do primeiro paint (evita flash).
-         Lê octobase.preferences (schema v2); aceita o legado
+         Lê octobase.preferences (schema v5); aceita o legado
          querycraft.preferences e querycraft.theme na primeira abertura. */
       (function () {
         try {
@@ -39,7 +39,7 @@
               prefs = null;
             }
           }
-          if (prefs && typeof prefs.version === 'number' && prefs.version > 4) prefs = null;
+          if (prefs && typeof prefs.version === 'number' && prefs.version > 5) prefs = null;
           var appearance = prefs && prefs.appearance ? prefs.appearance : null;
           var mode = appearance && appearance.mode;
           if (mode !== 'light' && mode !== 'dark' && mode !== 'system') {
