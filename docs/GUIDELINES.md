@@ -530,3 +530,15 @@ motivo aqui.
   síncrono. A busca por nome com `%`/padrão inclui as linhas de jobs. Cobertura
   em `test:explorer-jobs`, `test:ipc-schema`, `test:object-catalog`,
   `test:object-meta` e `test:view-model-tabs`.
+- **2026-12-17 — Toolbar da SQL Window só com ícones (exceto Executar):** a barra
+  de ações da SQL Window mantém apenas **Executar** com rótulo + atalho (CTA
+  primário). Abrir, Salvar, Recall, Normalizar formatação, Modelo, Command e
+  Sessões usam `ActionButton` icon-only (30×30), com rótulo/atalho no
+  `title`/`aria-label` e `aria-keyshortcuts` no atalho; Parar continua icon-only
+  em `danger` durante a execução. O `Salvar` mostra o badge `*` quando o arquivo
+  está alterado (mesma convenção do nome na meta do painel). `Recall` ganhou o
+  glifo `IconHistory` para não compartilhar o terminal do `Command`. A mudança
+  segue o padrão já usado na toolbar de debug (DESIGN §4) e libera ~300px da
+  linha do cabeçalho; `Executar` mantém o rótulo (e2e/smoke continuam achando pelo
+  texto), e `scripts/g3-ui-smoke.cjs` passou a localizar botões também por
+  `aria-label`/`title`.

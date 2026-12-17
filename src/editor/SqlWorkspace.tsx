@@ -33,12 +33,14 @@ import {
   IconDiagram,
   IconDownload,
   IconFolder,
+  IconHistory,
   IconIndent,
   IconPrompt,
   IconStop,
   IconTerminal,
   IconUsers,
 } from '../ui/icons';
+import { ActionButton } from '../ui/ActionButton';
 import { isSqlDocumentDirty } from './sqlDocument';
 import { installMonacoKeymap } from './monacoKeymap';
 import type { CommandId } from '../services/keymap';
@@ -181,8 +183,9 @@ function SqlWorkspaceInner({
               {sqlLines} ln · {sql.length} car
             </span>
           </div>
-          <div className="toolbar">
+          <div className="toolbar" role="toolbar" aria-label="Ações da SQL Window">
             <button
+              type="button"
               className="btn btn--primary"
               onClick={() => void runRef.current()}
               disabled={busyRun || serverKilled}
@@ -197,50 +200,50 @@ function SqlWorkspaceInner({
               {chordFor('app.run') && <span className="kbd">{chordFor('app.run')}</span>}
             </button>
             {busyRun && (
-              <button
-                type="button"
-                className="btn btn--danger"
+              <ActionButton
+                tone="danger"
+                iconOnly
+                label="Parar"
+                icon={<IconStop />}
+                shortcut={chordFor('app.break') || null}
+                title={`Cancelar a execução sem fechar a sessão${
+                  chordFor('app.break') ? ` (${chordFor('app.break')})` : ''
+                }`}
                 onClick={onBreak}
-                title="Cancelar a execução sem fechar a sessão (Shift+Esc)"
-              >
-                <IconStop size={13} />
-                Parar
-                {chordFor('app.break') && <span className="kbd">{chordFor('app.break')}</span>}
-              </button>
+              />
             )}
-            <button
-              type="button"
-              className="btn"
+            <ActionButton
+              iconOnly
+              label="Abrir arquivo .sql"
+              icon={<IconFolder />}
+              shortcut={chordFor('app.open') || null}
               onClick={onOpenSql}
-              title={`Abrir arquivo .sql${chordFor('app.open') ? ` (${chordFor('app.open')})` : ''}`}
-            >
-              <IconFolder size={13} />
-              Abrir
-            </button>
-            <button
-              type="button"
-              className="btn"
+            />
+            <ActionButton
+              iconOnly
+              label={sqlDirty ? 'Salvar arquivo .sql — alterações pendentes' : 'Salvar arquivo .sql'}
+              icon={<IconDownload />}
+              shortcut={chordFor('app.save') || null}
+              badge={sqlDirty ? '*' : undefined}
+              title={`Salvar arquivo .sql${sqlDirty ? ' — alterações pendentes' : ''}${
+                chordFor('app.save') ? ` (${chordFor('app.save')})` : ''
+              }${chordFor('app.saveAs') ? `; ${chordFor('app.saveAs')} salva como` : ''}`}
               onClick={() => onSaveSql(false)}
-              title={`Salvar arquivo .sql${chordFor('app.save') ? ` (${chordFor('app.save')})` : ''}${
-                chordFor('app.saveAs') ? `; ${chordFor('app.saveAs')} salva como` : ''
-              }`}
-            >
-              <IconDownload size={13} />
-              {sqlDirty ? 'Salvar *' : 'Salvar'}
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost"
-              onClick={onRecall}
+            />
+            <ActionButton
+              iconOnly
+              label="Recall"
+              icon={<IconHistory />}
+              shortcut={chordFor('app.recall') || null}
               title={`Recall — statements executados${
                 chordFor('app.recall') ? ` (${chordFor('app.recall')})` : ''
               }`}
-            >
-              <IconTerminal size={13} />
-              Recall
-            </button>
-            <button
-              className="btn"
+              onClick={onRecall}
+            />
+            <ActionButton
+              iconOnly
+              label="Normalizar formatação"
+              icon={<IconIndent />}
               onClick={() => {
                 const beautifyEditor = sqlEditorRef.current;
                 const beautifyModel = beautifyEditor?.getModel();
@@ -253,14 +256,11 @@ function SqlWorkspaceInner({
                 beautifyEditor.pushUndoStop();
                 setSql(next);
               }}
-              title="Normalizar formatação"
-            >
-              <IconIndent />
-              Beautify
-            </button>
-            <button
-              className="btn"
-              onClick={openDiagramTab}
+            />
+            <ActionButton
+              iconOnly
+              label="Modelo (DER)"
+              icon={<IconDiagram />}
               disabled={
                 !tabId ||
                 programActive ||
@@ -269,32 +269,25 @@ function SqlWorkspaceInner({
                 clientBlocked
               }
               title={`Abrir o Modelo de ${sessionUser} — Diagrama Entidade-Relacionamento, somente tabelas do usuário`}
-            >
-              <IconDiagram />
-              Modelo
-            </button>
-            <button
-              className="btn"
-              onClick={openCommandWindow}
+              onClick={openDiagramTab}
+            />
+            <ActionButton
+              iconOnly
+              label="Command Window"
+              icon={<IconTerminal />}
+              shortcut={chordFor('app.newCommandWindow') || null}
               disabled={!tabId || programActive || diagramActive || serverKilled || clientBlocked}
               title={`Nova Command Window — console SQL*Plus-like com sessão própria${
                 chordFor('app.newCommandWindow') ? ` (${chordFor('app.newCommandWindow')})` : ''
               }`}
-            >
-              <IconTerminal size={13} />
-              Command
-            </button>
+              onClick={openCommandWindow}
+            />
             {
               (privilege === 'sysdba' || privilege === 'sysoper') && (
-                <button
-                  className="btn"
-                  onClick={() =>
-                    setSessionsDialog({
-                      sessionId: tabId!,
-                      connectionName: connectionName ?? '',
-                      privilege: privilege!,
-                    })
-                  }
+                <ActionButton
+                  iconOnly
+                  label="Conexões ativas"
+                  icon={<IconUsers />}
                   disabled={serverKilled}
                   title={
                     serverKilled
@@ -303,10 +296,14 @@ function SqlWorkspaceInner({
                         ? 'Conexões ativas (SYSOPER requer SELECT em V$SESSION e ALTER SYSTEM)'
                         : 'Conexões ativas (SYSDBA)'
                   }
-                >
-                  <IconUsers />
-                  Sessões
-                </button>
+                  onClick={() =>
+                    setSessionsDialog({
+                      sessionId: tabId!,
+                      connectionName: connectionName ?? '',
+                      privilege: privilege!,
+                    })
+                  }
+                />
               )}
           </div>
         </header>

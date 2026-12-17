@@ -93,6 +93,15 @@ export const IconTerminal = (p: Props) => (
   </Svg>
 );
 
+/* Histórico/Recall: relógio com seta circular (distinto do terminal do Command). */
+export const IconHistory = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4.7 4.7A4.8 4.8 0 1 1 3.2 8" />
+    <path d="M4.7 2.8v1.9h1.9" />
+    <path d="M8 5.4V8l2 1.3" />
+  </Svg>
+);
+
 export const IconIndent = (p: Props) => (
   <Svg {...p}>
     <path d="M3 4.5h10M6.2 8h6.8M3 11.5h10" />

@@ -250,7 +250,11 @@ async function main() {
       if (replace) await selectAllInEditor();
       check(
         await cdp.evaluate(
-          `[...document.querySelectorAll('button')].find(b => b.textContent.includes('Recall') && !b.disabled)?.click(); true`,
+          `[...document.querySelectorAll('button')].find(b => !b.disabled && (
+            b.textContent.includes('Recall') ||
+            (b.getAttribute('aria-label') ?? '').includes('Recall') ||
+            (b.getAttribute('title') ?? '').includes('Recall')
+          ))?.click(); true`,
         ),
         `abriu Recall (${key})`,
       );
@@ -278,7 +282,11 @@ async function main() {
 
     const clickButton = text =>
       cdp.evaluate(`(() => {
-        const button = [...document.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(text)}) && !b.disabled);
+        const button = [...document.querySelectorAll('button')].find(b => !b.disabled && (
+          b.textContent.includes(${JSON.stringify(text)}) ||
+          (b.getAttribute('aria-label') ?? '').includes(${JSON.stringify(text)}) ||
+          (b.getAttribute('title') ?? '').includes(${JSON.stringify(text)})
+        ));
         if (!button) return false;
         button.click();
         return true;

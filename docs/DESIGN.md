@@ -167,6 +167,12 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   Na toolbar de debug, os controles usam `.btn--icon-only` (30×30, só ícone); o
   rótulo e o atalho ficam no `title`/`aria-label` e aparecem no hover. Editar/Debug
   mantêm rótulo, pois são ações de objeto e não causam quebra de linha.
+  Na toolbar da **SQL Window**, só **Executar** mantém rótulo + atalho (CTA primário);
+  Abrir, Salvar, Recall, Beautify, Modelo, Command e Sessões usam `.btn--icon-only`
+  30×30 com o rótulo/atalho no `title`/`aria-label` (`aria-keyshortcuts` no atalho);
+  Salvar mostra o badge `*` quando o arquivo está alterado; Parar (quando executando)
+  é um botão `danger` icon-only. Ícones são distintos por ação — Recall usa o relógio
+  de histórico em vez do terminal do Command.
   **Transação pendente** (DML sem commit): cada botão do par Commit/Rollback acende na
   própria cor — Commit em `--ok`, Rollback em `--danger` — com hairline, tint e uma sombra
   que segue o accent do botão, respirando em `--t-pulse` até o commit ou o rollback; o
