@@ -578,5 +578,5 @@ motivo aqui.
   objeto em até 3 passadas — incluindo VIEW/MATERIALIZED VIEW; o
   `DBMS_UTILITY.COMPILE_SCHEMA` falha no schema SYS (ORA-20001). Refresh é
   manual e clicar no item abre o objeto pelo fluxo do Explorer. Cobertura em
-  `test:invalid-objects`, `test:compile-ddl` e, nas tasks seguintes,
-  `test:ipc-schema`/`test:invalid-core`/`test:invalid-objects-ui`.
+  `test:invalid-objects`, `test:compile-ddl`, `test:invalid-core`,
+  `test:invalid-objects-ui`, `test:ipc-schema` e `test:main-structure`.

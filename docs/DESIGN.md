@@ -583,6 +583,35 @@ ganha filete danger, rótulo `encerrada` com ícone e tooltip "Conexão encerrad
 servidor"; ao ativá-la, uma faixa `session-killed` explica a consequência e Executar/
 Sessões/Commit/Rollback/Compilar ficam desabilitados. A aba pode ser fechada normalmente.
 
+### Objetos inválidos — ledger de schema
+
+**Intenção.** Mesma família do ledger de Conexões ativas, sem auto-refresh: é um
+diagnóstico pontual do schema do usuário, não um monitor ao vivo. A leitura vem antes
+da ação — identidade e contadores reais no topo; o erro de compilação é o segundo
+assunto de cada linha.
+
+**Rail.** Sem cards: à esquerda, nome da conexão, chip do schema (`USER_OBJECTS`) e,
+quando houver, chip do privilégio com coroa; à direita, um bloco de três contadores
+com hairline única — `INVÁLIDOS`, `COMPILÁVEIS`, `NÃO COMPILÁVEIS` — números em
+`Geist Mono` tabulares e rótulos em 8.5px caixa alta. Contagens vêm da lista real;
+nada é inventado.
+
+**Linhas.** Hairline no lugar de cards, com duas faixas por objeto:
+- Primeira faixa: ícone do tipo com a cor curada do catálogo do Explorer (o mesmo
+  ícone da árvore), nome em mono 12.5px (botão que abre o objeto), chip com o tipo
+  exato (`PACKAGE BODY` não é confundido com `PACKAGE`), `última compilação` com a
+  data/hora em mono e, quando a auditoria DDL está legível, `por OSUSER`; ação
+  `Compilar` discreta à direita (desabilitada para tipos sem `ALTER ... COMPILE`).
+- Segunda faixa: primeiro erro de `USER_ERRORS` em `--danger` (linha + texto,
+  truncado em 2 linhas com tooltip completo); quando o dicionário não registra erro
+  (views, sinônimos), aviso neutro em `--text-muted` — nunca um erro inventado.
+- Estados: skeleton shimmer com a malha de duas faixas; vazio composto com check em
+  `--ok`; erro em `notice--danger`; notice `notice--ok` com o resumo real do
+  "Compilar todos".
+
+**Rodapé.** Meta `N inválido(s) · atualizado HH:MM:SS` + `Atualizar` (ghost) e
+`Compilar todos` (accent, o único) + `Fechar` ghost. Sem auto-refresh.
+
 ## 5. Layout Principles
 
 - Shell de app: `height: 100dvh` (nunca `100vh` cru), grid em 3 linhas
@@ -670,6 +699,9 @@ Sessões/Commit/Rollback/Compilar ficam desabilitados. A aba pode ser fechada no
 | `src/sessions/sessionCore.ts` | Core puro do modal de conexões ativas: situação (bloqueada/possível trava/encerrando), filtros, tempo formatado e identificação das sessões do próprio app (marcas nova e legada) |
 | `src/sessions/ActiveSessionsDialog.tsx` | Modal "instrumentation ledger": rail ao vivo, filtros, tabela com spine/SID, skeleton, popup Sim/Não e marcação da aba morta |
 | `electron/sessionBrowser.ts` | Consulta `v$session` e Kill `ALTER SYSTEM ... IMMEDIATE` com validação de alvo; devolve `CLIENT_IDENTIFIER` para marcar a aba |
+| `src/invalid/invalidCore.ts` | Helpers puros do modal de objetos inválidos: data `last_ddl_time`, contadores, chave/erro da linha e resumo do "Compilar todos" |
+| `src/invalid/InvalidObjectsDialog.tsx` | Modal "ledger de schema": rail de contadores, linhas em duas faixas (ícone/nome/tipo/data/por + erro), compilar individual/todos, prompt de senha e skeleton/vazio |
+| `electron/invalidObjects.ts` | Consultas `USER_OBJECTS`/`USER_ERRORS`/`DBA_AUDIT_TRAIL`, merge puro e passadas de `ALTER ... COMPILE` em sessão transitória |
 | `electron/connections-store.ts` | Store JSON das conexões salvas em `userData` (senhas via safeStorage/ofuscadas — nunca texto puro) |
 | `src/connections/*` | Conexões salvas (CONNECTIONS.md): árvore (pastas, drag & drop, filtro), diálogo, pasta modal, prompt de senha, confirmações, mapa de cores |
 | `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (barra de abas de execução/sessão, editor, abas de resultado, grid, fonte), status bar |
