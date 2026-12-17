@@ -459,7 +459,9 @@ motivo aqui.
   `index.html` passou a descartar apenas `version > 5`). Escolher localidade
   repõe as cinco máscaras (DATE/TIMESTAMP/TZ/LTZ/NUMBER) com os presets da
   localidade e continua editável; quando diverge do preset o combo mostra
-  `Personalizado` com a localidade-base. A formatação usa `Intl` cacheado por
+  `Personalizado` com a localidade-base. O combo reutiliza o `Combobox` em
+  modo somente-seleção (lista em portal com tokens; sem `<select>` nativo, cujo
+  popup ignora os temas escuros). A formatação usa `Intl` cacheado por
   locale para nomes de mês/dia, caixa e separadores decimal/milhar; `X` (data)
   e `G`/`D` (número) seguem esses separadores. Presets: data/hora localizadas,
   `XFF6` antes do meridiano, `TZR` no fuso e `FM999G999G999G999G990D00` no

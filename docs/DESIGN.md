@@ -500,18 +500,21 @@ vidro), mantendo a hierarquia visual.
 
 ### Preferências — Formatos de dados
 
-**Página.** Segundo item do rail, com ícone de data. Três seções: **Localidade** (combo fixo
-no topo), **Data e hora** (DATE, TIMESTAMP, TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH LOCAL
-TIME ZONE) e **Números** (NUMBER). O combo oferece o catálogo curado de 12 localidades
-(`pt-BR` Brasil, `en-US`, `en-GB`, `es-ES`, `es-MX`, `fr-FR`, `de-DE`, `it-IT`, `pt-PT`,
-`ja-JP`, `zh-CN`, `ru-RU`); ao escolher, preenche as cinco máscaras com os padrões da
-localidade e elas continuam editáveis. As máscaras ficam em lista de linhas com rótulo mono,
-descrição curta, input mono com a máscara e prévia à direita; a prévia usa 11px mono, segue
-a localidade selecionada e quebra em duas linhas quando a máscara inclui `TZR`. Quando uma
-máscara diverge do preset, o combo mostra a opção desabilitada `Personalizado` selecionada e
-uma nota curta informa qual localidade-base segue valendo para nomes e separadores; escolher
-novamente a localidade reaplica o preset. Erro de validação vira hairline `--danger` +
-`--danger-soft`, texto inline e `aria-invalid`; Aplicar/OK ficam desabilitados até corrigir.
+**Página.** Segundo item do rail, com ícone de data. Três seções: **Localidade** no topo,
+**Data e hora** (DATE, TIMESTAMP, TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH LOCAL TIME ZONE)
+e **Números** (NUMBER). O combo de Localidade reutiliza o `Combobox` em modo somente-seleção
+(input somente leitura, lista em portal com os tokens do app, chevron SVG e `aria-*`), nunca
+um `<select>` nativo — o popup nativo não segue os temas escuros. Ele oferece o catálogo
+curado de 12 localidades (`pt-BR` Brasil, `en-US`, `en-GB`, `es-ES`, `es-MX`, `fr-FR`,
+`de-DE`, `it-IT`, `pt-PT`, `ja-JP`, `zh-CN`, `ru-RU`); ao escolher, preenche as cinco
+máscaras com os padrões da localidade e elas continuam editáveis. As máscaras ficam em lista
+de linhas com rótulo mono, descrição curta, input mono com a máscara e prévia à direita; a
+prévia usa 11px mono, segue a localidade selecionada e quebra em duas linhas quando a
+máscara inclui `TZR`. Quando uma máscara diverge do preset, o input do combo exibe
+`Personalizado` e uma nota curta (associada via `aria-describedby`) informa qual
+localidade-base segue valendo para nomes e separadores; escolher uma localidade reaplica o
+preset. Erro de validação vira hairline `--danger` + `--danger-soft`, texto inline e
+`aria-invalid`; Aplicar/OK ficam desabilitados até corrigir.
 
 **Escopo.** A máscara é só de apresentação/exportação: o valor bruto continua no `title`, na
 ordenação e no SQL; `null` permanece `NULL`. A localidade define nomes de mês/dia, caixa e
@@ -645,7 +648,7 @@ Sessões/Commit/Rollback/Compilar ficam desabilitados. A aba pode ser fechada no
 | `src/settings/SettingsDialog.tsx` | Modal Preferências com trilha de categorias, página Aparência e ponte para Formatos de dados; OK/Aplicar/Cancelar |
 | `src/settings/FormatsPage.tsx` | Página Formatos de dados: combo de Localidade/`Personalizado`, máscaras por tipo, prévias localizadas, erro inline e restaurar padrões |
 | `src/ui/icons.tsx` | Ícones SVG 16px, stroke 1.5, `currentColor` — nenhum emoji (inclui os ícones por tipo de objeto e os glifos de tipo de dado do grid) |
-| `src/ui/Combobox.tsx` | Combobox genérico (input + lista em portal, teclado e ARIA) — Tipo do Explorer |
+| `src/ui/Combobox.tsx` | Combobox genérico (input + lista em portal, teclado e ARIA) — Tipo do Explorer e Localidade em modo somente-seleção (`selectOnly`, label/descrição externas) |
 | `src/explorer/objectTypes.tsx` | Catálogo de tipos do Oracle (ícone + cor + grupo), metadados de tipo e agrupamento da árvore com teto de exibição |
 | `src/explorer/nameFilter.ts` | Filtro client-side do Explorer por nome de objeto (substring, sem caixa) |
 | `src/sessions/sessionCore.ts` | Core puro do modal de conexões ativas: situação (bloqueada/possível trava/encerrando), filtros, tempo formatado e identificação das sessões do próprio app (marcas nova e legada) |

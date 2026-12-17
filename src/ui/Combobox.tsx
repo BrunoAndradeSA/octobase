@@ -48,10 +48,24 @@ type Props = {
   /** Quando definido, mostra o botão de limpar (X). */
   onClear?: () => void;
   clearLabel?: string;
+  /** Lista fechada: input somente leitura, sem filtro nem digitação (ex.: Localidade). */
+  selectOnly?: boolean;
+  /** Texto do input em selectOnly quando não há opção selecionada (ex.: Personalizado). */
+  displayValue?: string;
+  /** Oculta o cabeçalho de label quando o chamador já tem um título visível. */
+  hideLabel?: boolean;
+  /** id do input (para labels/descrições externas). */
+  id?: string;
+  /** ids extras para aria-describedby (descrição/nota externas). */
+  ariaDescribedBy?: string;
 };
 
 const LIST_W_MIN = 232;
 const LIST_H_ESTIMATE = 244;
+
+/* useLayoutEffect avisa no SSR (teste de FormatsPage); useEffect é suficiente
+   para o servidor, que não mede posição. */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function Combobox({
   label,
@@ -71,6 +85,11 @@ export function Combobox({
   hint,
   onClear,
   clearLabel,
+  selectOnly,
+  displayValue,
+  hideLabel,
+  id,
+  ariaDescribedBy,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(value);
@@ -80,6 +99,7 @@ export function Combobox({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const posRef = useRef<{ left: number; top: number; width: number; up: boolean } | null>(null);
   const uid = useId();
   const listId = `${uid}-list`;
   const optId = (i: number) => `${uid}-opt-${i}`;
@@ -91,18 +111,23 @@ export function Combobox({
   useEffect(() => {
     if (!open) {
       setActive(-1);
+      posRef.current = null;
       setPos(null);
     }
   }, [open]);
 
   const q = text.trim().toLowerCase();
-  const filtering = q.length > 0 && q !== value.trim().toLowerCase();
+  const filtering = !selectOnly && q.length > 0 && q !== value.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!filtering) return options;
     return options.filter(o =>
       [o.value, o.label, o.meta, o.group].some(v => String(v ?? '').toLowerCase().includes(q)),
     );
   }, [options, filtering, q]);
+  const selected = useMemo(() => options.find(o => o.value === value), [options, value]);
+  const displayText = selectOnly ? displayValue ?? selected?.label ?? value : text;
+  const describedBy =
+    [hint ? `${uid}-hint` : '', ariaDescribedBy ?? ''].filter(Boolean).join(' ') || undefined;
 
   // Cada mudança de texto (ou abertura) recomeça o destaque do teclado.
   useEffect(() => setActive(-1), [text, open]);
@@ -118,20 +143,28 @@ export function Combobox({
     const up = r.bottom + h + 10 > window.innerHeight && r.top - h - 10 > 0;
     const top = up ? r.top - h - 6 : r.bottom + 6;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-    setPos(prev =>
-      prev && prev.left === left && prev.top === top && prev.width === width && prev.up === up
-        ? prev
-        : { left, top, width, up },
-    );
+    const next = { left, top, width, up };
+    const current = posRef.current;
+    if (
+      current &&
+      current.left === next.left &&
+      current.top === next.top &&
+      current.width === next.width &&
+      current.up === next.up
+    ) {
+      return;
+    }
+    posRef.current = next;
+    setPos(next);
   }, []);
 
   // Reprojeta a cada commit com a lista aberta: depois que o portal monta, a altura
   // real substitui a estimativa (o guard de igualdade em place() evita re-render).
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (open) place();
   });
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!open) return;
     const onMove = () => place();
     window.addEventListener('resize', onMove);
@@ -158,7 +191,7 @@ export function Combobox({
   /* ------------------------------ Seleção -------------------------------- */
 
   function pick(opt: ComboOption) {
-    setText(opt.value);
+    if (!selectOnly) setText(opt.value);
     onChange(opt.value);
     onSelect?.(opt.value);
     setOpen(false);
@@ -172,6 +205,11 @@ export function Combobox({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (selectOnly && !open && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+      e.preventDefault();
+      openList();
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) {
@@ -267,20 +305,22 @@ export function Combobox({
 
   return (
     <div className="field">
-      <div className="field__head">
-        <span className="field__label" id={`${uid}-label`}>
-          {label}
-        </span>
-        {hint && (
-          <span className="field__hint" id={`${uid}-hint`} title={hint}>
-            {hint}
+      {!hideLabel && (
+        <div className="field__head">
+          <span className="field__label" id={`${uid}-label`}>
+            {label}
           </span>
-        )}
-      </div>
+          {hint && (
+            <span className="field__hint" id={`${uid}-hint`} title={hint}>
+              {hint}
+            </span>
+          )}
+        </div>
+      )}
       <div
-        className={`combo${leadingIcon ? ' combo--leading' : ''}${onClear ? ' combo--clear' : ''}${
-          open ? ' combo--open' : ''
-        }`}
+        className={`combo${selectOnly ? ' combo--select' : ''}${leadingIcon ? ' combo--leading' : ''}${
+          onClear ? ' combo--clear' : ''
+        }${open ? ' combo--open' : ''}`}
         ref={wrapRef}
       >
         {leadingIcon && (
@@ -294,20 +334,24 @@ export function Combobox({
         )}
         <input
           ref={inputRef}
+          id={id}
           className={`input input--combo${mono ? ' input--mono' : ''}`}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
-          aria-autocomplete="list"
-          aria-labelledby={`${uid}-label`}
-          aria-describedby={hint ? `${uid}-hint` : undefined}
+          aria-autocomplete={selectOnly ? undefined : 'list'}
+          aria-label={hideLabel ? label : undefined}
+          aria-labelledby={hideLabel ? undefined : `${uid}-label`}
+          aria-describedby={describedBy}
           aria-activedescendant={open && active >= 0 ? optId(active) : undefined}
           autoComplete="off"
           spellCheck={false}
+          readOnly={selectOnly || undefined}
           disabled={disabled}
-          value={text}
+          value={displayText}
           placeholder={placeholder}
           onChange={e => {
+            if (selectOnly) return;
             setText(e.target.value);
             onChange(e.target.value);
             if (!open) openList();

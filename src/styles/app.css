@@ -911,6 +911,11 @@ select.input {
   position: relative;
 }
 
+.combo--select .input--combo {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
 .input--combo {
   padding-right: 30px;
 }
@@ -5989,7 +5994,7 @@ select.input {
   gap: 8px;
 }
 
-.formats__locale .input {
+.formats__locale .field {
   max-width: 340px;
 }
 

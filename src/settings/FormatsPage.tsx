@@ -15,6 +15,7 @@ import {
   type DataFormats,
   type DateFormatKind,
 } from '../services/dataFormats';
+import { Combobox, type ComboOption } from '../ui/Combobox';
 
 type Props = {
   formats: DataFormats;
@@ -44,6 +45,11 @@ const DATE_ROWS: DateRow[] = [
     hint: 'Valor já convertido para o fuso local.',
   },
 ];
+
+const LOCALE_OPTIONS: ComboOption[] = DATA_LOCALES.map(locale => ({
+  value: locale.id,
+  label: locale.label,
+}));
 
 function previewFor(kind: DataFormatKind, mask: string, locale: string): string {
   if (validateDataFormat(kind, mask)) return '—';
@@ -140,26 +146,25 @@ export function FormatsPage({ formats, onChange }: Props) {
           </p>
         </div>
         <div className="formats__locale">
-          <select
+          <Combobox
             id="format-locale"
-            className="input"
-            aria-labelledby="formats-locale"
-            aria-describedby="formats-locale-desc"
+            label="Localidade"
+            hideLabel
+            selectOnly
+            mono
             value={custom ? '' : formats.locale}
-            onChange={event => applyLocale(event.target.value)}
-          >
-            {custom && (
-              <option value="" disabled>
-                Personalizado
-              </option>
-            )}
-            {DATA_LOCALES.map(locale => (
-              <option key={locale.id} value={locale.id}>
-                {locale.label}
-              </option>
-            ))}
-          </select>
-          {custom && <p className="formats__locale-note">{localeNote}</p>}
+            displayValue={custom ? 'Personalizado' : undefined}
+            options={LOCALE_OPTIONS}
+            ariaDescribedBy={
+              custom ? 'formats-locale-desc formats-locale-note' : 'formats-locale-desc'
+            }
+            onChange={applyLocale}
+          />
+          {custom && (
+            <p className="formats__locale-note" id="formats-locale-note">
+              {localeNote}
+            </p>
+          )}
         </div>
       </section>
 
