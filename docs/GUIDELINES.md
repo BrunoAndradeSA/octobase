@@ -514,11 +514,17 @@ motivo aqui.
   `agendado`, `--danger` desabilitado, `--warn` em execução) — a cor nunca fica
   sozinha no nome (DESIGN §2/§7). Clique abre Propriedades + Script (DDL via
   `DBMS_METADATA` `PROCOBJ` para scheduler; `dbms_job.isubmit` reconstruído
-  para legado). O menu de contexto oferece Habilitar/Desabilitar conforme o
-  status e Forçar execução; ações rodam na sessão da aba com bind (`:name` /
-  `:job` numérico), são autônomas no Oracle e invalidam o cache do Explorer.
+  para legado). Jobs legados no Oracle 19c+ aparecem como wrappers
+  `DBMS_JOB$_<n>` no scheduler e são excluídos dessa fonte para não duplicar
+  lista/contagem. O menu de contexto oferece Habilitar/Desabilitar conforme o
+  status e Forçar execução; ações rodam numa **sessão transitória própria**
+  (conexão separada, com prompt de senha quando falta senha salva), nunca na
+  sessão/transação da aba — `DBMS_SCHEDULER` e `DBMS_JOB` confirmam a transação
+  corrente implicitamente — e o executor faz commit na sessão transitória
+  (necessário para `DBMS_JOB.BROKEN`). Binds `:name` / `:job` numérico; legado
+  Habilitar/Desabilitar preservam `NEXT_DATE` via bind `:next_date`. Forçar
+  execução relê o estado no banco e recusa job desabilitado sem alterar nada;
   `RUN_JOB(..., use_current_session => false)` é assíncrono; `DBMS_JOB.RUN` é
-  síncrono. Job desabilitado + "Forçar execução" orienta habilitar antes em
-  vez de alterar o estado. Cobertura em `test:explorer-jobs`,
-  `test:ipc-schema`, `test:object-catalog`, `test:object-meta` e
-  `test:view-model-tabs`.
+  síncrono. A busca por nome com `%`/padrão inclui as linhas de jobs. Cobertura
+  em `test:explorer-jobs`, `test:ipc-schema`, `test:object-catalog`,
+  `test:object-meta` e `test:view-model-tabs`.

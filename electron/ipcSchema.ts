@@ -172,11 +172,12 @@ const objectAction = obj({
 });
 
 const jobAction = obj({
-  sessionId: sessionId(),
+  connectionId: connectionId(),
   owner: owner(),
   name: name(),
   kind: enumOf('scheduler', 'legacy'),
   action: enumOf('enable', 'disable', 'run'),
+  password: opt(password()),
 });
 
 const compileRequest = obj({

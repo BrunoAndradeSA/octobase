@@ -57,6 +57,9 @@ export interface ConnectionsDeps
     password?: string,
     cascade?: 'constraints' | 'force' | null,
   ) => Promise<void>;
+  enableJob: (o: ObjectRow, password?: string) => Promise<void>;
+  disableJob: (o: ObjectRow, password?: string) => Promise<void>;
+  runJob: (o: ObjectRow, password?: string) => Promise<void>;
   runDebugStart: (
     request: DebugStartRequest,
     values: import('../debug/paramValues').DebugStartValue[],
@@ -94,6 +97,9 @@ export function useConnectionsController(deps: ConnectionsDeps) {
     removeConnectionTabs,
     compileExplorerObject,
     dropExplorerObject,
+    enableJob,
+    disableJob,
+    runJob,
     runDebugStart,
     ok,
     info,
@@ -322,7 +328,10 @@ async function submitPassword(password: string, save: boolean) {
     if (sourceTarget) await createSourceTab(sourceTarget, password);
     else if (jobTarget) {
       if (jobTarget.job === 'compile') await compileExplorerObject(jobTarget.o, password);
-      else await dropExplorerObject(jobTarget.o, password);
+      else if (jobTarget.job === 'drop') await dropExplorerObject(jobTarget.o, password);
+      else if (jobTarget.job === 'job-enable') await enableJob(jobTarget.o, password);
+      else if (jobTarget.job === 'job-disable') await disableJob(jobTarget.o, password);
+      else await runJob(jobTarget.o, password);
     } else if (debugStart) {
       await runDebugStart(debugStart.request, debugStart.values, password);
     } else if (openTarget) await openConnection(id, password, openTarget);

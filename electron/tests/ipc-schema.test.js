@@ -142,28 +142,35 @@ assert.throws(
   /cascade|enum|esperado/i,
 );
 
-/* Ações de job do Explorer: kind/action são enums fechados. */
+/* Ações de job do Explorer: kind/action são enums fechados e password é opcional. */
 assert.doesNotThrow(() =>
   validateIpcArgs('oracle:jobAction', [
-    { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'run' },
+    { connectionId: 'c-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'run' },
   ]),
 );
 assert.doesNotThrow(() =>
   validateIpcArgs('oracle:jobAction', [
-    { sessionId: 's-1', owner: 'APP', name: '42', kind: 'legacy', action: 'disable' },
+    {
+      connectionId: 'c-1',
+      owner: 'APP',
+      name: '42',
+      kind: 'legacy',
+      action: 'disable',
+      password: 'secret',
+    },
   ]),
 );
 assert.throws(
   () =>
     validateIpcArgs('oracle:jobAction', [
-      { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'other', action: 'run' },
+      { connectionId: 'c-1', owner: 'APP', name: 'J1', kind: 'other', action: 'run' },
     ]),
   error => error instanceof IpcSchemaError && /enum permitido/.test(error.message),
 );
 assert.throws(
   () =>
     validateIpcArgs('oracle:jobAction', [
-      { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'drop' },
+      { connectionId: 'c-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'drop' },
     ]),
   error => error instanceof IpcSchemaError && /enum permitido/.test(error.message),
 );

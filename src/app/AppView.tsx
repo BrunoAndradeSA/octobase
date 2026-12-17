@@ -289,9 +289,9 @@ export type AppViewModel = {
       password?: string,
       cascade?: DropCascadeMode | null,
     ) => Promise<void>;
-    enableJob: (o: ObjectRow) => Promise<void>;
-    disableJob: (o: ObjectRow) => Promise<void>;
-    runJob: (o: ObjectRow) => Promise<void>;
+    enableJob: (o: ObjectRow, password?: string) => Promise<void>;
+    disableJob: (o: ObjectRow, password?: string) => Promise<void>;
+    runJob: (o: ObjectRow, password?: string) => Promise<void>;
     lobDialog: LobDialogState | null;
     openLob: (ref: LobRef, column: string, sessionId: string, row?: number) => Promise<void>;
     saveLob: (sessionId: string, ref: LobRef, column: string, row?: number) => Promise<void>;

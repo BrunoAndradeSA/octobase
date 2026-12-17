@@ -83,7 +83,12 @@ export type SourceEditTarget = {
 };
 /* Ações de objeto executadas pelo main numa sessão transitória de DDL: Compilar reexecuta a fonte de
    ALL_SOURCE; Dropar executa o DROP do tipo. Editar reusa o Program Window. */
-export type ObjectActionJob = 'compile' | 'drop';
+export type ObjectActionJob =
+  | 'compile'
+  | 'drop'
+  | 'job-enable'
+  | 'job-disable'
+  | 'job-run';
 /** Sufixo de drop confirmado pelo usuário: ORA-2449 → `cascade constraints`
     (TABLE) e ORA-2303 → `force` (TYPE) — fluxo reativo com sufixo modernizado
     (decisão em docs/GUIDELINES.md). */

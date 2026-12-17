@@ -16,6 +16,11 @@ export type ExplorerJobsQuery = {
 
 export const JOB_GROUP_KEY = 'JOB';
 
+/* Oracle 19c+ implementa jobs legados (DBMS_JOB) como jobs do scheduler
+   chamados DBMS_JOB$_<n>. Excluir os wrappers evita duplicar a lista e a
+   contagem; o escape torna `_` e `$` literais no LIKE. */
+const SCHEDULER_WRAPPER_FILTER = "j.job_name not like 'DBMS\\_JOB$\\_%' escape '\\'";
+
 function field(row: any, key: string): any {
   if (!row || typeof row !== 'object') return undefined;
   const upper = key.toUpperCase();
@@ -100,14 +105,111 @@ const JOB_ACTION_SQL: Record<'scheduler' | 'legacy', Record<'enable' | 'disable'
 };
 
 /** Bloco PL/SQL de uma ação de job. `:name` (scheduler) ou `:job` numérico
- *  (legado) é bind — nunca interpolar o nome vindo do renderer. */
+ *  (legado) é bind — nunca interpolar o nome vindo do renderer. No legado,
+ *  Habilitar/Desabilitar preservam o NEXT_DATE atual via `:next_date` (o
+ *  default de DBMS_JOB.BROKEN é SYSDATE e dispararia o job na hora). */
 export function jobActionPlSql(
   kind: 'scheduler' | 'legacy',
   action: 'enable' | 'disable' | 'run',
+  opts?: { nextDate?: string | null },
 ): string {
   const sql = JOB_ACTION_SQL[kind]?.[action];
   if (!sql) throw new Error(`Ação de job inválida: ${kind}/${action}.`);
+  const nextDate = String(opts?.nextDate ?? '').trim();
+  if (kind === 'legacy' && (action === 'enable' || action === 'disable') && nextDate) {
+    const broken = action === 'enable' ? 'false' : 'true';
+    return `begin\n  dbms_job.broken(:job, ${broken}, to_date(:next_date, 'YYYY-MM-DD HH24:MI:SS'));\nend;`;
+  }
   return sql;
+}
+
+export type JobActionRunnerResult =
+  | { ok: true; action: 'enable' | 'disable' | 'run'; pendingTx: false }
+  | { ok: false; error: string };
+
+/** Primeira coluna da primeira linha (o executor usa OUT_FORMAT_ARRAY default). */
+function firstCell(result: any): any {
+  const row = (result?.rows as any[])?.[0];
+  if (row == null) return undefined;
+  if (Array.isArray(row)) return row[0];
+  const keys = Object.keys(row);
+  return keys.length ? row[keys[0]] : undefined;
+}
+
+/** Executa uma ação de job numa conexão própria (transitória). O chamador
+ *  passa a conexão — nunca a sessão/transação da aba: DBMS_SCHEDULER e
+ *  DBMS_JOB confirmam a transação corrente implicitamente. O commit explícito
+ *  ao final persiste o DBMS_JOB.BROKEN (transacional). Forçar execução relê o
+ *  estado atual e recusa job desabilitado sem alterar nada. */
+export async function runJobActionOnConnection(
+  conn: any,
+  req: { name?: unknown; kind?: unknown; action?: unknown },
+): Promise<JobActionRunnerResult> {
+  const name = String(req?.name ?? '').trim();
+  const kind = req?.kind;
+  const action = req?.action;
+  if (!name) return { ok: false, error: 'Nome do job é obrigatório.' };
+  if (kind !== 'scheduler' && kind !== 'legacy') {
+    return { ok: false, error: `Tipo de job inválido: "${String(kind)}".` };
+  }
+  if (action !== 'enable' && action !== 'disable' && action !== 'run') {
+    return { ok: false, error: `Ação de job inválida: "${String(action)}".` };
+  }
+  const legacy = kind === 'legacy';
+  let jobNumber = 0;
+  if (legacy) {
+    if (!/^\d+$/.test(name)) return { ok: false, error: `Job legado inválido: "${name}".` };
+    jobNumber = Number(name);
+  }
+
+  try {
+    if (action === 'run') {
+      if (legacy) {
+        const r = await conn.execute('select broken from user_jobs where job = :job', {
+          job: jobNumber,
+        });
+        if (!(r.rows as any[])?.length) {
+          return { ok: false, error: `Job legado ${name} não encontrado em USER_JOBS.` };
+        }
+        if (String(firstCell(r) ?? '').trim().toUpperCase() !== 'N') {
+          return { ok: false, error: 'Job desabilitado — habilite antes de forçar a execução.' };
+        }
+      } else {
+        const r = await conn.execute(
+          'select enabled from user_scheduler_jobs where job_name = :name',
+          { name },
+        );
+        if (!(r.rows as any[])?.length) {
+          return { ok: false, error: `Job ${name} não encontrado em USER_SCHEDULER_JOBS.` };
+        }
+        if (String(firstCell(r) ?? '').trim().toUpperCase() !== 'TRUE') {
+          return { ok: false, error: 'Job desabilitado — habilite antes de forçar a execução.' };
+        }
+      }
+    }
+
+    const binds: Record<string, string | number> = legacy ? { job: jobNumber } : { name };
+    let nextDate: string | null = null;
+    if (legacy && (action === 'enable' || action === 'disable')) {
+      const r = await conn.execute(
+        "select to_char(next_date, 'YYYY-MM-DD HH24:MI:SS') as next_date from user_jobs where job = :job",
+        { job: jobNumber },
+      );
+      if (!(r.rows as any[])?.length) {
+        return { ok: false, error: `Job legado ${name} não encontrado em USER_JOBS.` };
+      }
+      const value = firstCell(r);
+      nextDate = value == null ? null : String(value);
+      if (nextDate) binds.next_date = nextDate;
+    }
+
+    const sql = jobActionPlSql(kind, action, legacy ? { nextDate } : undefined);
+    await conn.execute(sql, binds);
+    await conn.commit();
+    return { ok: true, action, pendingTx: false };
+  } catch (e: any) {
+    return { ok: false, error: String(e?.message ?? e ?? 'falha desconhecida') };
+  }
 }
 
 /** DDL reconstruído de job legado (DBMS_JOB não tem DDL canônico em
@@ -164,9 +266,9 @@ export function buildExplorerJobsQuery(
   const name = nameFilter(args.name);
   if (name) binds.name = name;
 
-  const schedWhere = name
-    ? '\n   where instr(upper(j.job_name), upper(:name)) > 0'
-    : '';
+  const schedWhere = `\n   where ${SCHEDULER_WRAPPER_FILTER}${
+    name ? '\n     and instr(upper(j.job_name), upper(:name)) > 0' : ''
+  }`;
   const legacyWhere = name
     ? '\n   where instr(to_char(j.job), upper(:name)) > 0'
     : '';
@@ -218,9 +320,9 @@ export function buildExplorerJobsCountQuery(
   const name = nameFilter(args.name);
   if (name) binds.name = name;
 
-  const schedWhere = name
-    ? ' where instr(upper(j.job_name), upper(:name)) > 0'
-    : '';
+  const schedWhere = ` where ${SCHEDULER_WRAPPER_FILTER}${
+    name ? ' and instr(upper(j.job_name), upper(:name)) > 0' : ''
+  }`;
   const legacyWhere = name
     ? ' where instr(to_char(j.job), upper(:name)) > 0'
     : '';

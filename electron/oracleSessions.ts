@@ -59,6 +59,7 @@ export type OracleSessionKind =
   | 'debug'
   | 'test'
   | 'compile'
+  | 'job'
   | 'sessions'
   | 'metadata'
   | 'diagram'
@@ -79,6 +80,8 @@ export async function identifyOracleSession(
     /* Ações de contexto do Explorer (Compilar/Dropar): DDL curto numa sessão
        transitória — "another session will be used for compilations" (§3.2). */
     compile: 'Compile',
+    /* Controle de jobs do Explorer: sessão transitória própria (nunca a da aba). */
+    job: 'Job action',
     sessions: 'Active Sessions',
     /* Sessão read-only do Object Browser/Explorer (main connection). */
     metadata: 'Explorer',

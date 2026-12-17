@@ -51,6 +51,17 @@ export function normalizeExplorerType(type: string): string {
   return value.toUpperCase();
 }
 
+/** O padrão LIKE do filtro de tipo selecionado inclui o tipo canônico?
+ *  Usado na busca: `%`/`jo%` precisam trazer também as linhas da categoria
+ *  sintética JOB, enquanto o tipo exato TABLE não. */
+export function explorerPatternMatchesType(type: string, pattern: string): boolean {
+  const requested = normalizeExplorerType(pattern);
+  const target = normalizeExplorerType(type);
+  if (requested === '%') return true;
+  if (!/[%_]/.test(requested)) return requested === target;
+  return likePatternToRegExp(requested).test(target);
+}
+
 /** Condições aplicadas à listagem e à contagem.
  *
  *  - `subobject_name is null`: partições/subpartições não são objetos de topo

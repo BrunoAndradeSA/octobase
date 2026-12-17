@@ -1,43 +1,47 @@
 /* Ações de job do Explorer: habilitar, desabilitar e forçar execução.
-   Rodam na sessão da aba ativa (os jobs pertencem ao usuário do schema) e
-   são autônomas no Oracle — o commit interno não toca a transação da aba.
-   O cache do Explorer é invalidado para o status recarregado refletir a ação. */
+   Rodam numa sessão transitória própria (open → ação → commit → close), nunca
+   na sessão/transação da aba: DBMS_SCHEDULER e DBMS_JOB confirmam a transação
+   corrente implicitamente. Sem senha guardada devolve need-password para o
+   renderer reabrir o fluxo via prompt (CONNECTIONS.md §5). */
 import { handleIpc } from './ipcRegistry';
-import { sessionOf, withSessionOp } from './oracleSessions';
+import { openTransientSession } from './transientSession';
 import { clearExplorerCache } from './explorerService';
-import { jobActionPlSql } from './explorerJobs';
+import { runJobActionOnConnection } from './explorerJobs';
 import type { JobActionRequest, JobActionResult } from './ipcApiTypes';
 
 handleIpc('oracle:jobAction', async (_e, p: JobActionRequest): Promise<JobActionResult> => {
-  const session = sessionOf(p?.sessionId);
-  const name = String(p?.name ?? '').trim();
-  const kind = p?.kind;
-  const action = p?.action;
-  if (!name) return { ok: false, error: 'Nome do job é obrigatório.' };
-  if (kind !== 'scheduler' && kind !== 'legacy') {
-    return { ok: false, error: `Tipo de job inválido: "${String(kind)}".` };
-  }
-  if (action !== 'enable' && action !== 'disable' && action !== 'run') {
-    return { ok: false, error: `Ação de job inválida: "${String(action)}".` };
-  }
+  const connectionId = String(p?.connectionId ?? '');
+  if (!connectionId) return { ok: false, error: 'Conexão indefinida para a ação do job.' };
 
-  let binds: Record<string, string | number>;
-  if (kind === 'legacy') {
-    if (!/^\d+$/.test(name)) {
-      return { ok: false, error: `Job legado inválido: "${name}".` };
-    }
-    binds = { job: Number(name) };
-  } else {
-    binds = { name };
-  }
-
+  let opened: Awaited<ReturnType<typeof openTransientSession>>;
   try {
-    await withSessionOp(session, async () => {
-      await session.conn.execute(jobActionPlSql(kind, action), binds);
-    });
-    clearExplorerCache(session.connectionId ?? null);
-    return { ok: true, action };
+    opened = await openTransientSession(
+      connectionId,
+      p?.password ? String(p.password) : undefined,
+      'job',
+    );
   } catch (e: any) {
-    return { ok: false, error: String(e?.message ?? e ?? 'falha desconhecida') };
+    return { ok: false, error: String(e?.message ?? e) };
+  }
+  if (opened.status === 'need-password') {
+    return { ok: false, status: 'need-password', connectionId };
+  }
+  const conn = opened.conn;
+  try {
+    const res = await runJobActionOnConnection(conn, {
+      name: p?.name,
+      kind: p?.kind,
+      action: p?.action,
+    });
+    if (res.ok) clearExplorerCache(connectionId);
+    return res;
+  } catch (e: any) {
+    return { ok: false, error: String(e?.message ?? e) };
+  } finally {
+    try {
+      await conn.close();
+    } catch {
+      /* já caiu */
+    }
   }
 });

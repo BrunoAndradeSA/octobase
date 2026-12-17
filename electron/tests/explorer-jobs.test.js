@@ -11,12 +11,16 @@ const {
   jobActionPlSql,
   jobPropertiesFromRow,
   mapJobRow,
+  runJobActionOnConnection,
 } = require('../../.tmp/explorerjobs/explorerJobs.js');
 const {
   buildExplorerGroupBatchQuery,
   buildExplorerObjectCountsQuery,
   buildExplorerObjectsQuery,
+  explorerPatternMatchesType,
 } = require('../../.tmp/explorerjobs/explorerObjects.js');
+
+const WRAPPER_FILTER = "j.job_name not like 'DBMS\\_JOB$\\_%' escape '\\'";
 
 let passed = 0;
 
@@ -37,6 +41,7 @@ let passed = 0;
   assert.match(q.sql, /job_kind/, 'discrimina scheduler/legado');
   assert.match(q.sql, /user as owner/, 'owner vem do schema corrente');
   assert.match(q.sql, /order by name/, 'ordena por nome');
+  assert.ok(q.sql.includes(WRAPPER_FILTER), 'exclui wrappers DBMS_JOB$ do scheduler (19c+)');
   assert.doesNotMatch(q.sql, /instr\(/, 'sem filtro de nome quando não informado');
   assert.strictEqual(q.binds.name, undefined);
   assert.strictEqual(q.binds.limit, undefined);
@@ -49,6 +54,7 @@ let passed = 0;
   const q = buildExplorerJobsQuery({ name: '  Emp  ' });
   assert.match(q.sql, /instr\(upper\(j\.job_name\), upper\(:name\)\) > 0/);
   assert.match(q.sql, /instr\(to_char\(j\.job\), upper\(:name\)\) > 0/);
+  assert.ok(q.sql.includes(WRAPPER_FILTER), 'wrapper excluído também com filtro de nome');
   assert.doesNotMatch(q.sql, /like :name/i);
   assert.strictEqual(q.binds.name, 'Emp');
   passed++;
@@ -81,6 +87,7 @@ let passed = 0;
   assert.match(q.sql, /select count\(\*\) from user_jobs/);
   assert.match(q.sql, /as total/);
   assert.match(q.sql, /from dual/);
+  assert.strictEqual(q.sql.split(WRAPPER_FILTER).length - 1, 1, 'contagem do scheduler ignora wrappers');
   assert.doesNotMatch(q.sql, /instr\(/);
   assert.strictEqual(q.binds.name, undefined);
   passed++;
@@ -91,7 +98,20 @@ let passed = 0;
   const q = buildExplorerJobsCountQuery({ name: 'EMP' });
   assert.match(q.sql, /instr\(upper\(j\.job_name\), upper\(:name\)\) > 0/);
   assert.match(q.sql, /instr\(to_char\(j\.job\), upper\(:name\)\) > 0/);
+  assert.ok(q.sql.includes(WRAPPER_FILTER), 'contagem com nome também ignora wrappers');
   assert.strictEqual(q.binds.name, 'EMP');
+  passed++;
+}
+
+/* Padrões de tipo que incluem a categoria JOB (usados na busca por nome). */
+{
+  assert.strictEqual(explorerPatternMatchesType('JOB', '%'), true);
+  assert.strictEqual(explorerPatternMatchesType('JOB', 'JOB'), true);
+  assert.strictEqual(explorerPatternMatchesType('JOB', 'jo%'), true);
+  assert.strictEqual(explorerPatternMatchesType('JOB', 'J_B'), true);
+  assert.strictEqual(explorerPatternMatchesType('JOB', 'TABLE'), false);
+  assert.strictEqual(explorerPatternMatchesType('JOB', 'JOB%'), true);
+  assert.strictEqual(explorerPatternMatchesType('TABLE', '%'), true);
   passed++;
 }
 
@@ -252,4 +272,257 @@ let passed = 0;
   passed++;
 }
 
-console.log(`explorer-jobs: ${passed} passed`);
+/* Executor das ações numa conexão própria (transitória): pré-checa estado no
+   banco para run, commita BROKEN e preserva NEXT_DATE no legado. */
+(async () => {
+  let asyncPassed = 0;
+
+  /* Scheduler run habilitado: valida estado, executa run_job assíncrono e commita. */
+  {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        if (/select enabled from user_scheduler_jobs/i.test(sql)) return { rows: [['TRUE']] };
+        return { rows: [] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: 'J1', kind: 'scheduler', action: 'run' });
+    assert.deepStrictEqual(res, { ok: true, action: 'run', pendingTx: false });
+    assert.strictEqual(calls.length, 3);
+    assert.match(calls[0].sql, /select enabled from user_scheduler_jobs where job_name = :name/i);
+    assert.deepStrictEqual(calls[0].binds, { name: 'J1' });
+    assert.match(calls[1].sql, /dbms_scheduler\.run_job\(:name, use_current_session => false\)/);
+    assert.deepStrictEqual(calls[1].binds, { name: 'J1' });
+    assert.strictEqual(calls[2].kind, 'commit');
+    asyncPassed++;
+  }
+
+  /* Scheduler run desabilitado: recusa no backend e não executa nem commita. */
+  {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        return { rows: [['FALSE']] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: 'J1', kind: 'scheduler', action: 'run' });
+    assert.strictEqual(res.ok, false);
+    assert.match(res.error, /desabilitado — habilite antes/i);
+    assert.strictEqual(calls.length, 1);
+    asyncPassed++;
+  }
+
+  /* Scheduler run inexistente: erro claro sem executar. */
+  {
+    let executed = 0;
+    const conn = {
+      async execute(sql) {
+        executed++;
+        return { rows: [] };
+      },
+      async commit() {
+        executed++;
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: 'NOPE', kind: 'scheduler', action: 'run' });
+    assert.strictEqual(res.ok, false);
+    assert.match(res.error, /não encontrado em USER_SCHEDULER_JOBS/i);
+    assert.strictEqual(executed, 1);
+    asyncPassed++;
+  }
+
+  /* Legacy run habilitado (broken='N'): bind numérico e commit. */
+  {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        if (/select broken from user_jobs/i.test(sql)) return { rows: [['N']] };
+        return { rows: [] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: '42', kind: 'legacy', action: 'run' });
+    assert.deepStrictEqual(res, { ok: true, action: 'run', pendingTx: false });
+    assert.match(calls[0].sql, /select broken from user_jobs where job = :job/i);
+    assert.deepStrictEqual(calls[0].binds, { job: 42 });
+    assert.match(calls[1].sql, /dbms_job\.run\(:job\)/);
+    assert.deepStrictEqual(calls[1].binds, { job: 42 });
+    assert.strictEqual(calls[2].kind, 'commit');
+    asyncPassed++;
+  }
+
+  /* Legacy run quebrado (broken='Y'): recusa no backend. */
+  {
+    let executed = 0;
+    const conn = {
+      async execute() {
+        executed++;
+        return { rows: [['Y']] };
+      },
+      async commit() {
+        executed++;
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: '42', kind: 'legacy', action: 'run' });
+    assert.strictEqual(res.ok, false);
+    assert.match(res.error, /desabilitado — habilite antes/i);
+    assert.strictEqual(executed, 1);
+    asyncPassed++;
+  }
+
+  /* Legacy enable/disable preservam NEXT_DATE (não resetam para SYSDATE). */
+  for (const action of ['enable', 'disable']) {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        if (/select to_char\(next_date/i.test(sql)) return { rows: [['2026-12-18 03:00:00']] };
+        return { rows: [] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: '42', kind: 'legacy', action });
+    assert.deepStrictEqual(res, { ok: true, action, pendingTx: false });
+    assert.match(calls[0].sql, /select to_char\(next_date, 'YYYY-MM-DD HH24:MI:SS'\) as next_date from user_jobs/i);
+    assert.deepStrictEqual(calls[0].binds, { job: 42 });
+    const brokenLiteral = action === 'enable' ? 'false' : 'true';
+    assert.match(
+      calls[1].sql,
+      new RegExp(`dbms_job\\.broken\\(:job, ${brokenLiteral}, to_date\\(:next_date, 'YYYY-MM-DD HH24:MI:SS'\\)\\)`),
+    );
+    assert.deepStrictEqual(calls[1].binds, { job: 42, next_date: '2026-12-18 03:00:00' });
+    assert.strictEqual(calls[2].kind, 'commit');
+    asyncPassed++;
+  }
+
+  /* Legacy enable sem next_date cai na forma simples; job ausente falha. */
+  {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        if (/select to_char\(next_date/i.test(sql)) return { rows: [[null]] };
+        return { rows: [] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: '7', kind: 'legacy', action: 'enable' });
+    assert.strictEqual(res.ok, true);
+    assert.match(calls[1].sql, /dbms_job\.broken\(:job, false\)/);
+    assert.deepStrictEqual(calls[1].binds, { job: 7 });
+    assert.strictEqual(calls[2].kind, 'commit');
+    const missingConn = {
+      async execute() {
+        return { rows: [] };
+      },
+      async commit() {
+        throw new Error('commit não deveria ser chamado');
+      },
+    };
+    const missing = await runJobActionOnConnection(missingConn, {
+      name: '99',
+      kind: 'legacy',
+      action: 'enable',
+    });
+    assert.strictEqual(missing.ok, false);
+    assert.match(missing.error, /não encontrado em USER_JOBS/i);
+    asyncPassed++;
+  }
+
+  /* Scheduler enable/disable não têm pré-checagem e commitam. */
+  for (const [action, pattern] of [
+    ['enable', /dbms_scheduler\.enable\(:name\)/],
+    ['disable', /dbms_scheduler\.disable\(:name\)/],
+  ]) {
+    const calls = [];
+    const conn = {
+      async execute(sql, binds) {
+        calls.push({ kind: 'execute', sql, binds });
+        return { rows: [] };
+      },
+      async commit() {
+        calls.push({ kind: 'commit' });
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: 'J1', kind: 'scheduler', action });
+    assert.deepStrictEqual(res, { ok: true, action, pendingTx: false });
+    assert.strictEqual(calls.length, 2);
+    assert.match(calls[0].sql, pattern);
+    assert.deepStrictEqual(calls[0].binds, { name: 'J1' });
+    assert.strictEqual(calls[1].kind, 'commit');
+    asyncPassed++;
+  }
+
+  /* Erro do banco vira { ok:false, error } comum, sem commit. */
+  {
+    let committed = 0;
+    const conn = {
+      async execute() {
+        throw new Error('ORA-27468: "APP"."J1" is locked by another process');
+      },
+      async commit() {
+        committed++;
+      },
+    };
+    const res = await runJobActionOnConnection(conn, { name: 'J1', kind: 'scheduler', action: 'run' });
+    assert.strictEqual(res.ok, false);
+    assert.match(res.error, /ORA-27468/);
+    assert.strictEqual(committed, 0);
+    asyncPassed++;
+  }
+
+  /* Validação de entrada: nada toca a conexão. */
+  {
+    let touched = 0;
+    const conn = {
+      async execute() {
+        touched++;
+        return { rows: [] };
+      },
+      async commit() {
+        touched++;
+      },
+    };
+    const cases = [
+      [{ name: '', kind: 'scheduler', action: 'enable' }, /Nome do job/],
+      [{ name: 'J1', kind: 'other', action: 'enable' }, /Tipo de job inválido/],
+      [{ name: 'J1', kind: 'scheduler', action: 'drop' }, /Ação de job inválida/],
+      [{ name: 'abc', kind: 'legacy', action: 'enable' }, /Job legado inválido/],
+    ];
+    for (const [req, pattern] of cases) {
+      const res = await runJobActionOnConnection(conn, req);
+      assert.strictEqual(res.ok, false);
+      assert.match(res.error, pattern);
+    }
+    assert.strictEqual(touched, 0);
+    asyncPassed++;
+  }
+
+  /* jobActionPlSql com next_date usa bind :next_date (nunca interpola data). */
+  {
+    const sql = jobActionPlSql('legacy', 'enable', { nextDate: '2026-12-18 03:00:00' });
+    assert.match(sql, /dbms_job\.broken\(:job, false, to_date\(:next_date, 'YYYY-MM-DD HH24:MI:SS'\)\)/);
+    assert.ok(!sql.includes('2026-12-18'), 'data vai por bind, não interpolada');
+    asyncPassed++;
+  }
+
+  console.log(`explorer-jobs: ${passed} sync, ${asyncPassed} async passed`);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

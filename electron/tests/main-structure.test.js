@@ -65,7 +65,8 @@ const modules = {
   'electron/sessionText.ts': ['export function truncateOracleText', 'export function connectionFingerprint'],
   'electron/cursorRequest.ts': ['export function cursorRequest', 'export function cursorFailure'],
   'electron/compileIpc.ts': ["handleIpc('oracle:compile'", "handleIpc('oracle:objectDrop'"],
-  'electron/jobActionsIpc.ts': ["handleIpc('oracle:jobAction'"],
+  'electron/transientSession.ts': ['export async function openTransientSession'],
+  'electron/jobActionsIpc.ts': ["handleIpc('oracle:jobAction'", 'openTransientSession'],
   'electron/sqlFilesIpc.ts': ["handleIpc('files:watchSql'", 'export function closeAllSqlWatchers'],
   'electron/connectionsIpc.ts': ["handleIpc('connections:open'", "handleIpc('connections:tnsAliases'"],
 };
@@ -77,5 +78,12 @@ for (const [relative, markers] of Object.entries(modules)) {
     assert.ok(text.includes(marker), `${relative} não contém "${marker}"`);
   }
 }
+
+/* Ações de job nunca rodam na sessão/transação da aba. */
+const jobActionsSource = fs.readFileSync(path.join(root, 'electron', 'jobActionsIpc.ts'), 'utf8');
+assert.ok(
+  !/\bwithSessionOp\s*\(|\bsessionOf\s*\(/.test(jobActionsSource),
+  'jobActionsIpc não pode usar a sessão/transação da aba',
+);
 
 console.log(`main-structure: ok (main.ts com ${lineCount} linhas)`);

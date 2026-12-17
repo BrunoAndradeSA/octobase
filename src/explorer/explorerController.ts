@@ -1328,7 +1328,7 @@ export function createExplorerController(deps: ExplorerDeps) {
   }
 
   /* ---------------- Explorer: ações de job (Habilitar/Desabilitar/Executar) */
-  async function applyJobAction(o: ObjectRow, action: JobActionOp) {
+  async function applyJobAction(o: ObjectRow, action: JobActionOp, password?: string) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
     if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
@@ -1337,20 +1337,33 @@ export function createExplorerController(deps: ExplorerDeps) {
     setConfirmBusy(true);
     patchTab(tabId, { busy: 'source' });
     try {
-      const res = await api().jobAction({
-        sessionId: tabId,
+      const res: any = await api().jobAction({
+        connectionId: tab.connectionId,
         owner: o.owner,
         name: o.name,
         kind: job.kind,
         action,
+        password,
       });
+      if (res?.status === 'need-password') {
+        setConfirm(null);
+        setPwError(null);
+        const promptJob =
+          action === 'enable' ? 'job-enable' : action === 'disable' ? 'job-disable' : 'job-run';
+        setPwPrompt({ id: tab.connectionId, job: { job: promptJob, o } });
+        infoFor(tabId, 'Informe a senha para abrir a sessão de controle do job no banco.');
+        return;
+      }
       setConfirm(null);
       if (res?.ok) {
         okFor(tabId, jobActionSuccessMessage(o, action));
         await loadObjects({ tabId, preserveView: true, keepStatus: true });
       } else {
-        const text = jobActionErrorMessage(o, action, String((res as any)?.error ?? ''));
+        const text = jobActionErrorMessage(o, action, String(res?.error ?? ''));
         patchTab(tabId, { lastError: text, status: { tone: 'danger', text } });
+        /* Recarrega o grupo para o badge refletir o estado real do banco
+           (ex.: snapshot desatualizado de um job acabou de mudar). */
+        await loadObjects({ tabId, preserveView: true, keepStatus: true });
       }
     } catch (e: any) {
       setConfirm(null);
@@ -1361,15 +1374,15 @@ export function createExplorerController(deps: ExplorerDeps) {
     }
   }
 
-  async function enableJob(o: ObjectRow) {
-    await applyJobAction(o, 'enable');
+  async function enableJob(o: ObjectRow, password?: string) {
+    await applyJobAction(o, 'enable', password);
   }
 
-  async function disableJob(o: ObjectRow) {
-    await applyJobAction(o, 'disable');
+  async function disableJob(o: ObjectRow, password?: string) {
+    await applyJobAction(o, 'disable', password);
   }
 
-  async function runJob(o: ObjectRow) {
+  async function runJob(o: ObjectRow, password?: string) {
     const tabId = activeTabIdRef.current;
     const tab = tabsRef.current.find(t => t.id === tabId);
     if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
@@ -1378,7 +1391,7 @@ export function createExplorerController(deps: ExplorerDeps) {
       patchTab(tabId, { status: { tone: 'warn', text: blocked } });
       return;
     }
-    await applyJobAction(o, 'run');
+    await applyJobAction(o, 'run', password);
   }
 
   /** Alterna um breakpoint efêmero no gutter (FR-5). Nunca toca no banco. */

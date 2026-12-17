@@ -3,19 +3,12 @@
    Explorer em sessão transitória. Extraído do main.ts no G1. */
 import oracledb from 'oracledb';
 import { handleIpc } from './ipcRegistry';
-import * as connStore from './connections-store';
-import { assertOracleClientReady } from './connectionRuntime';
-import {
-  identifyOracleSession,
-  prepareConnectionTarget,
-  privValue,
-  sessionOf,
-} from './oracleSessions';
+import { sessionOf } from './oracleSessions';
 import { clearCallParseCache } from './plsqlCallGraph';
 import { buildCompileDdl } from './compileDdl';
 import { DROP_DDL_TYPES, buildDropDdl } from './dropDdl';
 import { withDebugSessionSettings } from './debug/sessionCompile';
-import { driverConnectOptions } from './connectionOptions';
+import { openTransientSession } from './transientSession';
 import {
   COMPILABLE_SOURCE_TYPES,
   cleanCompileDdl,
@@ -150,26 +143,8 @@ type ObjectActionRequest = {
   cascade?: unknown;
 };
 
-/** Sessão efêmera de compilação/ddl: open → DDL → close, sem registro na
-    tabela de sessões. Sem senha guardada devolve `need-password` e o renderer
-    passa a reabir o fluxo via prompt (CONNECTIONS.md §5). */
-async function openTransientDdlSession(connectionId: string, password?: string): Promise<any> {
-  assertOracleClientReady();
-  const target = connStore.resolve(connectionId, password);
-  if (!target) throw new Error('Conexão não encontrada.');
-  if (!target.password) {
-    return { status: 'need-password' as const, connectionId };
-  }
-  const conn = await oracledb.getConnection(
-    driverConnectOptions(prepareConnectionTarget(connStore.targetInputOf(target.rec)), target.rec.user, target.password, privValue(target.rec.privilege)),
-  );
-  try {
-    await identifyOracleSession(conn, { kind: 'compile', connectionName: target.rec.name });
-  } catch {
-    // identificação é best-effort e o DDL segue mesmo assim
-  }
-  return { status: 'connected' as const, conn };
-}
+/* Sessão efêmera de compilação/ddl (open → DDL → close) em transientSession.ts:
+   sem senha guardada devolve `need-password` e o renderer reabre via prompt. */
 
 handleIpc('oracle:objectDrop', async (_e, p: ObjectActionRequest) => {
   clearCallParseCache();
@@ -186,9 +161,9 @@ handleIpc('oracle:objectDrop', async (_e, p: ObjectActionRequest) => {
     throw new Error(`Tipo de objeto não droppável pelo Explorer: ${type || '(vazio)'}.`);
   }
 
-  let opened: any;
+  let opened: Awaited<ReturnType<typeof openTransientSession>>;
   try {
-    opened = await openTransientDdlSession(connectionId, password);
+    opened = await openTransientSession(connectionId, password);
   } catch (e: any) {
     return { ok: false, executed: false, error: e?.message ?? String(e) };
   }
@@ -245,9 +220,9 @@ handleIpc('oracle:objectCompile', async (_e, p: ObjectActionRequest) => {
     throw new Error(`Tipo de objeto não compilável: ${type || '(vazio)'}.`);
   }
 
-  let opened: any;
+  let opened: Awaited<ReturnType<typeof openTransientSession>>;
   try {
-    opened = await openTransientDdlSession(connectionId, password);
+    opened = await openTransientSession(connectionId, password);
   } catch (e: any) {
     return { ok: false, executed: false, errors: [], error: e?.message ?? String(e) };
   }
