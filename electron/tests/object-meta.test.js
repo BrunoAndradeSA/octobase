@@ -247,6 +247,27 @@ let passed = 0;
   passed++;
 }
 
+/* Badge de status do job: running (âmbar) vence enabled (verde); senão vermelho. */
+{
+  const { jobStatusBadge } = require('../../.tmp/objectmeta/src/explorer/jobActions.js');
+  assert.deepStrictEqual(jobStatusBadge({ kind: 'scheduler', enabled: true, running: true }), {
+    tone: 'warn',
+    label: 'em execução',
+    title: 'em execução',
+  });
+  assert.deepStrictEqual(jobStatusBadge({ kind: 'scheduler', enabled: true, running: false }), {
+    tone: 'ok',
+    label: 'agendado',
+    title: 'habilitado',
+  });
+  assert.deepStrictEqual(jobStatusBadge({ kind: 'legacy', enabled: false, running: false }), {
+    tone: 'danger',
+    label: 'desabilitado',
+    title: 'desabilitado',
+  });
+  passed++;
+}
+
 /* Textos e guarda das ações de job (menu de contexto e status bar). */
 {
   const { jobRunBlockedMessage, jobActionSuccessMessage, jobActionErrorMessage } = require(

@@ -28,6 +28,7 @@ import {
   matchesTypePattern,
 } from './groupExpansion';
 import { canonicalTypeCounts, explorerGroupKey } from './canonical';
+import { jobStatusBadge } from './jobActions';
 import { matchesObjectName, typeFilterKey } from './nameFilter';
 import {
   OBJECT_TYPES,
@@ -592,7 +593,9 @@ function ExplorerPanelInner({
                         <span className="obj-group__icon" aria-hidden="true">
                           <g.meta.Icon size={13} />
                         </span>
-                        <span className="obj-group__name">{g.meta.key}</span>
+                        <span className="obj-group__name">
+                          {g.meta.key === 'JOB' ? g.meta.label : g.meta.key}
+                        </span>
                         <span className="obj-group__count">{loading ? '…' : g.total}</span>
                       </button>
 
@@ -603,28 +606,40 @@ function ExplorerPanelInner({
                           )}
                           {!loading && g.items.length > 0 && (
                             <>
-                              {g.items.map((o, i) => (
-                                <button
-                                  key={`${o.owner}.${o.name}.${i}`}
-                                  className={`obj${o.invalid ? ' is-invalid' : ''}`}
-                                  aria-current={selected === `${o.owner}.${o.name}`}
-                                  title={`${o.owner}.${o.name} · ${o.type}${
-                                    o.invalid ? ' · INVALID' : ''
-                                  }${o.lastDdl ? ` · última DDL ${o.lastDdl}` : ''}`}
-                                  onClick={() => actions.openObject(o)}
-                                  onContextMenu={e => {
-                                    e.preventDefault();
-                                    actions.openObjectMenu(o, e.clientX, e.clientY);
-                                  }}
-                                >
-                                  <span className="obj__id">
-                                    <span className="obj__name">{o.name}</span>
-                                  </span>
-                                  <span className="obj__tags">
-                                    {o.invalid && <span className="chip chip--danger">invalid</span>}
-                                  </span>
-                                </button>
-                              ))}
+                              {g.items.map((o, i) => {
+                                const jobBadge = o.job ? jobStatusBadge(o.job) : null;
+                                const jobTitle = o.job && jobBadge
+                                  ? ` · ${jobBadge.title}${o.job.kind === 'legacy' ? ' · legado' : ''}`
+                                  : '';
+                                return (
+                                  <button
+                                    key={`${o.owner}.${o.name}.${i}`}
+                                    className={`obj${o.invalid ? ' is-invalid' : ''}`}
+                                    aria-current={selected === `${o.owner}.${o.name}`}
+                                    title={`${o.owner}.${o.name} · ${o.type}${jobTitle}${
+                                      o.invalid ? ' · INVALID' : ''
+                                    }${o.lastDdl ? ` · última DDL ${o.lastDdl}` : ''}`}
+                                    onClick={() => actions.openObject(o)}
+                                    onContextMenu={e => {
+                                      e.preventDefault();
+                                      actions.openObjectMenu(o, e.clientX, e.clientY);
+                                    }}
+                                  >
+                                    <span className="obj__id">
+                                      <span className="obj__name">{o.name}</span>
+                                    </span>
+                                    <span className="obj__tags">
+                                      {o.invalid && <span className="chip chip--danger">invalid</span>}
+                                      {jobBadge && (
+                                        <>
+                                          <span className={`dot dot--${jobBadge.tone}`} aria-hidden="true" />
+                                          <span className={`chip chip--${jobBadge.tone}`}>{jobBadge.label}</span>
+                                        </>
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
                               {g.hidden > 0 && (
                                 <>
                                   <p className="obj-group__more">

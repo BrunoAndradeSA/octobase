@@ -1559,6 +1559,12 @@ select.input {
   gap: 5px;
 }
 
+/* Status de job na lista: dot estático (nada mais pulsa além do definido no
+   DESIGN.md §6; o pulso de .dot--ok fica só no dot de conexão da status bar). */
+.obj__tags .dot {
+  animation: none;
+}
+
 /* -------------------------------- Tabs ---------------------------------- */
 .tabs {
   display: inline-flex;

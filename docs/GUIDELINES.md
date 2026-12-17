@@ -505,3 +505,20 @@ motivo aqui.
   e ocupa a altura disponível da região de resultados, com rolagem interna em
   `.exec__output-pre` quando o conteúdo excede. Coberto em
   `test:statement-feedback`; `docs/DESIGN.md` atualizado.
+- **2026-12-17 — Categoria Jobs no Explorer:** o Explorer ganhou o grupo
+  sintético `JOB` ("Jobs"), no fim da árvore, unificando jobs do scheduler
+  (`USER_SCHEDULER_JOBS`) e legados (`USER_JOBS`). `*_OBJECTS` deixa de listar
+  `JOB`/`SCHEDULER JOB` (evita duplicação); a contagem e o filtro de nome (INSTR)
+  somam as duas views. Os jobs legados usam `to_char(job)` como nome e
+  `broken='N'` como habilitado; o estado visual é dot+chip (`--ok` habilitado/
+  `agendado`, `--danger` desabilitado, `--warn` em execução) — a cor nunca fica
+  sozinha no nome (DESIGN §2/§7). Clique abre Propriedades + Script (DDL via
+  `DBMS_METADATA` `PROCOBJ` para scheduler; `dbms_job.isubmit` reconstruído
+  para legado). O menu de contexto oferece Habilitar/Desabilitar conforme o
+  status e Forçar execução; ações rodam na sessão da aba com bind (`:name` /
+  `:job` numérico), são autônomas no Oracle e invalidam o cache do Explorer.
+  `RUN_JOB(..., use_current_session => false)` é assíncrono; `DBMS_JOB.RUN` é
+  síncrono. Job desabilitado + "Forçar execução" orienta habilitar antes em
+  vez de alterar o estado. Cobertura em `test:explorer-jobs`,
+  `test:ipc-schema`, `test:object-catalog`, `test:object-meta` e
+  `test:view-model-tabs`.
