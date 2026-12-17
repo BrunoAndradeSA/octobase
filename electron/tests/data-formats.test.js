@@ -154,6 +154,47 @@ test('máscara de data: elementos numéricos e nomes', () => {
   assert.match(fmt.formatDateMask(sample, 'TZH:TZM'), /^[+-]\d{2}:\d{2}$/);
 });
 
+test('formatação por localidade: data, nomes/caixa e número', () => {
+  const sample = new Date(2026, 10, 15, 19, 37, 5, 123);
+  const pt = fmt.dataFormatsForLocale('pt-BR');
+  const us = fmt.dataFormatsForLocale('en-US');
+  assert.strictEqual(fmt.formatDateMask(sample, pt.date, 'pt-BR'), '15/11/2026 19:37:05');
+  assert.strictEqual(fmt.formatDateMask(sample, pt.timestamp, 'pt-BR'), '15/11/2026 19:37:05,123000');
+  assert.strictEqual(fmt.formatDateMask(sample, us.date, 'en-US'), '11/15/2026 07:37:05 PM');
+  assert.strictEqual(fmt.formatDateMask(sample, us.timestamp, 'en-US'), '11/15/2026 07:37:05.123000 PM');
+  assert.strictEqual(fmt.formatDateMask(sample, 'Day', 'en-US'), 'Sunday');
+  assert.strictEqual(fmt.formatDateMask(sample, 'Day', 'pt-BR'), 'Domingo');
+  assert.strictEqual(fmt.formatDateMask(sample, 'DY', 'en-US'), 'SUN');
+  assert.strictEqual(fmt.formatNumberMask(1234567.89, pt.number, 'pt-BR'), '1.234.567,89');
+  assert.strictEqual(fmt.formatNumberMask(1234567.89, us.number, 'en-US'), '1,234,567.89');
+  assert.strictEqual(fmt.formatNumberMask(1234.5, 'FM999,999.00', 'en-US'), '1,234.50');
+  assert.strictEqual(fmt.formatNumberMask(1234.5, 'FM999,999.00', 'pt-BR'), '1.234,50');
+  assert.strictEqual(fmt.formatDateMask(sample, pt.date, 'xx-XX'), '15/11/2026 19:37:05');
+  assert.strictEqual(fmt.formatNumberMask(1234567.89, pt.number, 'xx-XX'), '1.234.567,89');
+});
+
+test('célula e exportação usam formats.locale', () => {
+  const iso = new Date(2026, 10, 15, 19, 37, 5, 123).toISOString();
+  const us = fmt.dataFormatsForLocale('en-US');
+  assert.deepStrictEqual(fmt.formatCellValue(iso, 'DATE', us), {
+    text: '11/15/2026 07:37:05 PM',
+    kind: 'date',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1234567.89, 'NUMBER', us), {
+    text: '1,234,567.89',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(
+    fmt.formatRowsForExport(
+      [{ d: iso, n: 1234.5 }],
+      ['d', 'n'],
+      c => (c === 'd' ? 'DATE' : 'NUMBER'),
+      us,
+    ),
+    [{ d: '11/15/2026 07:37:05 PM', n: '1,234.50' }],
+  );
+});
+
 /* ------------------------------ Task 3 ---------------------------------- */
 
 test('máscara de número: TM9 nativo, grouping e sinal', () => {

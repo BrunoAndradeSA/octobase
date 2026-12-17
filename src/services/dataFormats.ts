@@ -349,11 +349,42 @@ export function isNumberType(type?: string | null): boolean {
 
 /* --------------------------- Formatação de data -------------------------- */
 
-const SHORT_MONTH = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
-const LONG_MONTH = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
-const SHORT_WEEKDAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
-const LONG_WEEKDAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
-const SHORT_ZONE = new Intl.DateTimeFormat('pt-BR', { timeZoneName: 'short' });
+type LocaleFormatters = {
+  locale: string;
+  shortMonth: Intl.DateTimeFormat;
+  longMonth: Intl.DateTimeFormat;
+  shortWeekday: Intl.DateTimeFormat;
+  longWeekday: Intl.DateTimeFormat;
+  shortZone: Intl.DateTimeFormat;
+  decimalSeparator: string;
+  groupSeparator: string;
+};
+
+const LOCALE_FORMATTERS = new Map<string, LocaleFormatters>();
+
+function resolveLocale(locale?: string): string {
+  return dataLocaleById(locale)?.id ?? DEFAULT_DATA_LOCALE;
+}
+
+function localeFormatters(locale?: string): LocaleFormatters {
+  const resolved = resolveLocale(locale);
+  const cached = LOCALE_FORMATTERS.get(resolved);
+  if (cached) return cached;
+  const number = new Intl.NumberFormat(resolved);
+  const parts = number.formatToParts(1234567.89);
+  const formatters: LocaleFormatters = {
+    locale: resolved,
+    shortMonth: new Intl.DateTimeFormat(resolved, { month: 'short' }),
+    longMonth: new Intl.DateTimeFormat(resolved, { month: 'long' }),
+    shortWeekday: new Intl.DateTimeFormat(resolved, { weekday: 'short' }),
+    longWeekday: new Intl.DateTimeFormat(resolved, { weekday: 'long' }),
+    shortZone: new Intl.DateTimeFormat(resolved, { timeZoneName: 'short' }),
+    decimalSeparator: parts.find(item => item.type === 'decimal')?.value ?? '.',
+    groupSeparator: parts.find(item => item.type === 'group')?.value ?? ',',
+  };
+  LOCALE_FORMATTERS.set(resolved, formatters);
+  return formatters;
+}
 
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0');
@@ -363,26 +394,28 @@ function numericText(value: number, width: number, fill: boolean): string {
   return fill ? String(value) : pad(value, width);
 }
 
-function applyCase(text: string, token: string): string {
+function applyCase(text: string, token: string, locale: string): string {
   if (!text) return text;
-  if (token === token.toLocaleUpperCase('pt-BR')) return text.toLocaleUpperCase('pt-BR');
+  if (token === token.toLocaleUpperCase(locale)) return text.toLocaleUpperCase(locale);
   if (
-    token.charAt(0) === token.charAt(0).toLocaleUpperCase('pt-BR') &&
-    token.slice(1) === token.slice(1).toLocaleLowerCase('pt-BR')
+    token.charAt(0) === token.charAt(0).toLocaleUpperCase(locale) &&
+    token.slice(1) === token.slice(1).toLocaleLowerCase(locale)
   ) {
-    return text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1).toLocaleLowerCase('pt-BR');
+    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1).toLocaleLowerCase(locale);
   }
-  return text.toLocaleLowerCase('pt-BR');
+  return text.toLocaleLowerCase(locale);
 }
 
-function monthName(date: Date, long: boolean, token: string): string {
-  const value = (long ? LONG_MONTH : SHORT_MONTH).format(date).replace(/\.$/, '');
-  return applyCase(value, token);
+function monthName(date: Date, long: boolean, token: string, locale: string): string {
+  const formatters = localeFormatters(locale);
+  const value = (long ? formatters.longMonth : formatters.shortMonth).format(date).replace(/\.$/, '');
+  return applyCase(value, token, locale);
 }
 
-function weekdayName(date: Date, long: boolean, token: string): string {
-  const value = (long ? LONG_WEEKDAY : SHORT_WEEKDAY).format(date).replace(/\.$/, '');
-  return applyCase(value, token);
+function weekdayName(date: Date, long: boolean, token: string, locale: string): string {
+  const formatters = localeFormatters(locale);
+  const value = (long ? formatters.longWeekday : formatters.shortWeekday).format(date).replace(/\.$/, '');
+  return applyCase(value, token, locale);
 }
 
 function offsetParts(date: Date): { sign: string; hours: string; minutes: string; text: string } {
@@ -394,8 +427,9 @@ function offsetParts(date: Date): { sign: string; hours: string; minutes: string
   return { sign, hours, minutes, text: `${sign}${hours}:${minutes}` };
 }
 
-function zoneAbbreviation(date: Date): string {
-  const part = SHORT_ZONE.formatToParts(date).find(item => item.type === 'timeZoneName');
+function zoneAbbreviation(date: Date, locale: string): string {
+  const formatters = localeFormatters(locale);
+  const part = formatters.shortZone.formatToParts(date).find(item => item.type === 'timeZoneName');
   return part?.value || offsetParts(date).text;
 }
 
@@ -405,16 +439,11 @@ function dayOfYear(date: Date): number {
   return Math.floor((current - start) / 86_400_000) + 1;
 }
 
-const DECIMAL_SEPARATOR =
-  new Intl.NumberFormat('pt-BR').formatToParts(1.5).find(item => item.type === 'decimal')?.value ?? ',';
-const GROUP_SEPARATOR =
-  new Intl.NumberFormat('pt-BR').formatToParts(1234).find(item => item.type === 'group')?.value ?? '.';
-
-function decimalSeparator(): string {
-  return DECIMAL_SEPARATOR;
+function decimalSeparator(locale: string): string {
+  return localeFormatters(locale).decimalSeparator;
 }
 
-function formatElement(element: string, raw: string, date: Date, fill: boolean): string {
+function formatElement(element: string, raw: string, date: Date, fill: boolean, locale: string): string {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
   const day = date.getDate();
@@ -430,17 +459,17 @@ function formatElement(element: string, raw: string, date: Date, fill: boolean):
     case 'MM':
       return numericText(month, 2, fill);
     case 'MON':
-      return monthName(date, false, raw);
+      return monthName(date, false, raw, locale);
     case 'MONTH':
-      return monthName(date, true, raw);
+      return monthName(date, true, raw, locale);
     case 'DD':
       return numericText(day, 2, fill);
     case 'DDD':
       return numericText(dayOfYear(date), 3, fill);
     case 'DY':
-      return weekdayName(date, false, raw);
+      return weekdayName(date, false, raw, locale);
     case 'DAY':
-      return weekdayName(date, true, raw);
+      return weekdayName(date, true, raw, locale);
     case 'HH':
     case 'HH12':
       return numericText(hour12, 2, fill);
@@ -455,16 +484,16 @@ function formatElement(element: string, raw: string, date: Date, fill: boolean):
       return fill ? value.replace(/0+$/, '') || '0' : value;
     }
     case 'X':
-      return decimalSeparator();
+      return decimalSeparator(locale);
     case 'AM':
     case 'PM':
     case 'AM/PM':
-      return applyCase(hour24 < 12 ? 'AM' : 'PM', raw);
+      return applyCase(hour24 < 12 ? 'AM' : 'PM', raw, locale);
     case 'A.M.':
     case 'P.M.':
     case 'A.M./P.M.': {
       const meridiem = hour24 < 12 ? 'A.M.' : 'P.M.';
-      return applyCase(meridiem, raw);
+      return applyCase(meridiem, raw, locale);
     }
     case 'TZR':
       return offsetParts(date).text;
@@ -473,22 +502,26 @@ function formatElement(element: string, raw: string, date: Date, fill: boolean):
     case 'TZM':
       return offsetParts(date).minutes;
     case 'TZD':
-      return zoneAbbreviation(date);
+      return zoneAbbreviation(date, locale);
     default:
       return raw;
   }
 }
 
-function formatFraction(element: string, date: Date, fill: boolean): string {
+function formatFraction(element: string, date: Date, fill: boolean, locale: string): string {
   const digits = Number(element.slice(2)) || 0;
   const milliseconds = pad(date.getMilliseconds(), 3);
-  if (!digits) return formatElement('FF', element, date, fill);
+  if (!digits) return formatElement('FF', element, date, fill, locale);
   const value = digits <= 3 ? milliseconds.slice(0, digits) : milliseconds + '0'.repeat(digits - 3);
   return fill ? value.replace(/0+$/, '') || '0' : value;
 }
 
 /** Formata um Date local com a máscara Oracle já validada. */
-export function formatDateMask(date: Date, mask: string): string {
+export function formatDateMask(
+  date: Date,
+  mask: string,
+  locale: string = DEFAULT_DATA_LOCALE,
+): string {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
   let tokens = DATE_TOKEN_CACHE.get(mask);
   if (!tokens) {
@@ -499,6 +532,7 @@ export function formatDateMask(date: Date, mask: string): string {
     }
     DATE_TOKEN_CACHE.set(mask, tokens);
   }
+  const resolved = resolveLocale(locale);
 
   let out = '';
   let fill = false;
@@ -513,8 +547,8 @@ export function formatDateMask(date: Date, mask: string): string {
       continue;
     }
     out += /^FF\d$/.test(upper)
-      ? formatFraction(upper, date, fill)
-      : formatElement(upper, token.value, date, fill);
+      ? formatFraction(upper, date, fill, resolved)
+      : formatElement(upper, token.value, date, fill, resolved);
     fill = false;
   }
   return out;
@@ -531,20 +565,21 @@ function numericValue(value: unknown): number | null {
   return null;
 }
 
-function groupSeparator(): string {
-  return GROUP_SEPARATOR;
-}
-
 /**
  * Aplica a máscara numérica. `null` significa "valor nativo" (TM9/TM/vazio).
  * Valor que não cabe na máscara também volta nativo, nunca `####`.
  */
-export function formatNumberMask(value: unknown, mask: string): string | null {
+export function formatNumberMask(
+  value: unknown,
+  mask: string,
+  locale: string = DEFAULT_DATA_LOCALE,
+): string | null {
   const trimmed = mask.trim();
   if (!trimmed || /^TM9?$/i.test(trimmed)) return null;
   if (validateDataFormat('number', mask) !== null) return null;
   const numeric = numericValue(value);
   if (numeric === null) return null;
+  const formatters = localeFormatters(locale);
 
   const upper = mask.toUpperCase();
   /* Como no Oracle, vírgula/ponto na máscara são placeholders de grupo/decimal
@@ -573,8 +608,8 @@ export function formatNumberMask(value: unknown, mask: string): string | null {
   if (rawInteger.length > integerLimit) return null;
 
   let integer = rawInteger.padStart(Math.max(1, minIntegerDigits), '0');
-  if (hasGroup) integer = integer.replace(/\B(?=(\d{3})+(?!\d))/g, groupSeparator());
-  const fraction = decimals > 0 ? decimalSeparator() + rawFraction.padEnd(decimals, '0') : '';
+  if (hasGroup) integer = integer.replace(/\B(?=(\d{3})+(?!\d))/g, formatters.groupSeparator);
+  const fraction = decimals > 0 ? formatters.decimalSeparator + rawFraction.padEnd(decimals, '0') : '';
   const sign = hasSign ? (numeric < 0 ? '-' : '+') : numeric < 0 ? '-' : '';
   return `${sign}${integer}${fraction}`;
 }
@@ -609,14 +644,14 @@ export function formatCellValue(
     if (!date) return null;
     const mask = formats[dateKind];
     if (validateDataFormat(dateKind, mask) !== null) return null;
-    const text = formatDateMask(date, mask);
+    const text = formatDateMask(date, mask, formats.locale);
     return text ? { text, kind: 'date' } : null;
   }
 
   if (isNumberType(type)) {
     const mask = formats.number;
     if (validateDataFormat('number', mask) !== null) return null;
-    const text = formatNumberMask(value, mask);
+    const text = formatNumberMask(value, mask, formats.locale);
     return text === null ? null : { text, kind: 'number' };
   }
 
