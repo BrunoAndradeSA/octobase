@@ -85,6 +85,29 @@ let passed = 0;
   passed++;
 }
 
+/* Regressão: no Monaco real getAction(id) devolve InternalEditorAction, que NÃO
+   tem dispose; o descarte deve usar o IDisposable retornado por addAction. */
+{
+  const disposed = [];
+  const fakeEditor = {
+    getAction() {
+      return { id: 'internal-action-sem-dispose' };
+    },
+    addAction(action) {
+      return { dispose: () => disposed.push(action.id) };
+    },
+  };
+  const dispose = installMonacoKeymap(
+    fakeMonaco,
+    fakeEditor,
+    { 'octobase.run': ['Ctrl+Enter'] },
+    { 'octobase.run': () => {} },
+  );
+  assert.doesNotThrow(() => dispose());
+  assert.deepStrictEqual(disposed, ['octobase.octobase.run']);
+  passed++;
+}
+
 /* Handler ausente ou bindings todos nulos não instalam action alguma. */
 {
   const added = [];

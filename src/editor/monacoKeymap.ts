@@ -67,7 +67,9 @@ export function installMonacoKeymap(
   keymap: Partial<Record<CommandId, readonly string[] | undefined>>,
   handlers: KeymapHandlers,
 ): () => void {
-  const installed: string[] = [];
+  /* `editor.getAction(id)` devolve InternalEditorAction, que não tem dispose;
+     o descarte correto é o IDisposable retornado por `addAction`. */
+  const disposables: Array<{ dispose(): void }> = [];
   for (const [commandId, handler] of Object.entries(handlers) as Array<
     [CommandId, (() => void) | undefined]
   >) {
@@ -77,16 +79,31 @@ export function installMonacoKeymap(
       .filter((binding): binding is number => binding != null);
     if (!bindings.length) continue;
     const id = `octobase.${commandId}`;
-    editor.getAction?.(id)?.dispose();
-    editor.addAction({
+    const disposable = editor.addAction({
       id,
       label: commandId,
       keybindings: bindings,
       run: () => handler(),
     });
-    installed.push(id);
+    if (disposable && typeof disposable.dispose === 'function') {
+      disposables.push(disposable);
+    } else {
+      /* Fallback para implementações/fakes em que addAction não devolve o
+         disposable: só descarta se o objeto realmente expuser dispose(). */
+      const action = editor.getAction?.(id);
+      if (action && typeof action.dispose === 'function') {
+        disposables.push(action);
+      }
+    }
   }
   return () => {
-    for (const id of installed) editor.getAction?.(id)?.dispose();
+    for (const disposable of disposables) {
+      try {
+        disposable.dispose();
+      } catch {
+        /* editor já descartado */
+      }
+    }
+    disposables.length = 0;
   };
 }
