@@ -566,14 +566,42 @@ function numericValue(value: unknown): number | null {
   return null;
 }
 
+/** Casas decimais necessárias para representar o valor sem preencher zeros. */
+function naturalDecimals(value: unknown, numeric: number): number {
+  const text = typeof value === 'string' && value.trim() ? value.trim() : String(numeric);
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  if (!match) return 0;
+  const fraction = (match[3] ?? '').replace(/0+$/, '');
+  const exponent = Number(match[4] ?? '0');
+  return Math.max(0, fraction.length - exponent);
+}
+
+/** Escala declarada do tipo numérico; `null` = casas do próprio valor. */
+function numberScaleForType(type?: string | null): number | null {
+  const value = normalizedType(type);
+  const decimal = /^(NUMBER|NUMERIC|DECIMAL)\b(?:\s*\(\s*([^)]+)\s*\))?/.exec(value);
+  if (decimal) {
+    if (!decimal[2]) return null;
+    const parts = decimal[2].split(',');
+    if (parts.length < 2) return 0;
+    const scale = Number(parts[1]);
+    return Number.isFinite(scale) ? Math.max(0, Math.trunc(scale)) : 0;
+  }
+  if (/^(INTEGER|INT|SMALLINT)\b/.test(value)) return 0;
+  return null;
+}
+
 /**
  * Aplica a máscara numérica. `null` significa "valor nativo" (TM9/TM/vazio).
  * Valor que não cabe na máscara também volta nativo, nunca `####`.
+ * `scale`: `undefined` usa as casas da máscara; `null` usa as casas do valor;
+ * número usa a escala fixa do campo (ex.: NUMBER(p,s)).
  */
 export function formatNumberMask(
   value: unknown,
   mask: string,
   locale: string = DEFAULT_DATA_LOCALE,
+  scale?: number | null,
 ): string | null {
   const trimmed = mask.trim();
   if (!trimmed || /^TM9?$/i.test(trimmed)) return null;
@@ -591,7 +619,15 @@ export function formatNumberMask(
   const decimalPattern = decimalIndex >= 0 ? pattern.slice(decimalIndex + 1) : '';
   const integerDigits = (integerPattern.match(/[90]/g) ?? []).length;
   const minIntegerDigits = (integerPattern.match(/0/g) ?? []).length;
-  const decimals = (decimalPattern.match(/[90]/g) ?? []).length;
+  const maskDecimals = (decimalPattern.match(/[90]/g) ?? []).length;
+  const decimals =
+    decimalIndex < 0
+      ? 0
+      : scale === undefined
+        ? maskDecimals
+        : scale === null
+          ? naturalDecimals(value, numeric)
+          : Math.max(0, Math.trunc(scale));
   const hasGroup = integerPattern.includes('G');
   const hasSign = upper.includes('S');
   const integerLimit = Math.max(1, integerDigits);
@@ -652,7 +688,7 @@ export function formatCellValue(
   if (isNumberType(type)) {
     const mask = formats.number;
     if (validateDataFormat('number', mask) !== null) return null;
-    const text = formatNumberMask(value, mask, formats.locale);
+    const text = formatNumberMask(value, mask, formats.locale, numberScaleForType(type));
     return text === null ? null : { text, kind: 'number' };
   }
 

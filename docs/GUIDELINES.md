@@ -46,7 +46,9 @@ motivo aqui.
   e `title`.
 - Datas, números e textos usam os formatos configurados em Preferências e a
   localidade selecionada; nomes de mês/dia, caixa e separadores decimal/milhar
-  seguem o `Intl` do locale.
+  seguem o `Intl` do locale. A máscara de NUMBER observa a escala do tipo
+  (`NUMBER(p,s)` usa `s` casas; sem precisão usa as casas do valor, sem
+  preencher zeros).
 
 ### 1.4 Edição de dados
 
@@ -470,3 +472,13 @@ motivo aqui.
   currency de NUMBER) e não há derivação automática de máscaras via `Intl`.
   Testes em `test:data-formats`, `test:preferences`, `test:formats-page-ui` e
   `test:grid-model`; o fallback `asDate` do grid também segue a localidade.
+- **2026-12-17 — Precisão de NUMBER nas máscaras:** (bug) o preset de
+  localidade `FM999G999G999G999G990D00` aplicava as duas casas da máscara a
+  qualquer NUMBER, então um campo `NUMBER` sem precisão com valor `1` aparecia
+  como `1,00`. `formatCellValue` passou a derivar a escala do tipo e passá-la a
+  `formatNumberMask`: `NUMBER(p,s)` usa `s` casas (escala 0 para `NUMBER(p)`),
+  `NUMBER` sem precisão e `FLOAT`/`BINARY_*` usam as casas do próprio valor
+  (`null` em `numberScaleForType`), e máscara sem `D` continua inteira. A
+  máscara segue definindo agrupamento, sinais, limites e a presença do
+  separador decimal; a prévia de Formatos de dados continua usando as casas da
+  máscara. Coberto em `test:data-formats` (célula e exportação, pt-BR/en-US).

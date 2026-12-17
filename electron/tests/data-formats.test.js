@@ -191,7 +191,58 @@ test('célula e exportação usam formats.locale', () => {
       c => (c === 'd' ? 'DATE' : 'NUMBER'),
       us,
     ),
-    [{ d: '11/15/2026 07:37:05 PM', n: '1,234.50' }],
+    [{ d: '11/15/2026 07:37:05 PM', n: '1,234.5' }],
+  );
+});
+
+test('precisão do campo NUMBER define as casas decimais', () => {
+  const pt = fmt.dataFormatsForLocale('pt-BR');
+  const us = fmt.dataFormatsForLocale('en-US');
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'NUMBER', pt), { text: '1', kind: 'number' });
+  assert.deepStrictEqual(fmt.formatCellValue(1.5, 'NUMBER', pt), { text: '1,5', kind: 'number' });
+  assert.deepStrictEqual(fmt.formatCellValue(1234.567, 'NUMBER', pt), {
+    text: '1.234,567',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'NUMBER', us), { text: '1', kind: 'number' });
+  assert.deepStrictEqual(fmt.formatCellValue(1.5, 'NUMBER', us), { text: '1.5', kind: 'number' });
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'NUMBER(10,2)', pt), {
+    text: '1,00',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1.5, 'NUMBER(10,2)', pt), {
+    text: '1,50',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'NUMBER(10,2)', us), {
+    text: '1.00',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'NUMBER(10)', pt), { text: '1', kind: 'number' });
+  assert.deepStrictEqual(fmt.formatCellValue(1.23456, 'NUMBER(10,4)', pt), {
+    text: '1,2346',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1, 'BINARY_DOUBLE', pt), {
+    text: '1',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(fmt.formatCellValue(1.25, 'BINARY_DOUBLE', pt), {
+    text: '1,25',
+    kind: 'number',
+  });
+  assert.deepStrictEqual(
+    fmt.formatCellValue(1.4, 'NUMBER(10,2)', { ...pt, number: 'FM999G999' }),
+    { text: '1', kind: 'number' },
+  );
+  assert.deepStrictEqual(
+    fmt.formatRowsForExport(
+      [{ n: 1, m: 1, p: 1 }],
+      ['n', 'm', 'p'],
+      c => ({ n: 'NUMBER', m: 'NUMBER(10,2)', p: 'BINARY_DOUBLE' })[c],
+      pt,
+    ),
+    [{ n: '1', m: '1,00', p: '1' }],
   );
 });
 

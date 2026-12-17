@@ -522,10 +522,14 @@ separadores decimal/milhar via `Intl` cacheado; ela vale para as máscaras, a pr
 exportação e o fallback de data do grid. DATE mostra hora por padrão (`DD-MON-RR HH24:MI:SS`)
 para não regredir o grid; os presets localizados usam data/hora da localidade, `X` antes de
 `FF6` (fração antes do meridiano), `TZR` no fuso e `G`/`D` no NUMBER
-(`FM999G999G999G999G990D00`). NUMBER começa em `TM9` (nativo) nos defaults canônicos.
-"Restaurar padrões do Oracle" repõe as máscaras canônicas com `locale: 'pt-BR'`. Não existe
-formato de moeda separado (o Oracle não separa currency de NUMBER). A gramática e as
-limitações (FF em ms, TZR local) estão em `docs/GUIDELINES.md`.
+(`FM999G999G999G999G990D00`). A formatação de NUMBER observa a precisão do campo:
+`NUMBER(p,s)` usa `s` casas decimais; `NUMBER` sem precisão (e `FLOAT`/`BINARY_*`) usa as
+casas do valor, sem preencher zeros (`1` → `1`, não `1,00`); máscara sem parte decimal
+permanece inteira. A máscara define agrupamento, sinais, limites e a presença do separador
+decimal; a prévia da página usa as casas da própria máscara. NUMBER começa em `TM9` (nativo)
+nos defaults canônicos. "Restaurar padrões do Oracle" repõe as máscaras canônicas com
+`locale: 'pt-BR'`. Não existe formato de moeda separado (o Oracle não separa currency de
+NUMBER). A gramática e as limitações (FF em ms, TZR local) estão em `docs/GUIDELINES.md`.
 
 ### Conexões ativas — instrumentation ledger
 
