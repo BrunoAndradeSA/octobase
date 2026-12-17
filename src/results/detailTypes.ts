@@ -2,7 +2,7 @@
    testado sem compilar o App inteiro. */
 
 /** Tipos com detalhe próprio; os demais continuam abrindo a fonte em all_source. */
-export type ObjectKind = 'TABLE' | 'VIEW' | 'SEQUENCE' | 'INDEX' | 'PACKAGE';
+export type ObjectKind = 'TABLE' | 'VIEW' | 'SEQUENCE' | 'INDEX' | 'PACKAGE' | 'JOB';
 
 export type DetailTab =
   | 'structure'

@@ -55,14 +55,20 @@ const PACKAGE_TABS: DetailTabDef[] = [
   { key: 'model', label: 'Modelo', Icon: IconDiagram },
 ];
 
+const JOB_TABS: DetailTabDef[] = [
+  { key: 'properties', label: 'Propriedades', Icon: IconHash },
+  { key: 'ddl', label: 'Script', Icon: IconCode },
+];
+
 const DETAIL_TAB_KEYS = new Set<DetailTab>(
-  [...TABLE_TABS, ...VIEW_TABS, ...PROPERTY_TABS, ...PACKAGE_TABS].map(t => t.key),
+  [...TABLE_TABS, ...VIEW_TABS, ...PROPERTY_TABS, ...PACKAGE_TABS, ...JOB_TABS].map(t => t.key),
 );
 
 export function detailTabs(kind: ObjectKind): DetailTabDef[] {
   if (kind === 'VIEW') return VIEW_TABS;
   if (kind === 'SEQUENCE' || kind === 'INDEX') return PROPERTY_TABS;
   if (kind === 'PACKAGE') return PACKAGE_TABS;
+  if (kind === 'JOB') return JOB_TABS;
   return TABLE_TABS;
 }
 
@@ -80,4 +86,5 @@ export const OBJECT_KIND_LABEL: Record<ObjectKind, string> = {
   SEQUENCE: 'Sequence',
   INDEX: 'Índice',
   PACKAGE: 'Package',
+  JOB: 'Job',
 };

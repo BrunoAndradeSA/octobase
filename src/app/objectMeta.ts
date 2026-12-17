@@ -76,6 +76,7 @@ export function explorerTotalForRawCounts(type: string, rawCounts: Record<string
 export function objectKindOf(type: string): ObjectKind | null {
   const t = normalizeType(type);
   if (t === 'PACKAGE' || t === 'PACKAGE BODY') return 'PACKAGE';
+  if (t === 'JOB' || t === 'SCHEDULER JOB') return 'JOB';
   if (t === 'TABLE' || t === 'VIEW' || t === 'SEQUENCE' || t === 'INDEX') return t;
   return null;
 }
@@ -148,6 +149,17 @@ export function objectDetailsStatus(kind: ObjectKind, owner: string, name: strin
     if (details.properties) {
       parts.push(`tabela afetada ${propertyOf(details, 'Tabela afetada') ?? '—'}`);
     }
+    if (details.ddl) parts.push(details.ddl.text ? 'script' : 'script vazio');
+    return {
+      tone: 'ok',
+      text: `${prefix}: ${parts.join(', ') || 'carregando'}${
+        details.ddl ? '' : ' — script sob demanda'
+      }.`,
+    };
+  }
+  if (kind === 'JOB') {
+    const parts: string[] = [];
+    if (details.properties) parts.push(`${details.properties.rows.length} propriedade(s)`);
     if (details.ddl) parts.push(details.ddl.text ? 'script' : 'script vazio');
     return {
       tone: 'ok',

@@ -57,7 +57,14 @@ export type OracleClientStatus =
     };
 export type Busy = null | 'run' | 'objects' | 'source' | 'detail';
 export type Session = { user: string; db: string } | null;
-export type ObjectRow = ObjectRef & { invalid: boolean; lastDdl: string | null };
+/* Estado do job na categoria Jobs: scheduler (DBMS_SCHEDULER) ou legado
+   (DBMS_JOB); enabled = TRUE/N; running = state RUNNING / this_date preenchido. */
+export type JobInfo = {
+  kind: 'scheduler' | 'legacy';
+  enabled: boolean;
+  running: boolean;
+};
+export type ObjectRow = ObjectRef & { invalid: boolean; lastDdl: string | null; job?: JobInfo };
 /* Objeto cuja fonte pode ser aberta no Program Window. */
 export type SourceRef = ObjectRef;
 export type SourceEditTarget = {

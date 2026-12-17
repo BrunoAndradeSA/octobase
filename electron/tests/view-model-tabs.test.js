@@ -23,6 +23,12 @@ assert.deepStrictEqual(
   detailTabs('PACKAGE').map(tab => tab.key),
   ['spec', 'body', 'model'],
   );
+assert.deepStrictEqual(
+  detailTabs('JOB').map(tab => tab.key),
+  ['properties', 'ddl'],
+);
+assert.strictEqual(firstDetailTab('JOB'), 'properties');
+assert.strictEqual(isDetailTab('properties'), true);
 
 console.log('view-model-tabs: ok');
 

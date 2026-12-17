@@ -22,6 +22,12 @@ const {
   canonicalTypeCounts,
 } = require('../../.tmp/objectmeta/src/explorer/canonical.js');
 const { isCompilableSourceType } = require('../../.tmp/objectmeta/src/editor/sourceType.js');
+const {
+  OBJECT_TYPES,
+  TYPE_GROUP_LABEL,
+  objectTypeMeta,
+} = require('../../.tmp/objectmeta/src/explorer/objectTypes.js');
+const { toObjectRow } = require('../../.tmp/objectmeta/src/app/helpers.js');
 
 let passed = 0;
 
@@ -182,6 +188,62 @@ let passed = 0;
   assert.strictEqual(explorerTotalForRawCounts('%', raw), 7);
   assert.strictEqual(explorerTotalForRawCounts('TABLE', raw), 2);
   assert.strictEqual(explorerTotalForRawCounts('PACKAGE', raw), 2);
+  passed++;
+}
+
+/* Categoria Jobs: grupo próprio no fim, absorvendo o antigo SCHEDULER JOB. */
+{
+  assert.strictEqual(TYPE_GROUP_LABEL.jobs, 'Jobs');
+  const meta = objectTypeMeta('JOB');
+  assert.strictEqual(meta.label, 'Jobs');
+  assert.strictEqual(meta.group, 'jobs');
+  assert.strictEqual(meta.key, 'JOB');
+  assert.strictEqual(OBJECT_TYPES.filter(t => t.key === 'JOB').length, 1);
+  assert.strictEqual(OBJECT_TYPES.some(t => t.key === 'SCHEDULER JOB'), false);
+  assert.strictEqual(OBJECT_TYPES[OBJECT_TYPES.length - 1].key, 'JOB');
+  assert.strictEqual(objectTypeMeta('SCHEDULER JOB').key, 'JOB');
+  assert.strictEqual(explorerGroupKey('SCHEDULER JOB'), 'JOB');
+  passed++;
+}
+
+/* Job abre detalhe próprio (propriedades + script) e tem status descritivo. */
+{
+  assert.strictEqual(objectKindOf('JOB'), 'JOB');
+  assert.strictEqual(objectKindOf('SCHEDULER JOB'), 'JOB');
+  const loaded = objectDetailsStatus('JOB', 'APP', 'J1', {
+    properties: { rows: [{ Propriedade: 'A' }, { Propriedade: 'B' }] },
+    ddl: { text: 'BEGIN NULL; END;' },
+  });
+  assert.strictEqual(loaded.tone, 'ok');
+  assert.ok(loaded.text.includes('2 propriedade(s)'));
+  assert.ok(loaded.text.includes('script'));
+  const pending = objectDetailsStatus('JOB', 'APP', 'J1', {
+    properties: { rows: [] },
+  });
+  assert.ok(pending.text.includes('script sob demanda'));
+  passed++;
+}
+
+/* Linha de job vinda do IPC vira ObjectRow com job booleano e kind. */
+{
+  const sched = toObjectRow(
+    { owner: 'APP', name: 'J1', type: 'JOB', enabled: true, running: true, kind: 'scheduler' },
+    '%',
+  );
+  assert.deepStrictEqual(sched, {
+    owner: 'APP',
+    name: 'J1',
+    type: 'JOB',
+    invalid: false,
+    lastDdl: null,
+    job: { kind: 'scheduler', enabled: true, running: true },
+  });
+  const legacy = toObjectRow(
+    { owner: 'APP', name: '42', type: 'JOB', enabled: false, running: false, kind: 'legacy' },
+    '%',
+  );
+  assert.deepStrictEqual(legacy.job, { kind: 'legacy', enabled: false, running: false });
+  assert.strictEqual(legacy.name, '42');
   passed++;
 }
 

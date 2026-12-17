@@ -19,12 +19,13 @@ import {
   IconTag,
 } from '../ui/icons';
 
-export type ObjectTypeGroup = 'estrutura' | 'plsql' | 'outros';
+export type ObjectTypeGroup = 'estrutura' | 'plsql' | 'outros' | 'jobs';
 
 export const TYPE_GROUP_LABEL: Record<ObjectTypeGroup, string> = {
   estrutura: 'Estrutura',
   plsql: 'PL/SQL',
   outros: 'Outros',
+  jobs: 'Jobs',
 };
 
 export type ObjectTypeMeta = {
@@ -55,8 +56,17 @@ const TYPE_ORDER = [
   'INDEX',
   'LOB',
   'JOB',
-  'SCHEDULER JOB',
 ];
+
+/* Categoria sintética Jobs (scheduler + legados): única listagem de jobs no
+   Explorer, no fim da árvore. */
+const JOB_TYPE: ObjectTypeMeta = {
+  key: 'JOB',
+  label: 'Jobs',
+  Icon: IconBolt,
+  color: 'var(--conn-none)',
+  group: 'jobs',
+};
 
 export const OBJECT_TYPES: ObjectTypeMeta[] = [
   { key: 'TABLE', label: 'Tabela', Icon: IconTable, color: 'var(--conn-blue)', group: 'estrutura' },
@@ -72,8 +82,7 @@ export const OBJECT_TYPES: ObjectTypeMeta[] = [
   { key: 'SEQUENCE', label: 'Sequence', Icon: IconHash, color: 'var(--conn-none)', group: 'outros' },
   { key: 'INDEX', label: 'Índice', Icon: IconSort, color: 'var(--conn-none)', group: 'outros' },
   { key: 'LOB', label: 'LOB', Icon: IconLayers, color: 'var(--conn-none)', group: 'outros' },
-  { key: 'JOB', label: 'Job', Icon: IconBolt, color: 'var(--conn-none)', group: 'outros' },
-  { key: 'SCHEDULER JOB', label: 'Job do scheduler', Icon: IconBolt, color: 'var(--conn-none)', group: 'outros' },
+  JOB_TYPE,
 ];
 
 /* O tipo existe no dicionário, mas é absorvido por PACKAGE na listagem.
@@ -86,7 +95,12 @@ const PACKAGE_BODY_TYPE: ObjectTypeMeta = {
   group: 'plsql',
 };
 
-const BY_KEY = new Map([...OBJECT_TYPES, PACKAGE_BODY_TYPE].map(t => [t.key, t]));
+const BY_KEY = new Map<string, ObjectTypeMeta>([
+  ...OBJECT_TYPES.map(t => [t.key, t] as const),
+  [PACKAGE_BODY_TYPE.key, PACKAGE_BODY_TYPE] as const,
+  /* O tipo antigo do dicionário é absorvido pela categoria Jobs. */
+  ['SCHEDULER JOB', JOB_TYPE] as const,
+]);
 
 /** Tipos que não estão no catálogo caem aqui (ícone neutro, sem cor de destaque). */
 export const FALLBACK_TYPE: ObjectTypeMeta = {

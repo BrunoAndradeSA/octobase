@@ -119,6 +119,24 @@ export function toObjectRow(raw: any, fallbackOwner: string): ObjectRow {
       lastDdl: when ? formatWhen(when) : null,
     };
   }
+  const rawType = String(pick(raw, ['OBJECT_TYPE', 'object_type', 'type']) ?? '');
+  if (rawType.toUpperCase() === 'JOB') {
+    const kindRaw = String(pick(raw, ['kind', 'KIND']) ?? '').toLowerCase();
+    const enabledRaw = pick(raw, ['enabled', 'ENABLED']);
+    const runningRaw = pick(raw, ['running', 'RUNNING']);
+    return {
+      owner: String(pick(raw, ['OWNER', 'owner']) ?? fallbackOwner ?? '').toUpperCase(),
+      name: String(pick(raw, ['NAME', 'name', 'OBJECT_NAME', 'object_name']) ?? ''),
+      type: 'JOB',
+      invalid: false,
+      lastDdl: null,
+      job: {
+        kind: kindRaw === 'legacy' ? 'legacy' : 'scheduler',
+        enabled: enabledRaw === true || String(enabledRaw ?? '').toUpperCase() === 'TRUE',
+        running: runningRaw === true || String(runningRaw ?? '').toUpperCase() === 'TRUE',
+      },
+    };
+  }
   const status = String(pick(raw, ['STATUS', 'status']) ?? '').toUpperCase();
   const lastDdl = pick(raw, ['LAST_DDL_TIME', 'last_ddl_time', 'CREATED', 'created']);
   const when = lastDdl === undefined ? null : String(lastDdl);
