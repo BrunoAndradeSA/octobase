@@ -24,5 +24,14 @@ assert.strictEqual(
   buildCompileDdl('TRIGGER', 'HR', 'TRG'),
   'alter trigger "HR"."TRG" compile',
 );
+assert.strictEqual(
+  buildCompileDdl('VIEW', 'HR', 'V_EMP'),
+  'alter view "HR"."V_EMP" compile',
+);
+assert.strictEqual(
+  buildCompileDdl('MATERIALIZED VIEW', 'HR', 'MV_EMP'),
+  'alter materialized view "HR"."MV_EMP" compile',
+);
 assert.throws(() => buildCompileDdl('TABLE', 'HR', 'T'), /não compilável/i);
+assert.throws(() => buildCompileDdl('SYNONYM', 'HR', 'S'), /não compilável/i);
 console.log('compile-ddl: ok');

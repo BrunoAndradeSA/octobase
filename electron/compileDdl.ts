@@ -9,6 +9,11 @@ const KIND: Record<string, { keyword: string; body?: boolean }> = {
   TRIGGER: { keyword: 'trigger' },
   TYPE: { keyword: 'type' },
   'TYPE BODY': { keyword: 'type', body: true },
+  /* Objetos inválidos (decisão local §2.6): VIEW/MVIEW recompilam com
+     ALTER ... COMPILE pelo próprio dicionário. O Explorer continua sem
+     oferecer compilação de views (COMPILABLE_SOURCE_TYPES não muda). */
+  VIEW: { keyword: 'view' },
+  'MATERIALIZED VIEW': { keyword: 'materialized view' },
 };
 
 function quoteIdent(value: unknown): string {

@@ -144,6 +144,33 @@ motivo aqui.
 - Diagramas (DER, joins de views e chamadas PL/SQL) usam metadados read-only e
   mantêm navegação/histórico próprios.
 
+### 2.6 Objetos inválidos
+
+- O modal da SQL Window lista `USER_OBJECTS` com `STATUS = 'INVALID'` na sessão
+  da aba (SELECT não commita) — sempre o schema do usuário conectado, mesmo
+  após `ALTER SESSION SET CURRENT_SCHEMA`. Disponível para todos os tipos de
+  conexão (normal, SYSDBA ou SYSOPER).
+- Cada item exibe o ícone do tipo (mesmo catálogo do Explorer), nome, tipo,
+  `LAST_DDL_TIME` e o primeiro erro de `USER_ERRORS` (linha + texto). O rótulo
+  é "última compilação": o Oracle não atualiza a data quando o objeto só é
+  invalidado por dependência. Views, sinônimos e MViews podem não ter linha em
+  `USER_ERRORS` e mostram um aviso neutro.
+- "Compilado por" é **best-effort**: o dicionário padrão não guarda o OSUSER de
+  quem compilou. A consulta a `DBA_AUDIT_TRAIL` (último `ALTER`/`CREATE`
+  bem-sucedido do owner, restrito aos nomes inválidos) só roda quando o usuário
+  tem acesso; sem auditoria ou sem permissão a linha mostra apenas a data.
+- "Compilar todos" e a compilação individual rodam em **sessão transitória**
+  própria (nunca a transação da aba), com prompt de senha quando não há senha
+  salva. A compilação usa `ALTER <tipo> ... COMPILE` por objeto — em até 3
+  passadas, reconsultando os inválidos a cada passada — em vez de
+  `DBMS_UTILITY.COMPILE_SCHEMA` (o Oracle bloqueia no schema SYS com
+  ORA-20001). Tipos compiláveis: PACKAGE, PACKAGE BODY, PROCEDURE, FUNCTION,
+  TRIGGER, TYPE, TYPE BODY, VIEW e MATERIALIZED VIEW; SYNONYM é listado, mas
+  não tem ação de compilar.
+- Não há auto-refresh: a lista atualiza ao abrir, no botão Atualizar e após
+  qualquer compilação. Clicar em um item fecha o modal e abre o objeto pelo
+  fluxo do Explorer (Program Window para PL/SQL; detalhe/fonte para os demais).
+
 ## 3. UI e design
 
 - O design system, tipografia, cores, componentes e movimento estão em
@@ -542,3 +569,14 @@ motivo aqui.
   linha do cabeçalho; `Executar` mantém o rótulo (e2e/smoke continuam achando pelo
   texto), e `scripts/g3-ui-smoke.cjs` passou a localizar botões também por
   `aria-label`/`title`.
+- **2026-12-17 — Objetos inválidos:** novo botão na toolbar da SQL Window, para
+  todos os tipos de conexão, abre um modal com os objetos inválidos do schema do
+  usuário (`USER_OBJECTS`) com ícone/tipo, nome, última compilação
+  (`LAST_DDL_TIME`), OSUSER best-effort via `DBA_AUDIT_TRAIL` (o dicionário não
+  guarda quem compilou) e o primeiro erro de `USER_ERRORS`. Compilar individual
+  e "Compilar todos" rodam em sessão transitória com `ALTER ... COMPILE` por
+  objeto em até 3 passadas — incluindo VIEW/MATERIALIZED VIEW; o
+  `DBMS_UTILITY.COMPILE_SCHEMA` falha no schema SYS (ORA-20001). Refresh é
+  manual e clicar no item abre o objeto pelo fluxo do Explorer. Cobertura em
+  `test:invalid-objects`, `test:compile-ddl` e, nas tasks seguintes,
+  `test:ipc-schema`/`test:invalid-core`/`test:invalid-objects-ui`.

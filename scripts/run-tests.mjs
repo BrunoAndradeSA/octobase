@@ -77,6 +77,7 @@ const scripts = [
   'test:statement-outcome',
   'test:statement-feedback',
   'test:compile-ddl',
+  'test:invalid-objects',
   'test:sql-commit',
   'test:program-source',
   'test:render-metrics',

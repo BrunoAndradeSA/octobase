@@ -93,6 +93,7 @@
     "test:statement-outcome": "tsc electron/statement-outcome.ts --outDir .tmp/outcome --module commonjs --target es2020 --strict && node electron/tests/statement-outcome.test.js",
     "test:statement-feedback": "tsc src/services/statementFeedback.ts --outDir .tmp/statementfeedback --rootDir src --module commonjs --target es2020 --strict && node electron/tests/statement-feedback.test.js",
     "test:compile-ddl": "tsc electron/compileDdl.ts --outDir .tmp/compileddl --module commonjs --target es2020 --strict && node electron/tests/compile-ddl.test.js",
+    "test:invalid-objects": "tsc electron/invalidObjects.ts electron/compileDdl.ts electron/invalidTypes.ts electron/sessionErrors.ts electron/oracledb.d.ts --outDir .tmp/invalidobjects --rootDir electron --module commonjs --target es2020 --strict --esModuleInterop --skipLibCheck && node electron/tests/invalid-objects.test.js",
     "test:sql-commit": "tsc src/editor/sqlCommit.ts --outDir .tmp/sqlcommit --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-commit.test.js",
     "test:program-source": "tsc src/editor/programSource.ts --outDir .tmp/programsource --rootDir src --module commonjs --target es2020 --strict && node electron/tests/program-source.test.js",
     "test:render-metrics": "tsc src/debug/renderMetrics.ts --outDir .tmp/rendermetrics --rootDir src --module commonjs --target es2020 --strict && node electron/tests/render-metrics.test.js",
