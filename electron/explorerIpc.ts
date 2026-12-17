@@ -19,6 +19,7 @@ import {
   explorerTotalForType,
   normalizeExplorerType,
 } from './explorerObjects';
+import { JOB_GROUP_KEY, buildExplorerJobsQuery, mapJobRow } from './explorerJobs';
 import { sanitizeCell } from './rowSanitize';
 
 handleIpc(
@@ -57,10 +58,21 @@ handleIpc(
       limit,
     ]);
     const counts = await readExplorerCounts(session, owner, name, countsKey);
+    const jobsRequested = normalizeExplorerType(type) === JOB_GROUP_KEY;
 
     const page = await loadExplorerRows(rowsKey, () =>
       /* Page/search usam a sessão de metadados (fallback: sessão da aba). */
       runExplorerQuery(session, false, async conn => {
+        if (jobsRequested) {
+          /* Categoria Jobs: lista única scheduler + legados, em vez de *_OBJECTS. */
+          const query = buildExplorerJobsQuery({ name, limit });
+          const r = await conn.execute(query.sql, query.binds, {
+            outFormat: oracledb.OUT_FORMAT_OBJECT,
+            fetchArraySize: limit,
+          });
+          const rows = ((r.rows as any[]) ?? []).map(mapJobRow);
+          return { rows: rows as unknown as ExplorerRow[] };
+        }
         const query = buildExplorerObjectsQuery({ owner, type, name, userObjects: false, limit });
         const r = await conn.execute(query.sql, query.binds, {
           outFormat: oracledb.OUT_FORMAT_ARRAY,
@@ -151,31 +163,43 @@ handleIpc(
     ]);
     const counts = await readExplorerCounts(session, owner, name, countsKey);
 
+    const wantsJobs = types.includes(JOB_GROUP_KEY);
+    const dictionaryTypes = types.filter(type => type !== JOB_GROUP_KEY);
     const page = await loadExplorerRows(rowsKey, () =>
       runExplorerQuery(session, false, async conn => {
-        const query = buildExplorerGroupBatchQuery({
-          owner,
-          types,
-          name,
-          userObjects: false,
-          limit,
-        });
-        const fetchSize = Math.max(128, Math.min(10000, types.length * limit));
-        const r = await conn.execute(query.sql, query.binds, {
-          outFormat: oracledb.OUT_FORMAT_ARRAY,
-          fetchArraySize: fetchSize,
-        });
-        const rows = ((r.rows as any[]) ?? []).map(
-          row =>
-            [
+        const rows: any[] = [];
+        if (dictionaryTypes.length) {
+          const query = buildExplorerGroupBatchQuery({
+            owner,
+            types: dictionaryTypes,
+            name,
+            userObjects: false,
+            limit,
+          });
+          const fetchSize = Math.max(128, Math.min(10000, dictionaryTypes.length * limit));
+          const r = await conn.execute(query.sql, query.binds, {
+            outFormat: oracledb.OUT_FORMAT_ARRAY,
+            fetchArraySize: fetchSize,
+          });
+          for (const row of (r.rows as any[]) ?? []) {
+            rows.push([
               String(row?.[0] ?? ''),
               String(row?.[1] ?? ''),
               String(row?.[2] ?? ''),
               String(row?.[3] ?? ''),
               sanitizeCell(row?.[4]) as string | null,
-            ] as ExplorerRow,
-        );
-        return { rows };
+            ] as ExplorerRow);
+          }
+        }
+        if (wantsJobs) {
+          const query = buildExplorerJobsQuery({ name, limit });
+          const r = await conn.execute(query.sql, query.binds, {
+            outFormat: oracledb.OUT_FORMAT_OBJECT,
+            fetchArraySize: limit,
+          });
+          for (const row of (r.rows as any[]) ?? []) rows.push(mapJobRow(row));
+        }
+        return { rows: rows as unknown as ExplorerRow[] };
       }),
     );
 

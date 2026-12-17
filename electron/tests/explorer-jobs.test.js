@@ -7,6 +7,7 @@ const {
   JOB_GROUP_KEY,
   buildExplorerJobsCountQuery,
   buildExplorerJobsQuery,
+  mapJobRow,
 } = require('../../.tmp/explorerjobs/explorerJobs.js');
 const {
   buildExplorerGroupBatchQuery,
@@ -99,6 +100,41 @@ let passed = 0;
   assert.match(counts.sql, /object_type not in \('JOB',\s*'SCHEDULER JOB'\)/);
   const batch = buildExplorerGroupBatchQuery({ owner: 'APP', types: ['TABLE'], userObjects: false });
   assert.match(batch.sql, /object_type not in \('JOB',\s*'SCHEDULER JOB'\)/);
+  passed++;
+}
+
+/* Linha crua do banco -> linha do Explorer (booleanos + kind). */
+{
+  const sched = mapJobRow({
+    OWNER: 'app',
+    NAME: 'J1',
+    ENABLED: 'TRUE',
+    STATE: 'RUNNING',
+    JOB_KIND: 'scheduler',
+  });
+  assert.deepStrictEqual(sched, {
+    owner: 'APP',
+    name: 'J1',
+    type: 'JOB',
+    enabled: true,
+    running: true,
+    kind: 'scheduler',
+  });
+  const legacy = mapJobRow({
+    OWNER: 'APP',
+    NAME: '10',
+    ENABLED: 'FALSE',
+    STATE: null,
+    JOB_KIND: 'legacy',
+  });
+  assert.deepStrictEqual(legacy, {
+    owner: 'APP',
+    name: '10',
+    type: 'JOB',
+    enabled: false,
+    running: false,
+    kind: 'legacy',
+  });
   passed++;
 }
 

@@ -16,6 +16,29 @@ export type ExplorerJobsQuery = {
 
 export const JOB_GROUP_KEY = 'JOB';
 
+export type ExplorerJobRow = {
+  owner: string;
+  name: string;
+  type: 'JOB';
+  enabled: boolean;
+  running: boolean;
+  kind: 'scheduler' | 'legacy';
+};
+
+/** Linha crua do banco (OUT_FORMAT_OBJECT) -> linha do Explorer. */
+export function mapJobRow(row: any): ExplorerJobRow {
+  const kind =
+    String(row?.JOB_KIND ?? '').trim().toLowerCase() === 'legacy' ? 'legacy' : 'scheduler';
+  return {
+    owner: String(row?.OWNER ?? '').trim().toUpperCase(),
+    name: String(row?.NAME ?? ''),
+    type: 'JOB',
+    enabled: String(row?.ENABLED ?? '').trim().toUpperCase() === 'TRUE',
+    running: String(row?.STATE ?? '').trim().toUpperCase() === 'RUNNING',
+    kind,
+  };
+}
+
 /* Nome de job Oracle tem no máximo 128 bytes; 1000 chars é folga para
    substrings e evita um bind VARCHAR2 acima do limite do SQL. */
 function nameFilter(name: unknown): string {

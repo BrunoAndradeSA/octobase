@@ -3,6 +3,7 @@
 import oracledb from 'oracledb';
 import * as connStore from './connections-store';
 import { buildExplorerObjectCountsQuery } from './explorerObjects';
+import { JOB_GROUP_KEY, buildExplorerJobsCountQuery } from './explorerJobs';
 import { openDebugConnection } from './connectionRuntime';
 import {
   connectionFingerprint,
@@ -366,6 +367,15 @@ export function readExplorerCounts(
         const objectType = String(row?.[0] ?? '');
         if (objectType) out[objectType] = Number(row?.[1] ?? 0) || 0;
       }
+      /* Categoria sintética Jobs: scheduler + legados, com o mesmo filtro de
+         nome do recorte (o count de *_OBJECTS já exclui JOB/SCHEDULER JOB). */
+      const jobsQuery = buildExplorerJobsCountQuery({ name });
+      const jobsResult = await conn.execute(jobsQuery.sql, jobsQuery.binds, {
+        outFormat: oracledb.OUT_FORMAT_ARRAY,
+        fetchArraySize: 1,
+      });
+      const jobsTotal = Number((jobsResult.rows as any[])?.[0]?.[0] ?? 0) || 0;
+      out[JOB_GROUP_KEY] = jobsTotal;
       return out;
     }),
   );
