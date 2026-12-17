@@ -51,6 +51,7 @@ export interface DebugDeps
   programCursorLineRef: Ref<number>;
   debugStartSeqRef: Ref<Record<string, number>>;
   debugOpSeqRef: Ref<Record<string, number>>;
+  debugParamsSeqRef: Ref<Record<string, number>>;
   debugDependencyWarningRef: Ref<Record<string, string>>;
   debugPrecompileRef: Ref<Record<string, Promise<boolean> | undefined>>;
   debugDepsCacheRef: Ref<Record<string, { key: string; at: number }>>;
@@ -73,6 +74,7 @@ export function createDebugController(deps: DebugDeps) {
     programCursorLineRef,
     debugStartSeqRef,
     debugOpSeqRef,
+    debugParamsSeqRef,
     debugDependencyWarningRef,
     debugPrecompileRef,
     debugDepsCacheRef,
@@ -354,11 +356,29 @@ export function createDebugController(deps: DebugDeps) {
   /** Carrega os parâmetros do alvo e abre o diálogo de Start (FR-3/FR-4).
       Para PACKAGE o diálogo também escolhe o subprograma/overload (P10): o
       usuário pode iniciar o debug sem procurar o nome na sidebar. */
+  function nextDebugParamsToken(tabId: string): number {
+    const token = (debugParamsSeqRef.current[tabId] ?? 0) + 1;
+    debugParamsSeqRef.current[tabId] = token;
+    return token;
+  }
+
+  function isCurrentDebugParamsToken(tabId: string, token: number): boolean {
+    return debugParamsSeqRef.current[tabId] === token;
+  }
+
+  function closeDebugDialog(): void {
+    const tabId = debugDialog?.tabId;
+    if (tabId) nextDebugParamsToken(tabId);
+    setDebugDialog(null);
+  }
+
   async function openDebugParams(tabId: string) {
+    const token = nextDebugParamsToken(tabId);
     /* Espera a pré-compilação silenciosa do entry: o diálogo precisa listar os
        subprogramas/parâmetros do objeto já compilado com debug info. */
     const pending = debugPrecompileRef.current[tabId];
     if (pending) await pending.catch(() => false);
+    if (!isCurrentDebugParamsToken(tabId, token)) return;
     const tab = tabsRef.current.find(item => item.id === tabId);
     if (!tab?.program || !tab.debug) return;
     const type = debugEntryType(tab.program.type) ?? tab.program.type;
@@ -409,6 +429,7 @@ export function createDebugController(deps: DebugDeps) {
             }),
             30000,
           );
+          if (!isCurrentDebugParamsToken(tabId, token)) return;
           if (listRes.ok === false) {
             listError = listRes.message;
           } else if (listRes.kind !== 'subprograms') {
@@ -417,8 +438,10 @@ export function createDebugController(deps: DebugDeps) {
             subprograms = listRes.subprograms ?? [];
           }
         } catch (e: any) {
+          if (!isCurrentDebugParamsToken(tabId, token)) return;
           listError = ipcMessage(e);
         }
+        if (!isCurrentDebugParamsToken(tabId, token)) return;
 
         const sameName = (a: string | null | undefined, b: string | null | undefined) =>
           Boolean(a && b && String(a).toUpperCase() === String(b).toUpperCase());
@@ -533,6 +556,7 @@ export function createDebugController(deps: DebugDeps) {
           }),
           30000,
         );
+        if (!isCurrentDebugParamsToken(tabId, token)) return;
         if (res.ok === false) {
           setDebugDialog(null);
           failFor(tabId, 'Falha ao carregar parâmetros do debug', new Error(res.message));
@@ -577,6 +601,7 @@ export function createDebugController(deps: DebugDeps) {
         }),
         30000,
       );
+      if (!isCurrentDebugParamsToken(tabId, token)) return;
       if (res.ok === false) {
         setDebugDialog(null);
         failFor(tabId, 'Falha ao carregar parâmetros do debug', new Error(res.message));
@@ -604,6 +629,7 @@ export function createDebugController(deps: DebugDeps) {
         error: null,
       });
     } catch (e: any) {
+      if (!isCurrentDebugParamsToken(tabId, token)) return;
       setDebugDialog(null);
       failFor(tabId, 'Falha ao carregar parâmetros do debug', e);
     }
@@ -619,6 +645,7 @@ export function createDebugController(deps: DebugDeps) {
     if (!dialog) return;
     const tab = tabsRef.current.find(item => item.id === dialog.tabId);
     if (!tab?.debug) return;
+    const token = nextDebugParamsToken(dialog.tabId);
     patchTab(dialog.tabId, current =>
       current.debug ? { debug: { ...current.debug, subprogram, overload } } : {},
     );
@@ -638,6 +665,7 @@ export function createDebugController(deps: DebugDeps) {
         }),
         30000,
       );
+      if (!isCurrentDebugParamsToken(dialog.tabId, token)) return;
       if (res.ok === false) {
         setDebugDialog(current =>
           current ? { ...current, loading: false, error: res.message } : current,
@@ -677,6 +705,7 @@ export function createDebugController(deps: DebugDeps) {
           : {},
       );
     } catch (e: any) {
+      if (!isCurrentDebugParamsToken(dialog.tabId, token)) return;
       setDebugDialog(current =>
         current ? { ...current, loading: false, error: ipcMessage(e) } : current,
       );
@@ -1384,7 +1413,7 @@ export function createDebugController(deps: DebugDeps) {
           }
         : {},
     );
-    setDebugDialog(null);
+    closeDebugDialog();
     void runDebugStart(request, values);
   }
 
@@ -1727,6 +1756,7 @@ export function createDebugController(deps: DebugDeps) {
     navigateDebugFrame,
     reloadDebugDialogOverload,
     reloadDebugDialogSubprogram,
+    closeDebugDialog,
     precompileDebugAtEntry,
     handleDebugFatal,
     runDebugStart,

@@ -1078,37 +1078,46 @@
   stroke-width: 1.5;
 }
 
+/* Cada tipo de join tem traço próprio além da cor (DESIGN §2: cor nunca é o
+   único indicador). INNER sólida; LEFT tracejada longa; RIGHT curta; FULL
+   dupla; CROSS pontilhada curta; WHERE espaçada; NATURAL/USING intercaladas. */
 .der-edge--join.der-edge--inner .der-edge__line {
   stroke: var(--accent-line);
 }
 
 .der-edge--join.der-edge--left .der-edge__line {
   stroke: var(--conn-ambar);
-  stroke-dasharray: 6 3;
+  stroke-dasharray: 7 4;
 }
 
 .der-edge--join.der-edge--right .der-edge__line {
   stroke: var(--conn-esmeralda);
+  stroke-dasharray: 3 3;
 }
 
 .der-edge--join.der-edge--full .der-edge__line {
   stroke: var(--conn-rosa);
-  stroke-dasharray: 6 3;
+  stroke-dasharray: 8 3 2 3;
 }
 
 .der-edge--join.der-edge--cross .der-edge__line {
   stroke: var(--conn-vermelho);
-  stroke-dasharray: 2 3;
+  stroke-dasharray: 1 4;
 }
 
 .der-edge--join.der-edge--where .der-edge__line {
   stroke: var(--text-muted);
-  stroke-dasharray: 2 3;
+  stroke-dasharray: 2 5;
 }
 
-.der-edge--join.der-edge--natural .der-edge__line,
+.der-edge--join.der-edge--natural .der-edge__line {
+  stroke: var(--conn-cyan);
+  stroke-dasharray: 4 2 1 2;
+}
+
 .der-edge--join.der-edge--using .der-edge__line {
   stroke: var(--conn-cyan);
+  stroke-dasharray: 5 2;
 }
 
 .der-edge__label {
@@ -1204,6 +1213,12 @@
 .join-legend__chip--where {
   border-color: var(--border-soft);
   color: var(--text-muted);
+}
+
+.join-legend__chip--natural,
+.join-legend__chip--using {
+  border-color: color-mix(in srgb, var(--conn-cyan) 60%, transparent);
+  color: var(--conn-cyan);
 }
 
 .join-panel__canvas {

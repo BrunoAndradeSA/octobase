@@ -30,6 +30,20 @@ const FOCUSABLE = [
  *  volta ao fechar — `aria-modal` vale também para teclado. */
 export function Modal({ title, onClose, children, footer, small, className, describedBy, onBodyKeyDown }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  /* Captura o foco ANTES do autoFocus dos campos do formulário: quando o
+     efeito passivo roda, o activeElement já seria o input interno do modal. */
+  const focusReturnRef = useRef<{ captured: boolean; previous: HTMLElement | null }>({
+    captured: false,
+    previous: null,
+  });
+  if (!focusReturnRef.current.captured) {
+    focusReturnRef.current.captured = true;
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    focusReturnRef.current.previous =
+      active && typeof (active as any).focus === 'function'
+        ? (active as HTMLElement)
+        : null;
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -49,14 +63,8 @@ export function Modal({ title, onClose, children, footer, small, className, desc
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
+    const previous = focusReturnRef.current.previous;
     const releaseOverlay = pushOverlay(panel.closest('.overlay'));
-    const active = document.activeElement;
-    /* Cards e o ícone de link do SVG são SVGElement, não HTMLElement; ambos
-       têm focus(). Guardar qualquer elemento focável preserva o retorno de foco
-       do popup do Modelo. */
-    const previous = active && typeof (active as any).focus === 'function'
-      ? active
-      : null;
     /* Deixa o autoFocus de formulários (conexão, senha) agir antes. */
     const timer = window.setTimeout(() => {
       if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
@@ -64,8 +72,8 @@ export function Modal({ title, onClose, children, footer, small, className, desc
     return () => {
       window.clearTimeout(timer);
       releaseOverlay();
-      if (previous && !panel.contains(previous)) {
-        (previous as HTMLElement).focus({ preventScroll: true });
+      if (previous && !panel.contains(previous) && previous.isConnected) {
+        previous.focus({ preventScroll: true });
       }
     };
   }, []);

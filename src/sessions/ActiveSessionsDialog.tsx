@@ -8,7 +8,7 @@
    pulso ao vivo, números em mono, spine de situação na primeira coluna e hairlines
    no lugar de cards. */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ConfirmDialog } from '../connections/ConfirmDialog';
 import { Modal } from '../connections/Modal';
@@ -78,6 +78,33 @@ const SORT_COLUMNS: Array<{
 ];
 
 const REFRESH_MS = 5000;
+const SESSION_ROW_HEIGHT = 46;
+const SESSION_ROW_OVERSCAN = 8;
+const SESSION_VIRTUALIZE_AFTER = 80;
+
+function sessionWindow(
+  total: number,
+  scrollTop: number,
+  viewportHeight: number,
+  rowHeight: number,
+): { start: number; end: number; topPad: number; bottomPad: number } {
+  const rows = Math.max(0, total);
+  if (rows <= SESSION_VIRTUALIZE_AFTER) {
+    return { start: 0, end: rows, topPad: 0, bottomPad: 0 };
+  }
+  const height = Math.max(20, rowHeight);
+  const view = Math.max(1, viewportHeight);
+  const first = Math.floor(Math.max(0, scrollTop) / height);
+  const visible = Math.ceil(view / height);
+  const start = Math.max(0, Math.min(rows, first - SESSION_ROW_OVERSCAN));
+  const end = Math.max(start, Math.min(rows, first + visible + SESSION_ROW_OVERSCAN + 1));
+  return {
+    start,
+    end,
+    topPad: start * height,
+    bottomPad: Math.max(0, (rows - end) * height),
+  };
+}
 
 function api() {
   return getOctoBaseApi();
@@ -126,6 +153,12 @@ export function ActiveSessionsDialog({
   const pendingFocusRef = useRef(false);
   const aliveRef = useRef(true);
   const refreshRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const firstRowRef = useRef<HTMLTableRowElement>(null);
+  const scrollRafRef = useRef(0);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(480);
+  const [rowHeight, setRowHeight] = useState(SESSION_ROW_HEIGHT);
   useEffect(
     () => () => {
       aliveRef.current = false;
@@ -203,6 +236,45 @@ export function ActiveSessionsDialog({
     [sessions, filters],
   );
   const ordered = useMemo(() => sortSessions(filtered, sort), [filtered, sort]);
+  const rowWindow = sessionWindow(ordered.length, scrollTop, viewportHeight, rowHeight);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = 0;
+    setScrollTop(0);
+  }, [filters, sort]);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => setViewportHeight(el.clientHeight || 480);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ordered.length]);
+
+  useLayoutEffect(() => {
+    const el = firstRowRef.current;
+    if (!el) return;
+    const measure = () => {
+      const height = el.getBoundingClientRect().height;
+      if (height > 0 && Math.abs(height - rowHeight) > 0.5) setRowHeight(height);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [rowHeight, ordered.length, viewportHeight]);
+
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+    },
+    [],
+  );
 
   const counts = useMemo(() => {
     let blocked = 0;
@@ -415,9 +487,18 @@ export function ActiveSessionsDialog({
 
           <div
             className="sessions-scroll"
+            ref={scrollRef}
             tabIndex={0}
             aria-label="Lista de sessões ativas"
             aria-busy={loading && !sessions.length}
+            onScroll={event => {
+              const el = event.currentTarget;
+              if (scrollRafRef.current) return;
+              scrollRafRef.current = requestAnimationFrame(() => {
+                scrollRafRef.current = 0;
+                setScrollTop(el.scrollTop);
+              });
+            }}
           >
             {loading && !sessions.length ? (
               <div className="sessions-skeleton" aria-label="Consultando v$session">
@@ -496,13 +577,22 @@ export function ActiveSessionsDialog({
                   </tr>
                 </thead>
                 <tbody>
-                  {ordered.map((session, index) => {
+                  {rowWindow.topPad > 0 && (
+                    <tr className="sessions-spacer" aria-hidden="true">
+                      <td colSpan={8} style={{ height: rowWindow.topPad }} />
+                    </tr>
+                  )}
+                  {ordered
+                    .slice(rowWindow.start, rowWindow.end)
+                    .map((session, windowIndex) => {
+                    const index = rowWindow.start + windowIndex;
                     const situation = classifySession(session);
                     const octobase = isOctoBaseSession(session);
                     const killable = canKillSession(session);
                     return (
                       <tr
                         key={`${session.sid}:${session.serial}`}
+                        ref={windowIndex === 0 ? firstRowRef : undefined}
                         className={`sessions-row is-${situation}${
                           session.isCurrent ? ' is-current' : ''
                         }`}
@@ -614,6 +704,11 @@ export function ActiveSessionsDialog({
                       </tr>
                     );
                   })}
+                  {rowWindow.bottomPad > 0 && (
+                    <tr className="sessions-spacer" aria-hidden="true">
+                      <td colSpan={8} style={{ height: rowWindow.bottomPad }} />
+                    </tr>
+                  )}
                 </tbody>
               </table>
             )}

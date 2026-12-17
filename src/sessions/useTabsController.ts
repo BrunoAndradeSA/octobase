@@ -51,6 +51,8 @@ import {
 } from '../sessions/tabOrder';
 import { api, ipcMessage } from '../app/helpers';
 import { perfProbe } from '../debug/renderMetrics';
+import { disposeTabMonacoModels } from '../editor/monacoModels';
+import { monacoRuntime } from '../editor/monacoRuntime';
 
 const DEFAULT_SQL = '';
 
@@ -147,6 +149,14 @@ export function useTabsController(deps: TabsDeps) {
     const closing = prev[idx];
     const next = prev.filter(tab => tab.id !== sessionId);
     setTabs(next);
+    /* Modelos Monaco da aba (SQL, Program units, Fonte/DDL do detalhe) não são
+       mais alcançáveis: descarta fora do tick para o editor soltar o modelo. */
+    const monaco = sqlMonacoRef.current ?? monacoRuntime.current;
+    if (monaco) {
+      const run = () => disposeTabMonacoModels(monaco, sessionId);
+      if (typeof window !== 'undefined') window.setTimeout(run, 0);
+      else queueMicrotask(run);
+    }
     delete listSeqRef.current[sessionId];
     delete detailSeqRef.current[sessionId];
     delete diagramSeqRef.current[sessionId];

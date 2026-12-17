@@ -30,6 +30,8 @@ const LEGEND: Array<{ type: string; label: string }> = [
   { type: 'full', label: 'FULL' },
   { type: 'cross', label: 'CROSS' },
   { type: 'where', label: 'WHERE' },
+  { type: 'natural', label: 'NATURAL' },
+  { type: 'using', label: 'USING' },
 ];
 
 function JoinSkeleton(): JSX.Element {

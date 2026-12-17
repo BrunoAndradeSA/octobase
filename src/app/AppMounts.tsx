@@ -13,7 +13,7 @@ import type { CompletionColumnsLoader } from '../editor/columnCompletion';
 import type { CompletionObject } from '../editor/objectCompletion';
 import type { CompletionPackageMembersLoader } from '../editor/packageCompletion';
 import { ProgramWindow } from '../editor/ProgramWindow';
-import { SessionTabBar } from '../sessions/SessionTabBar';
+import { SessionTabBar, sameSessionTabsForBar } from '../sessions/SessionTabBar';
 import { tabStore } from '../state/appStore';
 import { useActiveTabField, useTabsSelector } from '../state/useTabs';
 
@@ -39,7 +39,7 @@ export function SessionTabMount({
   openCommandWindow: () => void;
   reorderTabs: (id: string, toIndex: number) => void;
 }) {
-  const tabs = useTabsSelector(s => s.tabs);
+  const tabs = useTabsSelector(s => s.tabs, sameSessionTabsForBar);
   const activeTabId = useTabsSelector(s => s.activeTabId);
   const connectionId = useActiveTabField(t => t?.connectionId ?? null);
   const programActive = useActiveTabField(t => Boolean(t?.program));
@@ -160,11 +160,11 @@ const DiagramTabMount = React.memo(function DiagramTabMount({
   loadDiagram: (id: string) => void | Promise<void>;
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
 }) {
-  const diagram = useTabsSelector(s => s.tabs.find(t => t.id === tabId)?.diagram ?? null);
-  const connectionName = useTabsSelector(s => s.tabs.find(t => t.id === tabId)?.connectionName ?? '');
-  const session = useTabsSelector(s => s.tabs.find(t => t.id === tabId)?.session ?? EMPTY_SESSION);
-  const serverKilled = useTabsSelector(s => Boolean(s.tabs.find(t => t.id === tabId)?.serverKilled));
-  if (!diagram) return null;
+  const tab = useTabsSelector(s => s.tabs.find(t => t.id === tabId) ?? null);
+  if (!tab?.diagram) return null;
+  const { diagram, connectionName } = tab;
+  const serverKilled = Boolean(tab.serverKilled);
+  const session = tab.session ?? EMPTY_SESSION;
   return (
     <div className="workspace__diagram" style={{ display: active ? 'contents' : 'none' }}>
       <Suspense fallback={null}>

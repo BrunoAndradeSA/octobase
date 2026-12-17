@@ -23,6 +23,18 @@ export function useTabsSelector<T>(
   return useSyncExternalStore(tabStore.subscribe, getSnapshot, getSnapshot);
 }
 
+/** Cache da localização da aba ativa por objeto de estado publicado.
+    Topbar/StatusBar assinam ~20 campos por publish; sem o cache cada seletor
+    fazia seu próprio `tabs.find` O(n) a cada tecla. O WeakMap some com o
+    estado antigo junto com a referência. */
+const activeTabByState = new WeakMap<object, SessionTab | undefined>();
+function activeTabOf(state: TabsState<SessionTab>): SessionTab | undefined {
+  if (activeTabByState.has(state)) return activeTabByState.get(state);
+  const tab = state.tabs.find(item => item.id === state.activeTabId);
+  activeTabByState.set(state, tab);
+  return tab;
+}
+
 /** Campo da aba ativa com cache: o seletor roda a cada notificação, mas o
     resultado só re-renderiza quando o CAMPO muda (Object.is por padrão).
     Uso nos painéis para ler tabs sem o App assinar a lista inteira. */
@@ -30,5 +42,5 @@ export function useActiveTabField<T>(
   pick: (tab: SessionTab | undefined) => T,
   isEqual: (a: T, b: T) => boolean = Object.is,
 ): T {
-  return useTabsSelector(s => pick(s.tabs.find(t => t.id === s.activeTabId)), isEqual);
+  return useTabsSelector(s => pick(activeTabOf(s)), isEqual);
 }

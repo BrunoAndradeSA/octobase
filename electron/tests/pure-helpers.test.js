@@ -65,6 +65,23 @@ let passed = 0;
   passed++;
 }
 
+/* Beautifier: literais, identificadores citados, q-quotes e comentários não
+   são reescritos (nem caixa nem quebras DML). */
+{
+  const sql =
+    "select 'a from b' as x, \"select\" from t -- from select\nwhere note = q'[and select]' and other = 'x, y'";
+  const out = beautify(sql);
+  assert.ok(out.includes("'a from b'"));
+  assert.ok(out.includes('"select"'));
+  assert.ok(out.includes('-- from select'));
+  assert.ok(out.includes("q'[and select]'"));
+  assert.ok(out.includes("'x, y'"));
+  assert.ok(out.includes('\nFROM '));
+  const inComment = beautify("select 1 /* from where and */ from dual");
+  assert.ok(inComment.includes('/* from where and */'));
+  passed++;
+}
+
 /* Beautifier: quebras básicas de DML e vírgulas. */
 {
   const out = beautify('select a,b from t where x=1');

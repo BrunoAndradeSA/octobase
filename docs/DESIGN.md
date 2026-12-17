@@ -397,10 +397,13 @@ o ícone abrem o popup; o ícone é um `role="button"` focável separado da sele
 
 **Arestas.** Uma aresta por par/join, com o tipo e a condição como texto (`INNER JOIN · …`,
 `LEFT JOIN · …`, `USING (ID)`, `NATURAL JOIN`, `CROSS JOIN`, `WHERE · …`). Cores/estilos usam
-tokens e sempre vêm acompanhados do rótulo e da legenda: INNER `--accent-line` sólida; LEFT
-`--conn-ambar` tracejada; RIGHT `--conn-esmeralda` sólida; FULL `--conn-rosa` tracejada; CROSS
-`--conn-vermelho` pontilhada; WHERE `--text-muted` pontilhada. O tooltip mostra tipo, condição
-completa e `(+)` quando houver. A legenda fica no header do painel, não no canvas.
+tokens e cada tipo tem padrão de traço próprio — cor nunca é o único indicador: INNER
+`--accent-line` sólida; LEFT `--conn-ambar` tracejada longa; RIGHT `--conn-esmeralda` tracejada
+curta; FULL `--conn-rosa` dupla; CROSS `--conn-vermelho` pontilhada curta; WHERE `--text-muted`
+pontilhada espaçada; NATURAL/USING `--conn-cyan` intercaladas. O tooltip mostra tipo, condição
+completa e `(+)` quando houver. A legenda fica no header do painel, não no canvas; os tipos
+NATURAL/USING também aparecem nela. Para leitores de tela, uma lista `sr-only` no canvas
+descreve cada relação (origem → destino + tipo/condição).
 
 **Re-layout, arrasto e seleção.** O header traz `Layout: Hierárquico | Grade | Círculo` e
 **Reorganizar** (cicla para o próximo layout). Arraste um card para organizá-lo livremente; as

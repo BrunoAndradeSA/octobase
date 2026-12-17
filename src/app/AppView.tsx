@@ -227,7 +227,7 @@ export type AppViewModel = {
     compileProgram: (tabId: string, opts?: { forDebug?: boolean }) => Promise<boolean>;
     setProgramUnit: (tabId: string, idx: number) => void;
     debugDialog: DebugDialogState | null;
-    setDebugDialog: SetState<DebugDialogState | null>;
+    closeDebugDialog: () => void;
     debugExternal: DebugExternalState | null;
     setDebugExternal: SetState<DebugExternalState | null>;
   };
@@ -427,7 +427,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     compileProgram,
     setProgramUnit,
     debugDialog,
-    setDebugDialog,
+    closeDebugDialog,
     debugExternal,
     setDebugExternal,
   } = vm.program;
@@ -837,7 +837,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
           onSelectSubprogram={reloadDebugDialogSubprogram}
           onSelectOverload={reloadDebugDialogOverload}
           onStart={startDebugFromDialog}
-          onClose={() => setDebugDialog(null)}
+          onClose={closeDebugDialog}
         />
       )}
 

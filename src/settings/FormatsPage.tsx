@@ -1,6 +1,9 @@
 /* Página Formatos de dados — máscaras de exibição por tipo Oracle.
    docs/GUIDELINES.md/: a preferência vale só para o grid/exportação; o valor
    nativo e o SQL não são tocados. */
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ConfirmDialog } from '../connections/ConfirmDialog';
 import {
   DATA_LOCALES,
   DEFAULT_DATA_FORMATS,
@@ -111,6 +114,9 @@ function FormatRow({
 }
 
 export function FormatsPage({ formats, onChange }: Props) {
+  const [pending, setPending] = useState<
+    { kind: 'locale'; id: string } | { kind: 'restore' } | null
+  >(null);
   const errorOf = (kind: DataFormatKind) => validateDataFormat(kind, formats[kind]);
   const setMask = (kind: DataFormatKind, mask: string) =>
     onChange({ ...formats, [kind]: mask });
@@ -122,7 +128,29 @@ export function FormatsPage({ formats, onChange }: Props) {
   const applyLocale = (id: string) => {
     if (!id) return;
     const next = dataFormatsForLocale(id);
-    if (next) onChange(next);
+    if (!next) return;
+    if (custom) {
+      setPending({ kind: 'locale', id });
+      return;
+    }
+    onChange(next);
+  };
+  const restoreDefaults = () => {
+    if (custom) {
+      setPending({ kind: 'restore' });
+      return;
+    }
+    onChange({ ...DEFAULT_DATA_FORMATS });
+  };
+  const confirmPending = () => {
+    if (!pending) return;
+    if (pending.kind === 'locale') {
+      const next = dataFormatsForLocale(pending.id);
+      if (next) onChange(next);
+    } else {
+      onChange({ ...DEFAULT_DATA_FORMATS });
+    }
+    setPending(null);
   };
 
   return (
@@ -232,11 +260,32 @@ export function FormatsPage({ formats, onChange }: Props) {
         <button
           type="button"
           className="btn btn--ghost"
-          onClick={() => onChange({ ...DEFAULT_DATA_FORMATS })}
+          onClick={restoreDefaults}
         >
           Restaurar padrões do Oracle
         </button>
       </div>
+      {pending &&
+        createPortal(
+          <ConfirmDialog
+            tone="warn"
+            title={
+              pending.kind === 'locale'
+                ? 'Substituir máscaras personalizadas?'
+                : 'Restaurar padrões do Oracle?'
+            }
+            body={
+              pending.kind === 'locale'
+                ? 'As máscaras personalizadas atuais serão substituídas pelos padrões da localidade escolhida.'
+                : 'As máscaras personalizadas atuais serão substituídas pelos padrões do Oracle.'
+            }
+            confirmLabel={pending.kind === 'locale' ? 'Aplicar localidade' : 'Restaurar padrões'}
+            busy={false}
+            onConfirm={confirmPending}
+            onClose={() => setPending(null)}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

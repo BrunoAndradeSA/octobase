@@ -26,6 +26,7 @@ export function FolderDialog({ mode, initialName = '', busy, error, onSubmit, on
     onSubmit(trimmed);
   };
 
+  const errorId = field ? 'folder-name-error' : undefined;
   return (
     <Modal
       small
@@ -58,6 +59,8 @@ export function FolderDialog({ mode, initialName = '', busy, error, onSubmit, on
           value={name}
           autoFocus
           placeholder="PROD"
+          aria-invalid={Boolean(field)}
+          aria-describedby={errorId}
           onChange={e => setName(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter') {
@@ -66,7 +69,11 @@ export function FolderDialog({ mode, initialName = '', busy, error, onSubmit, on
             }
           }}
         />
-        {field && <span className="field__error">{field}</span>}
+        {field && (
+          <span className="field__error" id={errorId} role="alert">
+            {field}
+          </span>
+        )}
       </label>
       <p className="field__hint">um nível — arraste conexões para dentro depois de criar</p>
     </Modal>

@@ -1253,8 +1253,30 @@ export function createExplorerController(deps: ExplorerDeps) {
         /* cache é otimização: falha não impede o refresh; o TTL cobre o resto */
       }
     }
-    for (const t of tabsRef.current) {
-      if (t.program || t.diagram || t.command || t.connectionId !== connectionId) continue;
+    /* A aba visível (e a que originou o DDL, se diferente) recarrega agora;
+       as demais abas SQL da conexão só têm a listagem invalidada e consultam
+       o dicionário quando voltarem a ficar ativas — evita N IPC por DDL. */
+    const activeId = activeTabIdRef.current;
+    const candidates = tabsRef.current.filter(
+      t => !t.program && !t.diagram && !t.command && t.connectionId === connectionId,
+    );
+    const reloadIds = new Set<string>();
+    const invalidateIds = new Set<string>();
+    for (const t of candidates) {
+      if (t.id === activeId || t.id === opts.keepStatusTabId) reloadIds.add(t.id);
+      else if (t.listedFilter != null) invalidateIds.add(t.id);
+    }
+    if (invalidateIds.size) {
+      setTabs(prev =>
+        prev.map(t =>
+          invalidateIds.has(t.id) && t.listedFilter != null
+            ? { ...t, listedFilter: null }
+            : t,
+        ),
+      );
+    }
+    for (const t of candidates) {
+      if (!reloadIds.has(t.id)) continue;
       void loadObjects({
         tabId: t.id,
         keepStatus: opts.keepStatusTabId === t.id,

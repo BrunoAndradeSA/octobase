@@ -1670,6 +1670,19 @@ export function SchemaDiagram({
           : isJoin ? JOIN_HIDDEN_HINT : HIDDEN_HINT}
       </p>
 
+      {(isJoin || isCall) && diagram.relations.length > 0 && (
+        <ul
+          className="der-sr-only"
+          aria-label={isCall ? 'Chamadas do diagrama' : 'Relações do diagrama'}
+        >
+          {diagram.relations.map(relation => (
+            <li key={relation.id}>
+              {relation.source} → {relation.target}: {relationTooltip(relation)}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <svg
         className="der-svg"
         width={stageSize.width}

@@ -71,13 +71,16 @@ import {
   IconX,
 } from '../ui/icons';
 
-function Cell({
+const Cell = React.memo(function Cell({
+  row,
+  column,
+  rowNumber,
   value,
   type,
   formats,
-  link,
+  linked,
+  onLinkedQuery,
   onLobAction,
-  onViewLob,
   onStartEdit,
   editable,
   posted,
@@ -86,13 +89,16 @@ function Cell({
   frozenLeft,
   readOnlyReason,
 }: {
+  row: any;
+  column: string;
+  rowNumber: number;
   value: any;
   type?: string;
   formats: DataFormats;
-  link?: CellLink;
-  onLobAction?: (ref: LobRef) => void;
-  onViewLob?: (ref: LobRef) => void;
-  onStartEdit?: (rect: CellRect) => void;
+  linked?: LinkedQueryRequest | null;
+  onLinkedQuery?: (req: LinkedQueryRequest) => void;
+  onLobAction?: (ref: LobRef, column: string, rowNumber: number) => void;
+  onStartEdit?: (row: any, column: string, rect: CellRect, rowNumber: number) => void;
   editable?: boolean;
   posted?: boolean;
   active?: boolean;
@@ -107,12 +113,12 @@ function Cell({
         /* O popover devolve o foco para a célula ao fechar. */
         td.focus({ preventScroll: true });
         const rect = td.getBoundingClientRect();
-        onStartEdit({
+        onStartEdit(row, column, {
           left: rect.left,
           top: rect.top,
           width: rect.width,
           height: rect.height,
-        });
+        }, rowNumber);
       }
     : undefined;
   const classes = (base?: string) =>
@@ -152,8 +158,8 @@ function Cell({
 
   if (isLobRef(value)) {
     const label = lobLabel(value);
-    const viewHandler = onViewLob ?? onLobAction
-      ? () => (onViewLob ?? onLobAction)!(value)
+    const viewHandler = onLobAction
+      ? () => onLobAction(value, column, rowNumber)
       : undefined;
     const editHandler = onStartEdit ? start : undefined;
     const handler = viewHandler ?? editHandler;
@@ -258,17 +264,23 @@ function Cell({
     }
   }
 
-  if (link) {
+  if (linked && onLinkedQuery) {
+    const linkTitle = `Abrir ${linked.label}`;
     return (
       <td
         className={classes(className)}
-        title={`${title} — ${link.title}${reasonSuffix}`}
+        title={`${title} — ${linkTitle}${reasonSuffix}`}
         tabIndex={focusable}
         style={cellStyle}
         aria-selected={selectedAttr}
       >
         <span className="cell-link-wrap">
-          <button type="button" className="cell-link" title={link.title} onClick={link.onClick}>
+          <button
+            type="button"
+            className="cell-link"
+            title={linkTitle}
+            onClick={() => onLinkedQuery(linked)}
+          >
             {content}
           </button>
           {editable && onStartEdit && (
@@ -303,7 +315,7 @@ function Cell({
       {mark}
     </td>
   );
-}
+});
 
 /* Categoria do tipo → glifo do cabeçalho. O rótulo completo (com tamanho) fica no title. */
 type ColKind = 'text' | 'number' | 'date' | 'bool' | 'json' | 'binary' | 'other';
@@ -484,32 +496,35 @@ export function ResultGrid({
     return m ? colKind(m.type) : nums.has(c) ? 'number' : 'text';
   }, [metaOf, nums]);
 
-  const startEdit = (row: any, column: string, anchor: CellRect, rowNumber: number) => {
-    if (!edit?.editable || edit.expired) return;
-    const columnEdit = edit.columns[column];
-    if (!columnEdit?.editable) return;
-    const rowId = row?.[ROW_ID_PROPERTY];
-    if (!rowId) return;
-    if (columnEdit.kind === 'clob' || columnEdit.kind === 'blob') {
-      onLobEdit?.({
-        row,
+  const startEdit = useCallback(
+    (row: any, column: string, anchor: CellRect, rowNumber: number) => {
+      if (!edit?.editable || edit.expired) return;
+      const columnEdit = edit.columns[column];
+      if (!columnEdit?.editable) return;
+      const rowId = row?.[ROW_ID_PROPERTY];
+      if (!rowId) return;
+      if (columnEdit.kind === 'clob' || columnEdit.kind === 'blob') {
+        onLobEdit?.({
+          row,
+          rowId: String(rowId),
+          rowNumber,
+          column,
+          columnEdit,
+          ref: isLobRef(row[column]) ? row[column] : null,
+          anchor,
+        });
+        return;
+      }
+      setDraft({
         rowId: String(rowId),
-        rowNumber,
         column,
-        columnEdit,
-        ref: isLobRef(row[column]) ? row[column] : null,
+        kind: columnEdit.kind,
         anchor,
+        value: row[column],
       });
-      return;
-    }
-    setDraft({
-      rowId: String(rowId),
-      column,
-      kind: columnEdit.kind,
-      anchor,
-      value: row[column],
-    });
-  };
+    },
+    [edit, onLobEdit],
+  );
 
   const commitCell = useCallback(
     async (value: string | null): Promise<CellCommitResult> => {
@@ -1398,6 +1413,9 @@ export function ResultGrid({
                     return (
                       <Cell
                         key={c}
+                        row={r}
+                        column={c}
+                        rowNumber={absolute + 1}
                         value={r?.[c]}
                         type={column?.type}
                         formats={formats}
@@ -1409,18 +1427,10 @@ export function ResultGrid({
                         readOnlyReason={
                           !editable && columnEdit ? columnEdit.reason : undefined
                         }
-                        onStartEdit={editable ? rect => startEdit(r, c, rect, absolute + 1) : undefined}
-                        onLobAction={
-                          onLobAction ? ref => onLobAction(ref, c, absolute + 1) : undefined
-                        }
-                        link={
-                          linked
-                            ? {
-                                title: `Abrir ${linked.label}`,
-                                onClick: () => onLinkedQuery?.(linked),
-                              }
-                            : undefined
-                        }
+                        linked={linked}
+                        onLinkedQuery={onLinkedQuery}
+                        onStartEdit={editable ? startEdit : undefined}
+                        onLobAction={onLobAction}
                       />
                     );
                   })}

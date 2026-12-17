@@ -16,6 +16,73 @@ function tabClock(epoch: number | null | undefined): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Igualdade do que a barra realmente desenha: usada pelo memo da barra e pelo
+    seletor da montagem, que assim não re-renderiza a cada patch de aba. */
+export function sameSessionTabsForBar(a: SessionTab[], b: SessionTab[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i];
+    const right = b[i];
+    const sqlDirtyA = Boolean(left.sqlFile && left.sql !== left.sqlFile.baseline);
+    const sqlDirtyB = Boolean(right.sqlFile && right.sql !== right.sqlFile.baseline);
+    if (
+      left.sqlFile?.name !== right.sqlFile?.name ||
+      sqlDirtyA !== sqlDirtyB ||
+      left.id !== right.id ||
+      left.connectionName !== right.connectionName ||
+      left.color !== right.color ||
+      left.privilege !== right.privilege ||
+      left.serverKilled !== right.serverKilled ||
+      left.txPending !== right.txPending ||
+      left.session.user !== right.session.user ||
+      left.session.db !== right.session.db ||
+      Boolean(left.command) !== Boolean(right.command)
+    ) {
+      return false;
+    }
+    if (Boolean(left.program) !== Boolean(right.program)) return false;
+    if (left.program && right.program) {
+      if (
+        left.program.owner !== right.program.owner ||
+        left.program.name !== right.program.name ||
+        left.program.type !== right.program.type ||
+        left.program.unitIdx !== right.program.unitIdx ||
+        programHasDirtyUnits(left.program) !== programHasDirtyUnits(right.program)
+      ) {
+        return false;
+      }
+    }
+    if (Boolean(left.diagram) !== Boolean(right.diagram)) return false;
+    if (left.diagram && right.diagram) {
+      if (
+        left.diagram.owner !== right.diagram.owner ||
+        left.diagram.stale !== right.diagram.stale ||
+        left.diagram.loading !== right.diagram.loading ||
+        left.diagram.error !== right.diagram.error ||
+        left.diagram.fetchedAt !== right.diagram.fetchedAt ||
+        (left.diagram.data?.tables.length ?? -1) !== (right.diagram.data?.tables.length ?? -1) ||
+        (left.diagram.data?.relations.length ?? -1) !== (right.diagram.data?.relations.length ?? -1)
+      ) {
+        return false;
+      }
+    }
+    if (Boolean(left.debug) !== Boolean(right.debug)) return false;
+    if (left.debug && right.debug) {
+      if (
+        left.debug.status !== right.debug.status ||
+        left.debug.owner !== right.debug.owner ||
+        left.debug.name !== right.debug.name ||
+        left.debug.subprogram !== right.debug.subprogram ||
+        left.debug.overload !== right.debug.overload
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 export const SessionTabBar = React.memo(
   function SessionTabBar({
     tabs,
@@ -340,67 +407,7 @@ export const SessionTabBar = React.memo(
      ser ignorados no comparador. */
   (prev, next) => {
     if (prev.activeId !== next.activeId || prev.canAdd !== next.canAdd) return false;
-    if (prev.tabs.length !== next.tabs.length) return false;
-    for (let i = 0; i < prev.tabs.length; i++) {
-      const a = prev.tabs[i];
-      const b = next.tabs[i];
-      const sqlDirtyA = Boolean(a.sqlFile && a.sql !== a.sqlFile.baseline);
-      const sqlDirtyB = Boolean(b.sqlFile && b.sql !== b.sqlFile.baseline);
-      if (
-        a.sqlFile?.name !== b.sqlFile?.name ||
-        sqlDirtyA !== sqlDirtyB ||
-        a.id !== b.id ||
-        a.connectionName !== b.connectionName ||
-        a.color !== b.color ||
-        Boolean(a.command) !== Boolean(b.command) ||
-        a.privilege !== b.privilege ||
-        a.serverKilled !== b.serverKilled ||
-        a.txPending !== b.txPending ||
-        a.session.user !== b.session.user ||
-        a.session.db !== b.session.db
-      ) {
-        return false;
-      }
-      if (Boolean(a.program) !== Boolean(b.program)) return false;
-      if (a.program && b.program) {
-        if (
-          a.program.owner !== b.program.owner ||
-          a.program.name !== b.program.name ||
-          a.program.type !== b.program.type ||
-          a.program.unitIdx !== b.program.unitIdx ||
-          programHasDirtyUnits(a.program) !== programHasDirtyUnits(b.program)
-        ) {
-          return false;
-        }
-      }
-      if (Boolean(a.diagram) !== Boolean(b.diagram)) return false;
-      if (a.diagram && b.diagram) {
-        if (
-          a.diagram.owner !== b.diagram.owner ||
-          a.diagram.stale !== b.diagram.stale ||
-          a.diagram.loading !== b.diagram.loading ||
-          a.diagram.error !== b.diagram.error ||
-          a.diagram.fetchedAt !== b.diagram.fetchedAt ||
-          (a.diagram.data?.tables.length ?? -1) !== (b.diagram.data?.tables.length ?? -1) ||
-          (a.diagram.data?.relations.length ?? -1) !== (b.diagram.data?.relations.length ?? -1)
-        ) {
-          return false;
-        }
-      }
-      if (Boolean(a.debug) !== Boolean(b.debug)) return false;
-      if (a.debug && b.debug) {
-        if (
-          a.debug.status !== b.debug.status ||
-          a.debug.owner !== b.debug.owner ||
-          a.debug.name !== b.debug.name ||
-          a.debug.subprogram !== b.debug.subprogram ||
-          a.debug.overload !== b.debug.overload
-        ) {
-          return false;
-        }
-      }
-    }
-    return true;
+    return sameSessionTabsForBar(prev.tabs, next.tabs);
   },
 );
 

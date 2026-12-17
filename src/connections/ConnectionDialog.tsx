@@ -84,6 +84,37 @@ export function ConnectionDialog({
   };
   const isServiceName = draft.connectionType === 'serviceName';
 
+  /** Setas/Home/End no padrão ARIA de radiogroup (seleciona e foca o próximo). */
+  const onRadioGroupKeyDown: React.KeyboardEventHandler<HTMLDivElement> = event => {
+    if (
+      event.key !== 'ArrowRight' &&
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])'),
+    );
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (current < 0) next = 0;
+    else {
+      const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+      next = (current + step + items.length) % items.length;
+    }
+    event.preventDefault();
+    const target = items[next];
+    target.focus({ preventScroll: true });
+    target.click();
+  };
+
   /** Uma leitura por pasta TNS (evita IPC a cada tecla); force = botão Atualizar. */
   async function loadTnsAliases(tnsAdmin: string | null, force = false) {
     if (!force && tnsLoadedFor.current === (tnsAdmin ?? '')) return;
@@ -296,12 +327,18 @@ export function ConnectionDialog({
         label="Tipo de conexão"
         help="Service Name monta o destino como host:porta/serviço (EZCONNECT). TNS usa um alias do tnsnames.ora ou um connect string completo."
       >
-        <div className="tabs" role="radiogroup" aria-label="Tipo de conexão">
+        <div
+          className="tabs"
+          role="radiogroup"
+          aria-label="Tipo de conexão"
+          onKeyDown={onRadioGroupKeyDown}
+        >
           <button
             type="button"
             className="tab"
             role="radio"
             aria-checked={isServiceName}
+            tabIndex={isServiceName ? 0 : -1}
             data-on={isServiceName}
             onClick={() => set({ connectionType: 'serviceName' })}
           >
@@ -312,6 +349,7 @@ export function ConnectionDialog({
             className="tab"
             role="radio"
             aria-checked={!isServiceName}
+            tabIndex={!isServiceName ? 0 : -1}
             data-on={!isServiceName}
             onClick={() => set({ connectionType: 'tns' })}
           >
@@ -441,7 +479,12 @@ export function ConnectionDialog({
         label="Conectar como"
         help="SYSDBA e SYSOPER exigem password file no servidor e privilégio adequado para o usuário."
       >
-        <div className="tabs" role="radiogroup" aria-label="Privilégio de conexão">
+        <div
+          className="tabs"
+          role="radiogroup"
+          aria-label="Privilégio de conexão"
+          onKeyDown={onRadioGroupKeyDown}
+        >
           {(['normal', 'sysdba', 'sysoper'] as const).map(p => (
             <button
               key={p}
@@ -449,6 +492,7 @@ export function ConnectionDialog({
               className="tab"
               role="radio"
               aria-checked={draft.privilege === p}
+              tabIndex={draft.privilege === p ? 0 : -1}
               data-on={draft.privilege === p}
               onClick={() => set({ privilege: p })}
             >
@@ -463,7 +507,12 @@ export function ConnectionDialog({
           label="Cor da conexão"
           help="Marca a conexão na árvore, nas abas e na barra de status. Não indica o estado da sessão."
         >
-          <div className="swatches" role="radiogroup" aria-label="Cor da conexão">
+          <div
+            className="swatches"
+            role="radiogroup"
+            aria-label="Cor da conexão"
+            onKeyDown={onRadioGroupKeyDown}
+          >
             {CONNECTION_COLORS.map(cc => (
               <button
                 key={cc.key}
@@ -471,6 +520,7 @@ export function ConnectionDialog({
                 className="swatch"
                 role="radio"
                 aria-checked={draft.color === cc.key}
+                tabIndex={draft.color === cc.key ? 0 : -1}
                 data-on={draft.color === cc.key}
                 aria-label={cc.label}
                 title={cc.label}
@@ -545,6 +595,17 @@ type FieldProps = {
 };
 
 function Field({ label, help, htmlFor, error, hint, children }: FieldProps) {
+  const errorId = error && htmlFor ? `${htmlFor}-error` : undefined;
+  const hintId = hint && htmlFor ? `${htmlFor}-hint` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+  let control = children;
+  if (React.isValidElement(children) && (errorId || hintId)) {
+    const existing = (children.props as { 'aria-describedby'?: string })['aria-describedby'];
+    control = React.cloneElement(children as React.ReactElement<any>, {
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': [describedBy, existing].filter(Boolean).join(' ') || undefined,
+    });
+  }
   return (
     <div className="field">
       <div className="field__head">
@@ -557,10 +618,14 @@ function Field({ label, help, htmlFor, error, hint, children }: FieldProps) {
         )}
         <FieldHelp label={label}>{help}</FieldHelp>
       </div>
-      {children}
-      {error && <span className="field__error">{error}</span>}
+      {control}
+      {error && (
+        <span className="field__error" id={errorId} role="alert">
+          {error}
+        </span>
+      )}
       {hint && (
-        <span className="field__hint field__hint--ellipsis" title={hint}>
+        <span className="field__hint field__hint--ellipsis" id={hintId} title={hint}>
           {hint}
         </span>
       )}

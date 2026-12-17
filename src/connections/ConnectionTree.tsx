@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArtConnect,
@@ -80,6 +80,14 @@ function directChildren(container: HTMLElement, selector: string): HTMLElement[]
   return [...container.querySelectorAll<HTMLElement>(`:scope > ${selector}`)];
 }
 
+function sameDeps(a: unknown[], b: unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
+}
+
 /**
  * Árvore de conexões (CONNECTIONS.md §4): duplo-clique conecta; ⋯/clique-direito abre ações.
  * Fase 2: pastas de 1 nível (colapso persistido), arrastar para mover/reordenar e filtro client-side.
@@ -119,6 +127,20 @@ export function ConnectionTree({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [drop, setDrop] = useState<DropState>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<DragState | null>(drag);
+  dragRef.current = drag;
+  const connRowCacheRef = useRef(
+    new Map<string, { deps: unknown[]; element: React.ReactElement }>(),
+  );
+  const folderRowCacheRef = useRef(
+    new Map<string, { deps: unknown[]; element: React.ReactElement }>(),
+  );
+  const latestTreeRef = useRef({
+    connections,
+    folders,
+    childrenByFolder: new Map<string | null, PublicConnection[]>(),
+    onLayout,
+  });
 
   useEffect(() => {
     if (!menu) return;
@@ -141,7 +163,7 @@ export function ConnectionTree({
   }, [menu]);
 
   /** Navegação por setas/Home/End entre conexões e pastas visíveis. */
-  function handleTreeNav(event: React.KeyboardEvent<HTMLElement>): boolean {
+  const handleTreeNav = useCallback((event: React.KeyboardEvent<HTMLElement>): boolean => {
     const items = [
       ...document.querySelectorAll<HTMLElement>('.tree [data-tree-item="true"]'),
     ];
@@ -156,9 +178,9 @@ export function ConnectionTree({
     event.preventDefault();
     items[next]?.focus({ preventScroll: true });
     return true;
-  }
+  }, []);
 
-  function menuKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+  const menuKeyDown = useCallback((event: React.KeyboardEvent<HTMLElement>): void => {
     const items = [
       ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
     ];
@@ -178,13 +200,24 @@ export function ConnectionTree({
       event.preventDefault();
       items[next]?.focus();
     }
-  }
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
     const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
     first?.focus({ preventScroll: true });
   }, [menu]);
+
+  useEffect(() => {
+    const connIds = new Set(connections.map(c => c.id));
+    for (const key of connRowCacheRef.current.keys()) {
+      if (!connIds.has(key)) connRowCacheRef.current.delete(key);
+    }
+    const folderIds = new Set(folders.map(f => f.id));
+    for (const key of folderRowCacheRef.current.keys()) {
+      if (!folderIds.has(key)) folderRowCacheRef.current.delete(key);
+    }
+  }, [connections, folders]);
 
   useLayoutEffect(() => {
     if (!menu || !menuRef.current) return;
@@ -213,7 +246,7 @@ export function ConnectionTree({
     });
   }
 
-  function openMenu(kind: MenuState['kind'], id: string | null, x: number, y: number) {
+  const openMenu = useCallback((kind: MenuState['kind'], id: string | null, x: number, y: number) => {
     const w = 220;
     const h = 240;
     setMenu({
@@ -222,44 +255,63 @@ export function ConnectionTree({
       x: Math.max(8, Math.min(x, window.innerWidth - w)),
       y: Math.max(8, Math.min(y, window.innerHeight - h)),
     });
-  }
+  }, []);
 
   /* --------------------------- Filtro (client) --------------------------- */
 
   const q = query.trim().toLowerCase();
   const filtering = q.length > 0;
-  const matches = (c: PublicConnection) =>
-    !filtering ||
-    [c.name, c.user, c.connectString].some(v => String(v ?? '').toLowerCase().includes(q));
 
-  const childrenOf = (folderId: string | null) => connections.filter(c => (c.folderId ?? null) === folderId);
-  const rootConns = childrenOf(null);
-  const found = filtering ? connections.filter(matches) : [];
+  const childrenByFolder = useMemo(() => {
+    const map = new Map<string | null, PublicConnection[]>();
+    map.set(null, []);
+    for (const folder of folders) map.set(folder.id, []);
+    for (const connection of connections) {
+      const key = connection.folderId ?? null;
+      const list = map.get(key);
+      if (list) list.push(connection);
+      else map.set(key, [connection]);
+    }
+    return map;
+  }, [connections, folders]);
+  const childrenOf = useCallback(
+    (folderId: string | null) => childrenByFolder.get(folderId) ?? [],
+    [childrenByFolder],
+  );
+  const rootConns = childrenByFolder.get(null) ?? [];
+  const found = useMemo(() => {
+    if (!q) return [];
+    return connections.filter(c =>
+      [c.name, c.user, c.connectString].some(v => String(v ?? '').toLowerCase().includes(q)),
+    );
+  }, [connections, q]);
+  latestTreeRef.current = { connections, folders, childrenByFolder, onLayout };
 
   /* ------------------------ Arrastar & soltar (§4) ----------------------- */
 
-  function dragStart(kind: 'conn' | 'folder', id: string, e: React.DragEvent) {
+  const dragStart = useCallback((kind: 'conn' | 'folder', id: string, e: React.DragEvent) => {
     setMenu(null);
     setDrag({ kind, id });
     e.dataTransfer.effectAllowed = 'move';
     try {
       e.dataTransfer.setData('text/plain', id);
     } catch {}
-  }
+  }, []);
 
-  function dragEnd() {
+  const dragEnd = useCallback(() => {
     setDrag(null);
     setDrop(null);
-  }
+  }, []);
 
-  function performConnDrop(container: string | null, index: number) {
-    const d = drag;
+  const performConnDrop = useCallback((container: string | null, index: number) => {
+    const d = dragRef.current;
     setDrag(null);
     setDrop(null);
     if (!d || d.kind !== 'conn') return;
-    const dragged = connections.find(c => c.id === d.id);
+    const latest = latestTreeRef.current;
+    const dragged = latest.connections.find(c => c.id === d.id);
     if (!dragged) return;
-    const list = childrenOf(container).slice();
+    const list = (latest.childrenByFolder.get(container) ?? []).slice();
     const cur = list.findIndex(c => c.id === d.id);
     let i = index;
     if (cur >= 0) {
@@ -267,17 +319,20 @@ export function ConnectionTree({
       if (cur < i) i -= 1;
     }
     list.splice(Math.max(0, Math.min(i, list.length)), 0, dragged);
-    onLayout({ connections: list.map((c, idx) => ({ id: c.id, folderId: container, order: idx })) });
-  }
+    latest.onLayout({
+      connections: list.map((c, idx) => ({ id: c.id, folderId: container, order: idx })),
+    });
+  }, []);
 
-  function performFolderDrop(index: number) {
-    const d = drag;
+  const performFolderDrop = useCallback((index: number) => {
+    const d = dragRef.current;
     setDrag(null);
     setDrop(null);
     if (!d || d.kind !== 'folder') return;
-    const dragged = folders.find(f => f.id === d.id);
+    const latest = latestTreeRef.current;
+    const dragged = latest.folders.find(f => f.id === d.id);
     if (!dragged) return;
-    const list = folders.slice();
+    const list = latest.folders.slice();
     const cur = list.findIndex(f => f.id === d.id);
     let i = index;
     if (cur >= 0) {
@@ -285,58 +340,95 @@ export function ConnectionTree({
       if (cur < i) i -= 1;
     }
     list.splice(Math.max(0, Math.min(i, list.length)), 0, dragged);
-    onLayout({ folders: list.map((f, idx) => ({ id: f.id, order: idx })) });
-  }
+    latest.onLayout({ folders: list.map((f, idx) => ({ id: f.id, order: idx })) });
+  }, []);
+
+  /** Container de conexões (corpo de pasta ou raiz): soltar entre/sobre as linhas. */
+  const connDragOver = useCallback((container: string | null, e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'conn') return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const idx = indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY);
+    setDrop(d =>
+      d && d.kind === 'conn' && d.container === container && d.index === idx && !d.header
+        ? d
+        : { kind: 'conn', container, index: idx },
+    );
+  }, []);
+
+  const connDrop = useCallback((container: string | null, e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'conn') return;
+    e.preventDefault();
+    performConnDrop(container, indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY));
+  }, [performConnDrop]);
+
+  const connDragLeave = useCallback((container: string | null, e: React.DragEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const rt = e.relatedTarget as Node | null;
+    if (rt && el.contains(rt)) return;
+    setDrop(d => (d && d.kind === 'conn' && d.container === container ? null : d));
+  }, []);
+
+  /** Área da árvore: reordenar pastas pelas metades dos blocos. */
+  const folderDragOver = useCallback((e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'folder') return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const idx = indexFromY(directChildren(e.currentTarget as HTMLElement, '.folder'), e.clientY);
+    setDrop(d => (d && d.kind === 'folder' && d.index === idx ? d : { kind: 'folder', index: idx }));
+  }, []);
+
+  const folderDrop = useCallback((e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'folder') return;
+    e.preventDefault();
+    performFolderDrop(indexFromY(directChildren(e.currentTarget as HTMLElement, '.folder'), e.clientY));
+  }, [performFolderDrop]);
+
+  const folderDragLeave = useCallback((e: React.DragEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const rt = e.relatedTarget as Node | null;
+    if (rt && el.contains(rt)) return;
+    setDrop(d => (d && d.kind === 'folder' ? null : d));
+  }, []);
+
+  const folderHeadDragOver = useCallback((folderId: string, kidsLength: number, e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'conn') return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDrop(d =>
+      d && d.kind === 'conn' && d.container === folderId && d.index === kidsLength && d.header
+        ? d
+        : { kind: 'conn', container: folderId, index: kidsLength, header: true },
+    );
+  }, []);
+
+  const folderHeadDrop = useCallback((folderId: string, kidsLength: number, e: React.DragEvent) => {
+    if (dragRef.current?.kind !== 'conn') return;
+    e.preventDefault();
+    performConnDrop(folderId, kidsLength);
+  }, [performConnDrop]);
+
+  const folderHeadDragLeave = useCallback((folderId: string, e: React.DragEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const rt = e.relatedTarget as Node | null;
+    if (rt && el.contains(rt)) return;
+    setDrop(d => (d && d.kind === 'conn' && d.container === folderId && d.header ? null : d));
+  }, []);
 
   /** Container de conexões (corpo de pasta ou raiz): soltar entre/sobre as linhas. */
   function connDropProps(container: string | null) {
     return {
-      onDragOver: (e: React.DragEvent) => {
-        if (drag?.kind !== 'conn') return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        const idx = indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY);
-        setDrop(d =>
-          d && d.kind === 'conn' && d.container === container && d.index === idx && !d.header
-            ? d
-            : { kind: 'conn', container, index: idx },
-        );
-      },
-      onDrop: (e: React.DragEvent) => {
-        if (drag?.kind !== 'conn') return;
-        e.preventDefault();
-        performConnDrop(container, indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY));
-      },
-      onDragLeave: (e: React.DragEvent) => {
-        const el = e.currentTarget as HTMLElement;
-        const rt = e.relatedTarget as Node | null;
-        if (rt && el.contains(rt)) return;
-        setDrop(d => (d && d.kind === 'conn' && d.container === container ? null : d));
-      },
+      onDragOver: (e: React.DragEvent) => connDragOver(container, e),
+      onDrop: (e: React.DragEvent) => connDrop(container, e),
+      onDragLeave: (e: React.DragEvent) => connDragLeave(container, e),
     };
   }
 
-  /** Área da árvore: reordenar pastas pelas metades dos blocos. */
   function folderDropProps() {
     return {
-      onDragOver: (e: React.DragEvent) => {
-        if (drag?.kind !== 'folder') return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        const idx = indexFromY(directChildren(e.currentTarget as HTMLElement, '.folder'), e.clientY);
-        setDrop(d => (d && d.kind === 'folder' && d.index === idx ? d : { kind: 'folder', index: idx }));
-      },
-      onDrop: (e: React.DragEvent) => {
-        if (drag?.kind !== 'folder') return;
-        e.preventDefault();
-        performFolderDrop(indexFromY(directChildren(e.currentTarget as HTMLElement, '.folder'), e.clientY));
-      },
-      onDragLeave: (e: React.DragEvent) => {
-        const el = e.currentTarget as HTMLElement;
-        const rt = e.relatedTarget as Node | null;
-        if (rt && el.contains(rt)) return;
-        setDrop(d => (d && d.kind === 'folder' ? null : d));
-      },
+      onDragOver: folderDragOver,
+      onDrop: folderDrop,
+      onDragLeave: folderDragLeave,
     };
   }
 
@@ -360,10 +452,33 @@ export function ConnectionTree({
             ? 'after'
             : null
         : null;
-    return (
+    const isDragging = drag?.kind === 'conn' && drag.id === c.id;
+    const deps: unknown[] = [
+      c,
+      idx,
+      container,
+      count,
+      isActive,
+      openTabs,
+      err,
+      busy,
+      session,
+      filtering,
+      clientBlocked,
+      isDragging,
+      line,
+      onConnect,
+      dragStart,
+      dragEnd,
+      handleTreeNav,
+      openMenu,
+    ];
+    const cached = connRowCacheRef.current.get(c.id);
+    if (cached && sameDeps(cached.deps, deps)) return cached.element;
+    const element = (
       <div
         className={`conn${isActive ? ' is-active' : ''}${isOpen ? ' is-open' : ''}${err ? ' conn--err' : ''}${
-          drag?.kind === 'conn' && drag.id === c.id ? ' is-dragging' : ''
+          isDragging ? ' is-dragging' : ''
         }${line ? ` conn--drop-${line}` : ''}`}
         style={{ '--conn-color': connectionColorVar(c.color), '--i': Math.min(idx, 16) } as React.CSSProperties}
         role="listitem"
@@ -459,12 +574,16 @@ export function ConnectionTree({
         </button>
       </div>
     );
+    connRowCacheRef.current.set(c.id, { deps, element });
+    return element;
   }
 
   function renderFolder(f: FolderRecord, fi: number) {
     const kids = childrenOf(f.id);
     const openFolder = !f.collapsed;
     const headerHot = drop?.kind === 'conn' && drop.container === f.id && drop.header === true;
+    const bodyDrop =
+      drop?.kind === 'conn' && drop.container === f.id && !drop.header && !kids.length;
     const line =
       drop?.kind === 'folder'
         ? drop.index === fi
@@ -473,9 +592,41 @@ export function ConnectionTree({
             ? 'after'
             : null
         : null;
-    return (
+    const isDraggingFolder = drag?.kind === 'folder' && drag.id === f.id;
+    const folderActiveId = kids.some(c => c.id === activeId) ? activeId : null;
+    const folderBusyId = kids.some(c => c.id === busyId) ? busyId : null;
+    const folderSession = folderActiveId ? session : null;
+    const deps: unknown[] = [
+      f,
+      fi,
+      folders.length,
+      kids,
+      openFolder,
+      headerHot,
+      bodyDrop,
+      line,
+      isDraggingFolder,
+      filtering,
+      folderActiveId,
+      tabCountById,
+      folderSession,
+      errorById,
+      folderBusyId,
+      clientBlocked,
+      onToggleFolder,
+      dragStart,
+      dragEnd,
+      handleTreeNav,
+      openMenu,
+      folderHeadDragOver,
+      folderHeadDrop,
+      folderHeadDragLeave,
+    ];
+    const cached = folderRowCacheRef.current.get(f.id);
+    if (cached && sameDeps(cached.deps, deps)) return cached.element;
+    const element = (
       <div
-        className={`folder${drag?.kind === 'folder' && drag.id === f.id ? ' is-dragging' : ''}`}
+        className={`folder${isDraggingFolder ? ' is-dragging' : ''}`}
         role="listitem"
       >
         <div
@@ -506,27 +657,9 @@ export function ConnectionTree({
             e.preventDefault();
             openMenu('folder', f.id, e.clientX, e.clientY);
           }}
-          onDragOver={e => {
-            if (drag?.kind !== 'conn') return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            setDrop(d =>
-              d && d.kind === 'conn' && d.container === f.id && d.index === kids.length && d.header
-                ? d
-                : { kind: 'conn', container: f.id, index: kids.length, header: true },
-            );
-          }}
-          onDrop={e => {
-            if (drag?.kind !== 'conn') return;
-            e.preventDefault();
-            performConnDrop(f.id, kids.length);
-          }}
-          onDragLeave={e => {
-            const el = e.currentTarget as HTMLElement;
-            const rt = e.relatedTarget as Node | null;
-            if (rt && el.contains(rt)) return;
-            setDrop(d => (d && d.kind === 'conn' && d.container === f.id && d.header ? null : d));
-          }}
+          onDragOver={e => folderHeadDragOver(f.id, kids.length, e)}
+          onDrop={e => folderHeadDrop(f.id, kids.length, e)}
+          onDragLeave={e => folderHeadDragLeave(f.id, e)}
         >
           <span className={`folder__chev${openFolder ? ' is-open' : ''}`} aria-hidden="true">
             <IconChevron size={12} />
@@ -553,9 +686,7 @@ export function ConnectionTree({
 
         {openFolder && (
           <div
-            className={`folder__body${
-              drop?.kind === 'conn' && drop.container === f.id && !drop.header && !kids.length ? ' folder__body--drop' : ''
-            }`}
+            className={`folder__body${bodyDrop ? ' folder__body--drop' : ''}`}
             role="list"
             aria-label={`Conexões em ${f.name}`}
             {...connDropProps(f.id)}
@@ -568,6 +699,8 @@ export function ConnectionTree({
         )}
       </div>
     );
+    folderRowCacheRef.current.set(f.id, { deps, element });
+    return element;
   }
 
   /* ------------------------------ Estado vazio --------------------------- */

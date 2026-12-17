@@ -597,3 +597,32 @@ motivo aqui.
     papel do PDF em `tokens.css` (`--pdf-page-bg`, `--pdf-page-shadow`).
   Cobertura de regressão: `npm test` (106 scripts), `npm run lint`,
   `npm run typecheck` e `npm run build`.
+- **2026-12-17 — Bloco M da varredura UI/UX (M1–M15):** aplicadas as correções
+  médias do plano `octobase-uiux-scan`. Decisões locais:
+  - M1: `disposeTabMonacoModels` descarta no fechamento da aba todos os modelos
+    com path `session-<id>.sql`, `program-<id>-*`, `source-<id>-*` e
+    `detail-<id>-*` (inclusive os de Fonte/DDL); o descarte roda num macrotask
+    para o editor soltar o modelo antes.
+  - M3: a Fonte sincroniza o texto via `pushEditOperations` preservando cursor e
+    rolagem, em vez de `value` controlado (que chamava `setValue`).
+  - M4: o Modal captura o foco anterior no primeiro render, antes do `autoFocus`
+    dos campos, garantindo o retorno ao gatilho.
+  - M5: o diálogo de parâmetros do debug usa token de sequência por aba; fechar
+    o diálogo invalida respostas em voo.
+  - M7: a árvore de conexões memoiza listas derivadas e o elemento de cada
+    linha/pasta; callbacks de drag/drop são estáveis via refs do estado atual.
+  - M8: a tabela de Conexões ativas virtualiza acima de 80 linhas com altura
+    medida da primeira linha; abaixo disso renderiza tudo.
+  - M9: DDL invalida a listagem das abas SQL em segundo plano (`listedFilter`
+    nulo) e só recarrega a aba ativa (e a originadora do DDL); as demais
+    consultam ao ativar.
+  - M10: `Cell` do grid é `React.memo` com row/coluna/handlers estáveis; links
+    FK passam o objeto memorizado de `cachedLinkedQuery`.
+  - M14: padrões de traço distintos por tipo de join (INNER sólida, LEFT longa,
+    RIGHT curta, FULL dupla, CROSS curta, WHERE espaçada, NATURAL/USING
+    intercaladas) + lista `sr-only` de relações; DESIGN.md atualizado.
+  - M15: trocar localidade/restaurar padrões com máscaras customizadas pede
+    confirmação via `ConfirmDialog` em portal.
+  Cobertura de regressão: `test:pure-helpers` ganhou casos de literais/comentários
+  no beautifier; `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
+  `npm run build` verdes.

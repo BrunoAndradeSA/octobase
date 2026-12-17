@@ -326,6 +326,8 @@ export default function App() {
   const programCursorLineRef = useRef(1);
   /** Geração do Start por aba: cancelar/fechar durante o voo impede ressurreição. */
   const debugStartSeqRef = useRef<Record<string, number>>({});
+  /** Geração do diálogo de parâmetros: resposta lenta não reabre/sobrescreve. */
+  const debugParamsSeqRef = useRef<Record<string, number>>({});
   /** Aviso de dependências sem debug info (PRD-007): exibido após o Start. */
   const debugDependencyWarningRef = useRef<Record<string, string>>({});
   /** Pré-compilação silenciosa do objeto ao entrar no modo debug (por aba). */
@@ -348,6 +350,7 @@ export default function App() {
         };
         prune(debugPrecompileRef.current);
         prune(debugStartSeqRef.current);
+        prune(debugParamsSeqRef.current);
         prune(debugOpSeqRef.current);
         prune(debugDependencyWarningRef.current);
         prune(debugDepsCacheRef.current);
@@ -384,18 +387,61 @@ export default function App() {
      painel Conexões). */
   useEffect(() => {
     if (!objMenu) return;
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    let raf = 0;
+    const focusItem = (item: HTMLElement | null | undefined) => {
+      item?.focus({ preventScroll: true });
+    };
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      const menu = objMenuRef.current;
+      if (!menu || menu.contains(document.activeElement)) return;
+      focusItem(menu.querySelector<HTMLElement>('[role="menuitem"]'));
+    });
     const onDown = (ev: MouseEvent) => {
       if (objMenuRef.current && ev.target instanceof Node && objMenuRef.current.contains(ev.target)) return;
       setObjMenu(null);
     };
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setObjMenu(null);
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        setObjMenu(null);
+        if (previous?.isConnected) {
+          window.requestAnimationFrame(() => previous.focus({ preventScroll: true }));
+        }
+        return;
+      }
+      if (
+        ev.key !== 'ArrowDown' &&
+        ev.key !== 'ArrowUp' &&
+        ev.key !== 'Home' &&
+        ev.key !== 'End'
+      ) {
+        return;
+      }
+      const items = [
+        ...(objMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? []),
+      ];
+      if (!items.length) return;
+      ev.preventDefault();
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      let next: number;
+      if (ev.key === 'Home') next = 0;
+      else if (ev.key === 'End') next = items.length - 1;
+      else if (current < 0) next = 0;
+      else {
+        const step = ev.key === 'ArrowDown' ? 1 : -1;
+        next = (current + step + items.length) % items.length;
+      }
+      focusItem(items[next]);
     };
     const onScroll = () => setObjMenu(null);
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
     return () => {
+      if (raf) window.cancelAnimationFrame(raf);
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll, true);
@@ -871,6 +917,7 @@ export default function App() {
     navigateDebugFrame,
     reloadDebugDialogOverload,
     reloadDebugDialogSubprogram,
+    closeDebugDialog,
     precompileDebugAtEntry,
     handleDebugFatal,
     runDebugStart,
@@ -892,6 +939,7 @@ export default function App() {
     programCursorLineRef,
     debugStartSeqRef,
     debugOpSeqRef,
+    debugParamsSeqRef,
     debugDependencyWarningRef,
     debugPrecompileRef,
     debugDepsCacheRef,
@@ -1608,7 +1656,7 @@ export default function App() {
       compileProgram,
       setProgramUnit,
       debugDialog,
-      setDebugDialog,
+      closeDebugDialog,
       debugExternal,
       setDebugExternal,
     },

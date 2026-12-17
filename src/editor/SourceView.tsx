@@ -116,6 +116,39 @@ export function SourceView({
     editor.focus();
   }
 
+  /* Após recompilar, a fonte em cache muda enquanto a aba pode estar oculta.
+     Troca o texto via pushEditOperations preservando cursor e rolagem, em vez
+     de `value` controlado (que faria o wrapper chamar setValue e perder a view). */
+  function syncModelPreservingView(text: string) {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model || model.isDisposed()) return;
+    if (model.getValue() === text) return;
+    const position = editor.getPosition();
+    const scrollTop = editor.getScrollTop();
+    const scrollLeft = editor.getScrollLeft();
+    model.pushEditOperations(
+      [],
+      [{ range: model.getFullModelRange(), text }],
+      () => null,
+    );
+    if (position) {
+      const line = Math.min(position.lineNumber, model.getLineCount());
+      editor.setPosition({
+        lineNumber: line,
+        column: Math.min(position.column, model.getLineMaxColumn(line)),
+      });
+    }
+    editor.setScrollTop(scrollTop);
+    editor.setScrollLeft(scrollLeft);
+  }
+
+  useEffect(() => {
+    if (!editorReady) return;
+    syncModelPreservingView(shown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, editorReady, path]);
+
   /* Markers e decoração da linha inteira na fonte somente leitura. O owner é
      próprio para não disputar markers com o Program Window. */
   useEffect(() => {
@@ -227,7 +260,7 @@ export function SourceView({
           language={PLSQL_LANG}
           theme={monacoTheme}
           path={path}
-          value={shown}
+          defaultValue={shown}
           beforeMount={OCTOBASE_BEFORE_MOUNT}
           onMount={(editor, monaco) => {
             monacoRuntime.current = monaco;
@@ -236,23 +269,6 @@ export function SourceView({
             setEditorReady(n => n + 1);
             layoutCleanupRef.current?.();
             layoutCleanupRef.current = installEditorLayout(editor);
-            /* `keepCurrentModel` preserva o modelo por path, mas o value inicial
-               não é reaplicado ao remontar. Após compilar, a fonte em cache muda
-               enquanto a aba está oculta; sincroniza sem perder a posição. */
-            const model = editor.getModel();
-            if (model && model.getValue() !== shown) {
-              const position = editor.getPosition();
-              const scrollTop = editor.getScrollTop();
-              model.setValue(shown);
-              if (position) {
-                const line = Math.min(position.lineNumber, model.getLineCount());
-                editor.setPosition({
-                  lineNumber: line,
-                  column: Math.min(position.column, model.getLineMaxColumn(line)),
-                });
-              }
-              editor.setScrollTop(scrollTop);
-            }
           }}
           options={SOURCE_OPTIONS}
           keepCurrentModel

@@ -6693,6 +6693,17 @@ select.input {
   background: var(--accent-soft);
 }
 
+.sessions-table tbody tr.sessions-spacer td,
+.sessions-table tbody tr.sessions-spacer:hover td {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.sessions-table tbody tr.sessions-spacer {
+  pointer-events: none;
+}
+
 .sessions-row.is-blocked td:first-child {
   border-left-color: var(--danger);
 }
