@@ -15,6 +15,7 @@ function test(name, fn) {
 
 test('defaults: máscaras Oracle canônicas', () => {
   assert.deepStrictEqual(fmt.DEFAULT_DATA_FORMATS, {
+    locale: 'pt-BR',
     date: 'DD-MON-RR HH24:MI:SS',
     timestamp: 'DD-MON-RR HH.MI.SSXFF AM',
     timestampTz: 'DD-MON-RR HH.MI.SSXFF AM TZR',
@@ -54,6 +55,65 @@ test('normalização: defaults, parcial e number vazio', () => {
     fmt.normalizeDataFormats({ ...fmt.DEFAULT_DATA_FORMATS, number: '' }).number,
     '',
   );
+});
+
+test('catálogo de localidades: 12 ids, Intl suportado e cinco máscaras válidas', () => {
+  assert.strictEqual(fmt.DEFAULT_DATA_LOCALE, 'pt-BR');
+  assert.deepStrictEqual(
+    fmt.DATA_LOCALES.map(locale => locale.id),
+    ['pt-BR', 'en-US', 'en-GB', 'es-ES', 'es-MX', 'fr-FR', 'de-DE', 'it-IT', 'pt-PT', 'ja-JP', 'zh-CN', 'ru-RU'],
+  );
+  for (const locale of fmt.DATA_LOCALES) {
+    assert.ok(locale.label.length > 0);
+    assert.doesNotThrow(() => new Intl.DateTimeFormat(locale.id));
+    assert.doesNotThrow(() => new Intl.NumberFormat(locale.id));
+    assert.deepStrictEqual(
+      Object.keys(locale.masks).sort(),
+      [...fmt.DATA_FORMAT_KINDS].sort(),
+    );
+    for (const kind of fmt.DATA_FORMAT_KINDS) {
+      assert.strictEqual(
+        fmt.validateDataFormat(kind, locale.masks[kind]),
+        null,
+        `${locale.id}/${kind}`,
+      );
+    }
+  }
+});
+
+test('presets: pt-BR e en-US, com XFF6 antes do meridiano', () => {
+  assert.deepStrictEqual(fmt.dataFormatsForLocale('pt-BR'), {
+    locale: 'pt-BR',
+    date: 'DD/MM/YYYY HH24:MI:SS',
+    timestamp: 'DD/MM/YYYY HH24:MI:SSXFF6',
+    timestampTz: 'DD/MM/YYYY HH24:MI:SSXFF6 TZR',
+    timestampLtz: 'DD/MM/YYYY HH24:MI:SSXFF6',
+    number: 'FM999G999G999G999G990D00',
+  });
+  assert.deepStrictEqual(fmt.dataFormatsForLocale('en-US'), {
+    locale: 'en-US',
+    date: 'MM/DD/YYYY HH12:MI:SS AM',
+    timestamp: 'MM/DD/YYYY HH12:MI:SSXFF6 AM',
+    timestampTz: 'MM/DD/YYYY HH12:MI:SSXFF6 AM TZR',
+    timestampLtz: 'MM/DD/YYYY HH12:MI:SSXFF6 AM',
+    number: 'FM999G999G999G999G990D00',
+  });
+  assert.strictEqual(fmt.dataFormatsForLocale('xx-XX'), null);
+  assert.strictEqual(fmt.isDataLocale('pt-BR'), true);
+  assert.strictEqual(fmt.isDataLocale('xx-XX'), false);
+});
+
+test('normalização: locale preservado, ausente/inválido cai em pt-BR', () => {
+  assert.strictEqual(fmt.normalizeDataFormats(null).locale, 'pt-BR');
+  assert.strictEqual(fmt.normalizeDataFormats({ locale: 'xx-XX' }).locale, 'pt-BR');
+  assert.strictEqual(fmt.normalizeDataFormats({ locale: 'en-US' }).locale, 'en-US');
+});
+
+test('Personalizado: preset exato versus máscara editada', () => {
+  const pt = fmt.dataFormatsForLocale('pt-BR');
+  assert.strictEqual(fmt.isLocalePreset(pt), true);
+  assert.strictEqual(fmt.isLocalePreset({ ...pt, date: 'YYYY-MM-DD' }), false);
+  assert.strictEqual(fmt.isLocalePreset(fmt.DEFAULT_DATA_FORMATS), false);
 });
 
 test('detecção de tipo: DATE/TIMESTAMP/TZ/LTZ', () => {

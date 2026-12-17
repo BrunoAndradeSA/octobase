@@ -6,7 +6,7 @@
 export type DateFormatKind = 'date' | 'timestamp' | 'timestampTz' | 'timestampLtz';
 export type DataFormatKind = DateFormatKind | 'number';
 
-export interface DataFormats {
+export interface DataFormatMasks {
   date: string;
   timestamp: string;
   timestampTz: string;
@@ -14,14 +14,15 @@ export interface DataFormats {
   number: string;
 }
 
-/** Formatos canônicos do Oracle; DATE ganha hora para não regredir o grid. */
-export const DEFAULT_DATA_FORMATS: Readonly<DataFormats> = Object.freeze({
-  date: 'DD-MON-RR HH24:MI:SS',
-  timestamp: 'DD-MON-RR HH.MI.SSXFF AM',
-  timestampTz: 'DD-MON-RR HH.MI.SSXFF AM TZR',
-  timestampLtz: 'DD-MON-RR HH.MI.SSXFF AM',
-  number: 'TM9',
-});
+export interface DataFormats extends DataFormatMasks {
+  locale: string;
+}
+
+export interface DataLocale {
+  id: string;
+  label: string;
+  masks: Readonly<DataFormatMasks>;
+}
 
 export const DATA_FORMAT_KINDS: readonly DataFormatKind[] = Object.freeze([
   'date',
@@ -30,6 +31,68 @@ export const DATA_FORMAT_KINDS: readonly DataFormatKind[] = Object.freeze([
   'timestampLtz',
   'number',
 ]);
+
+export const DEFAULT_DATA_LOCALE = 'pt-BR';
+
+function masksFor(date: string, time: string, meridiem = ''): DataFormatMasks {
+  const timestamp = `${date} ${time}XFF6${meridiem}`;
+  return {
+    date: `${date} ${time}${meridiem}`,
+    timestamp,
+    timestampTz: `${timestamp} TZR`,
+    timestampLtz: timestamp,
+    number: 'FM999G999G999G999G990D00',
+  };
+}
+
+/** Catálogo curado de localidades: presets Oracle + Intl da localidade. */
+export const DATA_LOCALES: readonly DataLocale[] = Object.freeze(
+  [
+    { id: 'pt-BR', label: 'Brasil (pt-BR)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'en-US', label: 'Estados Unidos (en-US)', masks: masksFor('MM/DD/YYYY', 'HH12:MI:SS', ' AM') },
+    { id: 'en-GB', label: 'Reino Unido (en-GB)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'es-ES', label: 'Espanha (es-ES)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'es-MX', label: 'México (es-MX)', masks: masksFor('DD/MM/YYYY', 'HH12:MI:SS', ' AM') },
+    { id: 'fr-FR', label: 'França (fr-FR)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'de-DE', label: 'Alemanha (de-DE)', masks: masksFor('DD.MM.YYYY', 'HH24:MI:SS') },
+    { id: 'it-IT', label: 'Itália (it-IT)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'pt-PT', label: 'Portugal (pt-PT)', masks: masksFor('DD/MM/YYYY', 'HH24:MI:SS') },
+    { id: 'ja-JP', label: 'Japão (ja-JP)', masks: masksFor('YYYY/MM/DD', 'HH24:MI:SS') },
+    { id: 'zh-CN', label: 'China (zh-CN)', masks: masksFor('YYYY/MM/DD', 'HH24:MI:SS') },
+    { id: 'ru-RU', label: 'Rússia (ru-RU)', masks: masksFor('DD.MM.YYYY', 'HH24:MI:SS') },
+  ].map(locale => Object.freeze({ ...locale, masks: Object.freeze(locale.masks) })),
+);
+
+export function dataLocaleById(id: unknown): DataLocale | null {
+  if (typeof id !== 'string') return null;
+  return DATA_LOCALES.find(locale => locale.id === id) ?? null;
+}
+
+export function isDataLocale(id: unknown): boolean {
+  return dataLocaleById(id) !== null;
+}
+
+export function dataFormatsForLocale(id: unknown): DataFormats | null {
+  const locale = dataLocaleById(id);
+  if (!locale) return null;
+  return { locale: locale.id, ...locale.masks };
+}
+
+export function isLocalePreset(formats: DataFormats): boolean {
+  const locale = dataLocaleById(formats.locale);
+  if (!locale) return false;
+  return DATA_FORMAT_KINDS.every(kind => formats[kind] === locale.masks[kind]);
+}
+
+/** Formatos canônicos do Oracle; DATE ganha hora para não regredir o grid. */
+export const DEFAULT_DATA_FORMATS: Readonly<DataFormats> = Object.freeze({
+  locale: DEFAULT_DATA_LOCALE,
+  date: 'DD-MON-RR HH24:MI:SS',
+  timestamp: 'DD-MON-RR HH.MI.SSXFF AM',
+  timestampTz: 'DD-MON-RR HH.MI.SSXFF AM TZR',
+  timestampLtz: 'DD-MON-RR HH.MI.SSXFF AM',
+  number: 'TM9',
+});
 
 class MaskError extends Error {}
 
@@ -247,6 +310,7 @@ export function normalizeDataFormats(raw: unknown): DataFormats {
       : fallback;
   };
   return {
+    locale: dataLocaleById(stored.locale)?.id ?? DEFAULT_DATA_LOCALE,
     date: pick('date', DEFAULT_DATA_FORMATS.date),
     timestamp: pick('timestamp', DEFAULT_DATA_FORMATS.timestamp),
     timestampTz: pick('timestampTz', DEFAULT_DATA_FORMATS.timestampTz),
