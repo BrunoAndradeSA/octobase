@@ -110,14 +110,16 @@ export function InvalidObjectList({
               >
                 última compilação <b>{dateLabel}</b>
               </span>
-              {obj.compiledBy ? (
-                <span
-                  className="invalid-row__who"
-                  title="OSUSER do último ALTER/CREATE bem-sucedido em DBA_AUDIT_TRAIL (best-effort)"
-                >
-                  por <b>{obj.compiledBy}</b>
-                </span>
-              ) : null}
+              <span
+                className="invalid-row__who"
+                title={
+                  obj.compiledBy
+                    ? 'OSUSER do último ALTER/CREATE bem-sucedido em DBA_AUDIT_TRAIL (best-effort)'
+                    : 'Sem registro em DBA_AUDIT_TRAIL — auditoria DDL desabilitada ou sem permissão (best-effort)'
+                }
+              >
+                por <b>{obj.compiledBy ?? '—'}</b>
+              </span>
               <button
                 type="button"
                 className="btn btn--ghost invalid-row__compile"

@@ -600,7 +600,8 @@ nada é inventado.
 - Primeira faixa: ícone do tipo com a cor curada do catálogo do Explorer (o mesmo
   ícone da árvore), nome em mono 12.5px (botão que abre o objeto), chip com o tipo
   exato (`PACKAGE BODY` não é confundido com `PACKAGE`), `última compilação` com a
-  data/hora em mono e, quando a auditoria DDL está legível, `por OSUSER`; ação
+  data/hora em mono e `por OSUSER` (ou `por —` com tooltip quando a auditoria DDL
+  não está legível — best-effort); ação
   `Compilar` discreta à direita (desabilitada para tipos sem `ALTER ... COMPILE`).
 - Segunda faixa: primeiro erro de `USER_ERRORS` em `--danger` (linha + texto,
   truncado em 2 linhas com tooltip completo); quando o dicionário não registra erro

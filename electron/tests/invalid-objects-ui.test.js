@@ -68,6 +68,9 @@ assert.equal((listHtml.match(/invalid-row__icon/g) || []).length, 3);
 assert.match(listHtml, /10\/12\/2026 09:00:00/);
 assert.match(listHtml, /11\/12\/2026 10:05:00/);
 assert.match(listHtml, /por <b>bruno<\/b>/);
+/* Sem auditoria legível o campo continua visível como "—" com tooltip honesto. */
+assert.match(listHtml, /por <b>—<\/b>/);
+assert.match(listHtml, /Sem registro em DBA_AUDIT_TRAIL/);
 assert.match(listHtml, /linha 1: ORA-00904/);
 assert.match(listHtml, /linha 12: PLS-00306/);
 assert.match(listHtml, /Erro não registrado no dicionário \(USER_ERRORS vazio\)\./);
