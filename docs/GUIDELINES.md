@@ -472,6 +472,19 @@ motivo aqui.
   currency de NUMBER) e não há derivação automática de máscaras via `Intl`.
   Testes em `test:data-formats`, `test:preferences`, `test:formats-page-ui` e
   `test:grid-model`; o fallback `asDate` do grid também segue a localidade.
+- **2026-12-16 — DESC/DESCRIBE na SQL Window:** `DESC objeto`/`DESCRIBE objeto`
+  é sintaxe SQL*Plus e o driver devolvia ORA-00900 ao recebê-lo cru. O parser
+  compartilhado em `electron/sqlDescribe.ts` reconhece o comando no início do
+  statement (com comentários iniciais e `;` final) e resolve o alvo pelo mesmo
+  vocabulário `ObjectRef` da Command Window. A execução (`oracle:executeScript`
+  e `oracle:execute`) roda apenas consultas read-only ao dicionário
+  (`ALL_OBJECTS`, `ALL_TAB_COLUMNS`, `ALL_ARGUMENTS`/`ALL_PROCEDURES`), sem
+  alterar transação/schema, e devolve o resultado como grid (`COLUNA`, `TIPO`,
+  `OBRIGATÓRIO`, ou argumentos/subprogramas) com o SQL original preservado no
+  histórico. Schema omitido usa o schema corrente rastreado da sessão. A
+  Command Window reutiliza o mesmo núcleo estruturado e continua formatando o
+  transcript. Cobertura em `test:sql-describe`, `test:command-window` e
+  `test:statement-outcome`.
 - **2026-12-17 — Precisão de NUMBER nas máscaras:** (bug) o preset de
   localidade `FM999G999G999G999G990D00` aplicava as duas casas da máscara a
   qualquer NUMBER, então um campo `NUMBER` sem precisão com valor `1` aparecia
@@ -482,3 +495,13 @@ motivo aqui.
   máscara segue definindo agrupamento, sinais, limites e a presença do
   separador decimal; a prévia de Formatos de dados continua usando as casas da
   máscara. Coberto em `test:data-formats` (célula e exportação, pt-BR/en-US).
+- **2026-12-17 — Saída PL/SQL na SQL Window:** execução PL/SQL bem-sucedida
+  (`EXEC pr_mensagem`, bloco anônimo etc.) não exibe mais o card “PL/SQL
+  concluído com sucesso” na aba Resultados; o sucesso fica indicado pela aba de
+  execução e pela saída (DBMS_OUTPUT). Erros continuam no bloco `stmt__error`, e
+  o feedback textual compartilhado segue disponível para Command Window e status
+  bar (`statementFeedback` intacto; a decisão da aba vive em
+  `resultSuccessFeedback`). A área de saída `.exec__output` passou a ser flexível
+  e ocupa a altura disponível da região de resultados, com rolagem interna em
+  `.exec__output-pre` quando o conteúdo excede. Coberto em
+  `test:statement-feedback`; `docs/DESIGN.md` atualizado.

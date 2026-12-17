@@ -12,6 +12,8 @@ const cases = [
   ['WITH + MERGE é dml', 'WITH cte AS (SELECT 1 x FROM dual) MERGE INTO emp e USING cte c ON (e.id = c.x) WHEN MATCHED THEN UPDATE SET e.id = c.x', 'dml', 'MERGE', 'EMP'],
   ['WITH FUNCTION não vira dml', 'WITH FUNCTION f RETURN NUMBER IS BEGIN RETURN 1; END; SELECT f FROM dual', 'query', 'WITH'],
   ['DML comum preserva alvo', 'UPDATE emp SET sal = 1', 'dml', 'UPDATE', 'EMP'],
+  ['DESC é o comando SQL*Plus de descrição', 'DESC pedido', 'query', 'DESCRIBE', 'PEDIDO'],
+  ['DESCRIBE com owner usa o objeto', 'DESCRIBE scott.emp', 'query', 'DESCRIBE', 'EMP'],
 ];
 
 for (const [name, sql, kind, verb, objectName] of cases) {

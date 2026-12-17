@@ -24,10 +24,16 @@ export type StatementFeedback = {
   rows?: number;
 };
 
-type StatementLike = {
+export type StatementLike = {
   rowsAffected?: number;
   outcome?: StatementOutcome;
 };
+
+/** O que a aba Resultados mostra para um statement concluído com sucesso. */
+export type ResultSuccessFeedback =
+  | { mode: 'feedback'; feedback: StatementFeedback }
+  | { mode: 'fallback' }
+  | { mode: 'none' };
 
 type ObjectMeta = { noun: string; gender: 'f' | 'm' };
 
@@ -263,4 +269,14 @@ export function statementFeedback(tab: StatementLike): StatementFeedback | null 
     default:
       return otherFeedback(outcome);
   }
+}
+
+/** Decisão do card da aba Resultados para execução bem-sucedida. PL/SQL não
+    exibe card de sucesso: a área fica para a saída (DBMS_OUTPUT) e o erro tem
+    bloco próprio. O feedback textual de PL/SQL continua disponível na Command
+    Window e na status bar via `statementFeedback`. */
+export function resultSuccessFeedback(tab: StatementLike): ResultSuccessFeedback {
+  if (tab.outcome?.kind === 'plsql') return { mode: 'none' };
+  const feedback = statementFeedback(tab);
+  return feedback ? { mode: 'feedback', feedback } : { mode: 'fallback' };
 }

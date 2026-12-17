@@ -232,9 +232,11 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   aparece direto. Cada resultado abre com uma página de 200 linhas; o scroll usa o
   cursor do servidor para buscar mais (o rodapé informa quando há mais ou quando o
   resultado ficou parcial após Commit/Rollback/erro).
-  DML/DDL/PL/SQL sem grid mostram um card de sucesso na aba Resultados — `1 linha inserida
-  em EMP`, `Tabela EMP criada`, `PL/SQL concluído com sucesso` — em vez de um estado vazio;
-  DML pendente acrescenta o lembrete de Commit/Rollback.
+  DML/DDL sem grid mostram um card de sucesso na aba Resultados — `1 linha inserida
+  em EMP`, `Tabela EMP criada` — em vez de um estado vazio; DML pendente acrescenta o
+  lembrete de Commit/Rollback. PL/SQL bem-sucedido não mostra card: a região de
+  resultados fica para a saída (DBMS_OUTPUT), cuja área cresce até a altura disponível e
+  rola internamente quando o texto excede; erros continuam no bloco de erro.
 - **Fonte do objeto:** Monaco **só leitura** com a mesma linguagem, tema e tipografia do
   editor — o realce de PL/SQL e SQL do painel Fonte é o do editor, não uma segunda
   implementação. Sem minimapa nem sugestões; seleção, cópia, dobra e busca (Ctrl+F)

@@ -200,6 +200,9 @@ export function statementOutcome(sql: string): StatementOutcome {
   if (first === 'INSERT' || first === 'UPDATE' || first === 'DELETE' || first === 'MERGE') {
     return outcome('dml', first, { objectName: dmlTarget(tokens, first) });
   }
+  if (first === 'DESC' || first === 'DESCRIBE') {
+    return outcome('query', 'DESCRIBE', { objectName: readObjectName(tokens, 1) });
+  }
   if (first === 'BEGIN' || first === 'DECLARE' || first === 'CALL' || first === 'EXEC' || first === 'EXECUTE') {
     return outcome('plsql', first);
   }

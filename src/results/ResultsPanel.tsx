@@ -25,7 +25,11 @@ import {
 import { tabStore } from '../state/appStore';
 import { useActiveTabField, useTabsSelector } from '../state/useTabs';
 import { renderProbe } from '../debug/renderMetrics';
-import { statementFeedback, type StatementFeedback } from '../services/statementFeedback';
+import {
+  resultSuccessFeedback,
+  statementFeedback,
+  type StatementFeedback,
+} from '../services/statementFeedback';
 import { getOctoBaseApi } from '../services/api';
 import { isCompilableSourceType } from '../editor/sourceType';
 import type { CompileError } from '../services/programDocument';
@@ -220,6 +224,10 @@ function ResultsPanelInner({
   const execTab = execTabs[execIdx] ?? null;
   const execRows = execTab?.rows?.length ?? 0;
   const execFeedback = useMemo(() => (execTab?.ok ? statementFeedback(execTab) : null), [execTab]);
+  const execSuccess = useMemo(
+    () => (execTab?.ok ? resultSuccessFeedback(execTab) : null),
+    [execTab],
+  );
 
   /* Seções sob demanda do detalhe (movido do App — o painel é o dono de
      bottom/objectPanel; patchTab de bottom roda isto AQUI, sem tocar o App). */
@@ -632,9 +640,12 @@ function ResultsPanelInner({
                             gridRef={resultGridRef}
                           />
                         </>
-                      ) : execFeedback ? (
-                        <StatementFeedbackView feedback={execFeedback} pendingTx={txPending} />
-                      ) : (
+                      ) : execSuccess?.mode === 'feedback' ? (
+                        <StatementFeedbackView
+                          feedback={execSuccess.feedback}
+                          pendingTx={txPending}
+                        />
+                      ) : execSuccess?.mode === 'fallback' ? (
                         <StatementFeedbackView
                           feedback={{
                             kind: 'other',
@@ -644,7 +655,7 @@ function ResultsPanelInner({
                           }}
                           pendingTx={false}
                         />
-                      )}
+                      ) : null}
                     </>
                   ) : (
                     <>

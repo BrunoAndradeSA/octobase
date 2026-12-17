@@ -37,6 +37,11 @@ import { splitScript } from './sqlSplit';
 import { statementOutcome } from './statement-outcome';
 import { nextTxDirty, txEffect } from './tx-state';
 import { cleanStatement, detectSubstitution, isCommentOnly } from './sqlText';
+import {
+  describeTarget,
+  parseDescribeCommand,
+  type DescribeExecutor,
+} from './sqlDescribe';
 import { pickBinds } from './sqlBinds';
 import { wrapExecStatement } from './exec-wrap';
 import { ensureDbmsOutput, drainDbmsOutput } from './dbms-output';
@@ -94,6 +99,35 @@ type ConnParams = {
   connectString: string; // host:port/service | TNS alias | EZCONNECT
   privilege?: number; // oracledb.SYSDBA / SYSOPER
 };
+
+/** Executor de dicionário do DESCRIBE dentro da sessão da aba (read-only). */
+function describeExecutor(session: OracleSession): DescribeExecutor {
+  return async (sql, binds) => {
+    const r = await session.conn.execute(sql, binds, {
+      outFormat: oracledb.OUT_FORMAT_OBJECT,
+    });
+    return (r.rows as any[]) ?? [];
+  };
+}
+
+/** Metadados sintéticos das colunas do DESCRIBE: todas saem como VARCHAR2
+    para o grid formatar como texto e o columnInfo manter o contrato. */
+function describeMeta(columns: string[]): any[] {
+  return columns.map(name => ({
+    name,
+    dbType: { name: 'DB_TYPE_VARCHAR', columnTypeName: 'VARCHAR2' },
+    nullable: false,
+  }));
+}
+
+function describeOutcome(target: { name: string }, objectType: string) {
+  return {
+    kind: 'query' as const,
+    verb: 'DESCRIBE',
+    objectType,
+    objectName: target.name,
+  };
+}
 
 /* LOBs acionáveis por execução da SQL Window. O registry guarda 5.000 handles
    por sessão; 4.000 deixa folga e cobre as primeiras 2.000 linhas carregadas
@@ -203,6 +237,40 @@ handleIpc('oracle:execute', async (_e, sessionId: string, sql: string, binds: an
     /* Opções do driver vêm do renderer; nunca repassar cru (autoCommit,
        resultSet, maxRows sem teto). O caminho suportado é executeScript. */
     const clean = cleanStatement(String(sql ?? ''));
+    const describe = parseDescribeCommand(clean);
+    if (describe.kind === 'error') {
+      return { ok: false, error: describe.message, pendingTx: session.txDirty };
+    }
+    if (describe.kind === 'describe') {
+      try {
+        const result = await describeTarget(
+          describeExecutor(session),
+          describe.target,
+          sessionSchema(session),
+        );
+        if (result.missing) {
+          return {
+            ok: false,
+            error: `Objeto ${result.label} não encontrado.`,
+            pendingTx: session.txDirty,
+          };
+        }
+        const meta = describeMeta(result.columns);
+        return {
+          rows: sanitizeResultRows(result.rows, session.id, meta) as Record<string, unknown>[],
+          columns: result.columns,
+          rowsAffected: 0,
+          outcome: describeOutcome(describe.target, result.objectType),
+          pendingTx: session.txDirty,
+        };
+      } catch (e: any) {
+        return {
+          ok: false,
+          error: String(e?.message ?? e),
+          pendingTx: session.txDirty,
+        };
+      }
+    }
     // EXEC/EXECUTE (SQL*Plus) viram bloco anônimo: o outcome mantém o verb do original.
     const execSql = wrapExecStatement(clean);
     const kind = statementOutcome(clean).kind;
@@ -302,10 +370,63 @@ async function runExecuteScript(
   const metaCache = new Map<string, TableMeta>();
 
   for (const sql of statements) {
-    const outcome0 = statementOutcome(sql);
     // EXEC/EXECUTE viram bloco anônimo; o outcome preserva o verb do statement original.
     const cleaned = sql;
     const statementSchema = schema;
+    const describe = parseDescribeCommand(cleaned);
+    if (describe.kind !== 'none') {
+      try {
+        if (describe.kind === 'error') throw new Error(describe.message);
+        const result = await describeTarget(
+          describeExecutor(session),
+          describe.target,
+          statementSchema,
+        );
+        if (result.missing) {
+          throw new Error(`Objeto ${result.label} não encontrado.`);
+        }
+        const meta = describeMeta(result.columns);
+        executed.push({
+          result: {
+            sql: sql.slice(0, 200),
+            ok: true,
+            rows: sanitizeResultRows(result.rows, session.id, meta, lobBudget),
+            columns: result.columns,
+            rowsAffected: 0,
+            outcome: describeOutcome(describe.target, result.objectType),
+          },
+          meta,
+          visibleMeta: meta,
+          tables: [],
+          infoTables: [],
+          linkTable: null,
+          linkMeta: null,
+          editMeta: null,
+          schema: statementSchema,
+        });
+      } catch (err: any) {
+        const out = session.dbmsOut === true ? await drainDbmsOutput(session) : null;
+        executed.push({
+          result: {
+            sql: sql.slice(0, 200),
+            ok: false,
+            error: String(err?.message ?? err),
+            output: out && out.lines.length ? { lines: out.lines, capped: out.capped } : undefined,
+          },
+          meta: [],
+          visibleMeta: [],
+          tables: [],
+          infoTables: [],
+          linkTable: null,
+          linkMeta: null,
+          editMeta: null,
+          schema: statementSchema,
+        });
+        break;
+      }
+      continue;
+    }
+    const outcome0 = statementOutcome(sql);
     /* Só projeção de uma tabela permite mapear coluna -> FK sem ambiguidade. */
     const linkTable = simpleProjectionTable(cleaned);
     let linkMeta: TableMeta | undefined;

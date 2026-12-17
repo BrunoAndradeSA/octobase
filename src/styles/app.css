@@ -2241,6 +2241,10 @@ select.input {
 
 /* Saída de DBMS_OUTPUT do statement ativo (EXEC e blocos anônimos) — spec 2026-10-24. */
 .exec__output {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
   margin: var(--pad-panel);
   border: 1px solid var(--border-hairline);
   border-radius: var(--r-card);
@@ -2248,22 +2252,26 @@ select.input {
 }
 
 .exec__output-h {
+  flex: none;
   padding: 6px 12px;
   color: var(--text-muted);
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .exec__output-pre {
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
-  max-height: 220px;
   overflow: auto;
   padding: 10px 12px;
   font-family: var(--font-mono);
   font-size: var(--fs-num);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .exec__output-trunc {
+  flex: none;
   margin: 0;
   padding: 6px 12px;
   border-top: 1px solid var(--border-hairline);

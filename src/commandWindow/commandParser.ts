@@ -2,8 +2,11 @@
    executável. Comandos SQL*Plus-like vêm do registro compartilhado; qualquer
    outro texto é SQL e segue intacto para o executor da sessão da aba. */
 import { wrapExecStatement } from '../../electron/exec-wrap';
+import { parseObjectTarget } from '../../electron/sqlDescribe';
 import { findCommandWindowCommand } from './commandRegistry';
 import type { ObjectRef } from '../types/objectRef';
+
+export { parseObjectTarget };
 
 export type CommandWindowTarget = Pick<ObjectRef, 'owner' | 'name' | 'subname'> & {
   owner: string;
@@ -22,69 +25,6 @@ export type CommandWindowAction =
   | { kind: 'rollback' }
   | { kind: 'help'; topic: string | null }
   | { kind: 'error'; message: string };
-
-type ParsedPart = { text: string; quoted: boolean };
-
-/** Divide `owner.objeto.membro` respeitando identificadores citados com `""`.
-    Devolve null para mais de três partes ou sintaxe inválida. */
-function splitObjectParts(text: string): ParsedPart[] | null {
-  const parts: ParsedPart[] = [];
-  let i = 0;
-  while (i < text.length) {
-    while (i < text.length && /\s/.test(text[i])) i++;
-    if (i >= text.length) return null;
-    const ch = text[i];
-    if (ch === '"') {
-      i++;
-      let value = '';
-      let closed = false;
-      while (i < text.length) {
-        if (text[i] === '"') {
-          if (text[i + 1] === '"') {
-            value += '"';
-            i += 2;
-            continue;
-          }
-          i++;
-          closed = true;
-          break;
-        }
-        value += text[i];
-        i++;
-      }
-      if (!closed || !value) return null;
-      parts.push({ text: value, quoted: true });
-    } else {
-      const start = i;
-      while (i < text.length && /[A-Za-z0-9_$#]/.test(text[i])) i++;
-      if (i === start) return null;
-      parts.push({ text: text.slice(start, i).toUpperCase(), quoted: false });
-    }
-    while (i < text.length && /\s/.test(text[i])) i++;
-    if (i >= text.length) break;
-    if (text[i] !== '.') return null;
-    i++;
-  }
-  return parts.length >= 1 && parts.length <= 3 ? parts : null;
-}
-
-/** Resolve o alvo de DESCRIBE no vocabulário do ObjectRef. Sem owner explícito
-    o chamador usa o schema da sessão; aqui só preservamos o que foi digitado. */
-export function parseObjectTarget(text: string): CommandWindowTarget | null {
-  const parts = splitObjectParts(text.trim());
-  if (!parts) return null;
-  if (parts.length === 1) {
-    return { owner: '', name: parts[0].text };
-  }
-  if (parts.length === 2) {
-    return { owner: parts[0].text, name: parts[1].text };
-  }
-  return {
-    owner: parts[0].text,
-    name: parts[1].text,
-    subname: parts[2].text,
-  };
-}
 
 /** Primeira palavra sem caixa e o resto da linha preservado. */
 function headAndRest(raw: string): { head: string; rest: string } {
