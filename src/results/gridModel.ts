@@ -4,15 +4,18 @@ import type { EditColumn } from '../../electron/editTypes';
 import type { LobRef } from '../../electron/lobContent';
 
 
-export function asDate(value: any): { label: string; title: string } | null {
+export function asDate(
+  value: any,
+  locale = 'pt-BR',
+): { label: string; title: string } | null {
   if (value instanceof Date) {
     if (isNaN(value.getTime())) return null;
-    return { label: value.toLocaleString('pt-BR'), title: value.toISOString() };
+    return { label: value.toLocaleString(locale), title: value.toISOString() };
   }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
     const d = new Date(value);
     if (isNaN(d.getTime())) return null;
-    return { label: d.toLocaleString('pt-BR'), title: value };
+    return { label: d.toLocaleString(locale), title: value };
   }
   return null;
 }

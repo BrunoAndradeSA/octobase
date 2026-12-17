@@ -221,7 +221,7 @@ function Cell({
     /* Tipo de data com máscara inválida: mantém a leitura atual em vez de
        despejar o ISO cru. Tipo conhecido não-data nunca cai aqui (VARCHAR2 com
        texto ISO continua texto; a decisão é pelo tipo da coluna). */
-    const dt = !type || dateKindForType(type) ? asDate(value) : null;
+    const dt = !type || dateKindForType(type) ? asDate(value, formats.locale) : null;
     if (dt) {
       className = 'cell--date';
       title = dt.title;

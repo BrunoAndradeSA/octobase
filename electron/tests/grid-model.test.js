@@ -37,6 +37,14 @@ let passed = 0;
   passed++;
 }
 
+/* asDate: locale opcional define o rótulo; default continua pt-BR. */
+{
+  const d = new Date(2026, 10, 15, 19, 37, 5);
+  assert.strictEqual(asDate(d).label, d.toLocaleString('pt-BR'));
+  assert.strictEqual(asDate(d, 'en-US').label, d.toLocaleString('en-US'));
+  passed++;
+}
+
 /* numericColumns: coluna com valores todos numéricos entra; texto/nula sai. */
 {
   const cols = numericColumns(
