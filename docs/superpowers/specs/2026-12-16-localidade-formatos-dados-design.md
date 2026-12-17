@@ -95,9 +95,10 @@ Localidades iniciais e padrão de data/hora:
 
 - `date = "<data> <hora>"`. DATE mantém a hora para não regredir o grid (decisão
   vigente do `DESIGN.md`); a parte de data segue o padrão da localidade.
-- `timestamp = "<data> <hora>XFF6"`, `timestampTz = "<timestamp> TZR"`,
-  `timestampLtz = "<timestamp>"`. `X` é o separador decimal da localidade, já
-  suportado pela máscara.
+- `timestamp` insere `XFF6` antes do meridiano quando houver: pt-BR
+  `DD/MM/YYYY HH24:MI:SSXFF6`, en-US `MM/DD/YYYY HH12:MI:SSXFF6 AM`;
+  `timestampTz` acrescenta ` TZR`; `timestampLtz` é igual a `timestamp`. `X` é o
+  separador decimal da localidade, já suportado pela máscara.
 - `number = "FM999G999G999G999G990D00"` em todas: `G`/`D` fazem os separadores
   virem da localidade, então prévia e saída mudam (pt-BR `1.234.567,89`,
   en-US `1,234,567.89`). O usuário pode trocar por `TM9`, vazio ou outra máscara
