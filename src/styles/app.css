@@ -515,9 +515,10 @@ html[data-window-hidden] .aurora__blob {
   min-height: 0;
 }
 
-/* Com 2+ abas o workspace ganha a linha da barra de sessões; a sidebar reserva
-   a mesma linha para Conexões continuar na altura da SQL Window e o Explorer
-   na altura de Resultados. O espaço vazio acompanha o trilho da barra. */
+/* Com pelo menos uma aba o workspace ganha a linha da barra de sessões; a
+   sidebar reserva a mesma linha para Conexões continuar na altura da SQL
+   Window e o Explorer na altura de Resultados. O espaço vazio acompanha o
+   trilho da barra. */
 .sidebar--tabbed {
   grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
 }
@@ -3773,8 +3774,9 @@ select.input {
 /* ================= Abas de execução / multi-sessão ====================== */
 /* Cada aba é uma janela SQL com sessão própria. O filete e o
    dot usam a cor da conexão; a aba ativa ganha o mesmo tint da árvore. */
-/* A barra de sessões só ocupa linha quando há 2+ abas; com 0/1 o workspace
-   mantém o layout original (editor + resultados), sem a dica de "nenhuma aba". */
+/* A barra de sessões ocupa a linha sempre que há pelo menos uma aba; manter a
+   altura fixa e a rolagem sem barra evita que a linha cresça (e desloque o
+   workspace) ao abrir mais abas. Com zero abas o layout fica no modo original. */
 .workspace--multi {
   grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
 }
@@ -3783,8 +3785,9 @@ select.input {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--h-sessionbar);
+  height: var(--h-sessionbar);
   min-width: 0;
+  overflow: hidden;
 }
 
 .sessionbar__tabs {
@@ -3792,10 +3795,16 @@ select.input {
   align-items: stretch;
   gap: 6px;
   min-width: 0;
+  height: 100%;
   flex: 1;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none;
   padding-bottom: 2px;
+}
+
+.sessionbar__tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .sessiontab {

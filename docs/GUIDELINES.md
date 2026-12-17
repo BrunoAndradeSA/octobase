@@ -648,3 +648,13 @@ motivo aqui.
     de 400 linhas e avisa seleções acima de 20.000 células antes de copiar.
   `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
   `npm run build` verdes.
+- **2026-12-17 — Barra de sessões desde a primeira aba:** antes a barra só
+  entrava com 2+ abas (ou Program/DER/Command), então abrir a segunda aba
+  criava a linha `--h-sessionbar` + gap e deslocava workspace e sidebar para
+  baixo. Agora `showTabBar` vale também para 1 aba (`tabs.length > 0`): a linha
+  já existe desde a primeira sessão (mantendo Conexões/Explorer alinhados aos
+  painéis), abrir/fechar a segunda aba não mexe no layout e a aba única ganha
+  fechar/adicionar sem depender do menu da conexão. A `.sessionbar` tem altura
+  fixa (`--h-sessionbar`) e a rolagem horizontal das abas não exibe barra
+  horizontal (evita crescimento da linha com muitas abas). DESIGN.md §5
+  atualizado.

@@ -624,8 +624,10 @@ nada é inventado.
 - Corpo: `grid-template-columns: 320px minmax(0, 1fr)`; workspace com duas linhas
   `minmax(240px, 38%)` (editor) e `1fr` (dados). A sidebar espelha as mesmas duas linhas:
   o card **Conexões** tem a altura da SQL Window e o **Explorer** a altura da aba de
-  resultados; com 2+ abas, a sidebar reserva também a linha da barra de sessões
-  (`--h-sessionbar`). As alturas são amarradas, então quem rola é o corpo de cada painel
+  resultados; com pelo menos uma aba de execução, a barra de sessões ocupa a linha
+  reservada (`--h-sessionbar`, altura fixa) e a sidebar espelha a mesma linha. Abrir
+  a segunda aba não desloca os painéis (a barra já estava lá desde a primeira; a
+  rolagem horizontal das abas não cresce a linha). As alturas são amarradas, então quem rola é o corpo de cada painel
   (Conexões rola internamente quando há muitas conexões), nunca a coluna inteira.
   Gap constante de 12px; padding 12px.
 - Zero sobreposição: cada elemento tem sua zona espacial. Nada de posicionamento absoluto

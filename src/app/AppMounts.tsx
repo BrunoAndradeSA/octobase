@@ -45,7 +45,7 @@ export function SessionTabMount({
   const programActive = useActiveTabField(t => Boolean(t?.program));
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
   const commandActive = useActiveTabField(t => Boolean(t?.command));
-  const showTabBar = tabs.length > 1 || programActive || diagramActive || commandActive;
+  const showTabBar = tabs.length > 0 || programActive || diagramActive || commandActive;
   if (!showTabBar) return null;
   return (
     <SessionTabBar
