@@ -247,21 +247,24 @@ let passed = 0;
   passed++;
 }
 
-/* Badge de status do job: running (âmbar) vence enabled (verde); senão vermelho. */
+/* Badge de status do job: glifo único (forma + tom) — running vence enabled. */
 {
   const { jobStatusBadge } = require('../../.tmp/objectmeta/src/explorer/jobActions.js');
   assert.deepStrictEqual(jobStatusBadge({ kind: 'scheduler', enabled: true, running: true }), {
     tone: 'warn',
+    icon: 'run',
     label: 'em execução',
     title: 'em execução',
   });
   assert.deepStrictEqual(jobStatusBadge({ kind: 'scheduler', enabled: true, running: false }), {
     tone: 'ok',
+    icon: 'check',
     label: 'agendado',
     title: 'habilitado',
   });
   assert.deepStrictEqual(jobStatusBadge({ kind: 'legacy', enabled: false, running: false }), {
     tone: 'danger',
+    icon: 'off',
     label: 'desabilitado',
     title: 'desabilitado',
   });

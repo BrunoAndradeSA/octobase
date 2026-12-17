@@ -6,16 +6,23 @@ export type JobActionOp = 'enable' | 'disable' | 'run';
 
 export type JobStatusBadge = {
   tone: 'ok' | 'warn' | 'danger';
+  /** Glifo curto da linha: forma distinta + tom semântico (nunca só cor). */
+  icon: 'check' | 'off' | 'run';
   label: string;
   title: string;
 };
 
 /** Status visual do job: running (âmbar) vence enabled (verde); senão
- *  desabilitado (vermelho). A cor acompanha dot + chip textual — nunca só cor. */
+ *  desabilitado (vermelho). Um glifo único de 12px substitui dot + cápsula
+ *  textual para não roubar largura do nome; o texto completo vai no title. */
 export function jobStatusBadge(job: JobInfo): JobStatusBadge {
-  if (job.running) return { tone: 'warn', label: 'em execução', title: 'em execução' };
-  if (job.enabled) return { tone: 'ok', label: 'agendado', title: 'habilitado' };
-  return { tone: 'danger', label: 'desabilitado', title: 'desabilitado' };
+  if (job.running) {
+    return { tone: 'warn', icon: 'run', label: 'em execução', title: 'em execução' };
+  }
+  if (job.enabled) {
+    return { tone: 'ok', icon: 'check', label: 'agendado', title: 'habilitado' };
+  }
+  return { tone: 'danger', icon: 'off', label: 'desabilitado', title: 'desabilitado' };
 }
 
 type JobTarget = Pick<ObjectRow, 'owner' | 'name' | 'job'>;

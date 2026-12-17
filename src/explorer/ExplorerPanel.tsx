@@ -7,10 +7,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Combobox, type ComboOption } from '../ui/Combobox';
 import {
+  IconCheck,
   IconChevron,
   IconChevronDown,
   IconCode,
   IconDatabase,
+  IconPlay,
   IconPlug,
   IconPlus,
   IconRefresh,
@@ -631,10 +633,19 @@ function ExplorerPanelInner({
                                     <span className="obj__tags">
                                       {o.invalid && <span className="chip chip--danger">invalid</span>}
                                       {jobBadge && (
-                                        <>
-                                          <span className={`dot dot--${jobBadge.tone}`} aria-hidden="true" />
-                                          <span className={`chip chip--${jobBadge.tone}`}>{jobBadge.label}</span>
-                                        </>
+                                        <span
+                                          className={`obj__status obj__status--${jobBadge.tone}`}
+                                          role="img"
+                                          aria-label={jobBadge.label}
+                                        >
+                                          {jobBadge.icon === 'run' ? (
+                                            <IconPlay size={12} />
+                                          ) : jobBadge.icon === 'off' ? (
+                                            <IconX size={12} />
+                                          ) : (
+                                            <IconCheck size={12} />
+                                          )}
+                                        </span>
                                       )}
                                     </span>
                                   </button>

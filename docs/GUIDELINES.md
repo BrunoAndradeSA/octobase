@@ -510,9 +510,11 @@ motivo aqui.
   (`USER_SCHEDULER_JOBS`) e legados (`USER_JOBS`). `*_OBJECTS` deixa de listar
   `JOB`/`SCHEDULER JOB` (evita duplicação); a contagem e o filtro de nome (INSTR)
   somam as duas views. Os jobs legados usam `to_char(job)` como nome e
-  `broken='N'` como habilitado; o estado visual é dot+chip (`--ok` habilitado/
-  `agendado`, `--danger` desabilitado, `--warn` em execução) — a cor nunca fica
-  sozinha no nome (DESIGN §2/§7). Clique abre Propriedades + Script (DDL via
+  `broken='N'` como habilitado; o estado visual é um glifo de 12px no fim da
+  linha — check `--ok` (habilitado/agendado), X `--danger` (desabilitado) e
+  play `--warn` (em execução) — com o estado completo no `aria-label`/`title`
+  da linha: forma + cor, nunca cor sozinha (DESIGN §2/§7), sem cápsula textual
+  repetida que roubava largura do nome. Clique abre Propriedades + Script (DDL via
   `DBMS_METADATA` `PROCOBJ` para scheduler; `dbms_job.isubmit` reconstruído
   para legado). Jobs legados no Oracle 19c+ aparecem como wrappers
   `DBMS_JOB$_<n>` no scheduler e são excluídos dessa fonte para não duplicar

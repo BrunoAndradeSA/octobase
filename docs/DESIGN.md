@@ -299,7 +299,11 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   tipos/pastas acompanha a sessão, não vai para `localStorage`). **Objeto INVALID:** o nome
   do objeto vai em `--danger` — em qualquer estado da linha, inclusive hover e seleção —
   junto da cápsula `invalid` (`chip--danger`) que traz o texto; no `title` entra
-  "· INVALID". A cor nunca é o único indicador de estado.
+  "· INVALID". A cor nunca é o único indicador de estado. **Status de job (categoria
+  Jobs):** um glifo de 12px no fim da linha — check `--ok` (habilitado/agendado),
+  X `--danger` (desabilitado) e play `--warn` (em execução) — com o estado completo
+  no `title`/`aria-label`; forma + cor, sem cápsula textual por linha (mesma receita
+  do glifo de tipo do grid).
 - **Grid de dados:** header sticky com blur, labels uppercase 10.5px; hairline por linha;
   coluna `#` de números de linha em mono muted; colunas numéricas alinhadas à direita em
   mono tabular; `NULL` em itálico muted com fundo próprio (`--null-bg`). Hover de linha =

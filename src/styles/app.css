@@ -1559,10 +1559,29 @@ select.input {
   gap: 5px;
 }
 
-/* Status de job na lista: dot estático (nada mais pulsa além do definido no
-   DESIGN.md §6; o pulso de .dot--ok fica só no dot de conexão da status bar). */
-.obj__tags .dot {
-  animation: none;
+/* Status de job na lista: glifo único de 12px (check = habilitado, X =
+   desabilitado, play = em execução). Forma + cor semântica, nunca só cor; o
+   texto completo fica no aria-label/title da linha. Sem cápsula textual
+   repetida por linha — mesma receita do glifo de tipo do grid (DESIGN §3). */
+.obj__status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.obj__status--ok {
+  color: var(--ok);
+}
+
+.obj__status--warn {
+  color: var(--warn);
+}
+
+.obj__status--danger {
+  color: var(--danger);
 }
 
 /* -------------------------------- Tabs ---------------------------------- */
