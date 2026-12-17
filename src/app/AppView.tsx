@@ -27,6 +27,8 @@ import {
   IconCompile,
   IconMoon,
   IconPencil,
+  IconPlay,
+  IconPower,
   IconSettings,
   IconSun,
   IconTrash,
@@ -287,6 +289,9 @@ export type AppViewModel = {
       password?: string,
       cascade?: DropCascadeMode | null,
     ) => Promise<void>;
+    enableJob: (o: ObjectRow) => Promise<void>;
+    disableJob: (o: ObjectRow) => Promise<void>;
+    runJob: (o: ObjectRow) => Promise<void>;
     lobDialog: LobDialogState | null;
     openLob: (ref: LobRef, column: string, sessionId: string, row?: number) => Promise<void>;
     saveLob: (sessionId: string, ref: LobRef, column: string, row?: number) => Promise<void>;
@@ -470,6 +475,9 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     openDebugExplorerObject,
     compileExplorerObject,
     dropExplorerObject,
+    enableJob,
+    disableJob,
+    runJob,
     lobDialog,
     openLob,
     saveLob,
@@ -855,6 +863,72 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             role="menu"
             aria-label={`Ações de ${objMenu.o.owner}.${objMenu.o.name} (${objMenu.o.type})`}
           >
+            {objMenu.o.job && (
+              <>
+                {objMenu.o.job.enabled ? (
+                  <button
+                    type="button"
+                    className="popmenu__item"
+                    role="menuitem"
+                    title={`Desabilitar ${objMenu.o.owner}.${objMenu.o.name} no banco (${
+                      objMenu.o.job.kind === 'legacy'
+                        ? 'DBMS_JOB.BROKEN(..., TRUE)'
+                        : 'DBMS_SCHEDULER.DISABLE'
+                    })`}
+                    onClick={() => {
+                      const o = objMenu.o;
+                      setObjMenu(null);
+                      setConfirm({ kind: 'job-disable', o });
+                    }}
+                  >
+                    <IconPower size={14} />
+                    Desabilitar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="popmenu__item"
+                    role="menuitem"
+                    title={`Habilitar ${objMenu.o.owner}.${objMenu.o.name} no banco (${
+                      objMenu.o.job.kind === 'legacy'
+                        ? 'DBMS_JOB.BROKEN(..., FALSE)'
+                        : 'DBMS_SCHEDULER.ENABLE'
+                    })`}
+                    onClick={() => {
+                      const o = objMenu.o;
+                      setObjMenu(null);
+                      void enableJob(o);
+                    }}
+                  >
+                    <IconPower size={14} />
+                    Habilitar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="popmenu__item"
+                  role="menuitem"
+                  title={
+                    objMenu.o.job.enabled
+                      ? `Forçar execução imediata de ${objMenu.o.owner}.${objMenu.o.name} (${
+                          objMenu.o.job.kind === 'legacy'
+                            ? 'DBMS_JOB.RUN, síncrono'
+                            : 'DBMS_SCHEDULER.RUN_JOB, assíncrono'
+                        })`
+                      : 'Job desabilitado — habilite antes de forçar a execução'
+                  }
+                  onClick={() => {
+                    const o = objMenu.o;
+                    setObjMenu(null);
+                    if (o.job?.enabled) setConfirm({ kind: 'job-run', o });
+                    else void runJob(o);
+                  }}
+                >
+                  <IconPlay size={14} />
+                  Forçar execução
+                </button>
+              </>
+            )}
             {isCompilableSourceType(objMenu.o.type) && (
               <button
                 type="button"
@@ -959,6 +1033,38 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             const { o, mode } = confirm;
             void dropExplorerObject(o, undefined, mode);
           }}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+
+      {confirm && confirm.kind === 'job-disable' && (
+        <ConfirmDialog
+          tone="warn"
+          title={`Desabilitar o job ${confirm.o.owner}.${confirm.o.name}?`}
+          body={`O job deixa de ser executado pelo agendador até ser habilitado novamente (${
+            confirm.o.job?.kind === 'legacy'
+              ? 'DBMS_JOB.BROKEN(job, TRUE)'
+              : 'DBMS_SCHEDULER.DISABLE'
+          }). A mudança é feita no banco imediatamente.`}
+          confirmLabel="Desabilitar"
+          busy={confirmBusy}
+          onConfirm={() => void disableJob(confirm.o)}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+
+      {confirm && confirm.kind === 'job-run' && (
+        <ConfirmDialog
+          tone="warn"
+          title={`Forçar execução de ${confirm.o.owner}.${confirm.o.name}?`}
+          body={
+            confirm.o.job?.kind === 'legacy'
+              ? 'O job legado é executado imediatamente com DBMS_JOB.RUN — a sessão da aba aguarda o término da execução (síncrono).'
+              : 'O job do scheduler é disparado imediatamente com DBMS_SCHEDULER.RUN_JOB (assíncrono), sem esperar a próxima agenda.'
+          }
+          confirmLabel="Forçar execução"
+          busy={confirmBusy}
+          onConfirm={() => void runJob(confirm.o)}
           onClose={() => setConfirm(null)}
         />
       )}

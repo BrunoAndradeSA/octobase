@@ -312,7 +312,9 @@ export type ConfirmState =
   | { kind: 'tx'; action: 'close-connection'; connectionId: string; name: string; debugCount?: number }
   | { kind: 'tx'; action: 'delete'; c: PublicConnection; debugCount?: number }
   | { kind: 'object-drop'; o: ObjectRow }
-  | { kind: 'object-cascade'; o: ObjectRow; mode: DropCascadeMode; error: string | null };
+  | { kind: 'object-cascade'; o: ObjectRow; mode: DropCascadeMode; error: string | null }
+  | { kind: 'job-disable'; o: ObjectRow }
+  | { kind: 'job-run'; o: ObjectRow };
 
 /* SQL inicial opcional para uma aba nova (linked query de FK). */
 export type OpenConnectionOptions = {

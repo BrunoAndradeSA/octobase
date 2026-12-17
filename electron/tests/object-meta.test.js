@@ -247,4 +247,27 @@ let passed = 0;
   passed++;
 }
 
+/* Textos e guarda das ações de job (menu de contexto e status bar). */
+{
+  const { jobRunBlockedMessage, jobActionSuccessMessage, jobActionErrorMessage } = require(
+    '../../.tmp/objectmeta/src/explorer/jobActions.js',
+  );
+  const enabled = { owner: 'APP', name: 'J1', job: { kind: 'scheduler', enabled: true, running: false } };
+  const disabled = { owner: 'APP', name: 'J1', job: { kind: 'legacy', enabled: false, running: false } };
+  assert.strictEqual(jobRunBlockedMessage(enabled), null);
+  assert.match(jobRunBlockedMessage(disabled), /desabilitado.*habilite antes/i);
+  assert.strictEqual(jobActionSuccessMessage(enabled, 'enable'), 'Job APP.J1 habilitado.');
+  assert.strictEqual(jobActionSuccessMessage(enabled, 'disable'), 'Job APP.J1 desabilitado.');
+  assert.strictEqual(jobActionSuccessMessage(enabled, 'run'), 'Job APP.J1: execução imediata forçada.');
+  assert.strictEqual(
+    jobActionErrorMessage(enabled, 'run', 'ORA-27468: disabled'),
+    'Erro ao executar o job APP.J1: ORA-27468: disabled',
+  );
+  assert.strictEqual(
+    jobActionErrorMessage(disabled, 'enable', '   '),
+    'Erro ao habilitar o job APP.J1: falha desconhecida',
+  );
+  passed++;
+}
+
 console.log(`object-meta: ${passed} passed`);

@@ -238,7 +238,8 @@ function ResultsPanelInner({
       objectPanel.kind !== 'TABLE' &&
       objectPanel.kind !== 'VIEW' &&
       objectPanel.kind !== 'PACKAGE' &&
-      objectPanel.kind !== 'INDEX'
+      objectPanel.kind !== 'INDEX' &&
+      objectPanel.kind !== 'JOB'
     ) {
       return;
     }
@@ -457,7 +458,9 @@ function ResultsPanelInner({
                   tabIndex={bottom === t.key ? 0 : -1}
                   title={
                     t.key === 'ddl'
-                      ? `Script de criação do ${OBJECT_KIND_LABEL[objectPanel.kind].toLowerCase()} (DDL via DBMS_METADATA)`
+                      ? objectPanel.kind === 'JOB'
+                        ? 'Script do job (DDL do scheduler ou reconstruído para job legado)'
+                        : `Script de criação do ${OBJECT_KIND_LABEL[objectPanel.kind].toLowerCase()} (DDL via DBMS_METADATA)`
                       : t.key === 'data'
                         ? 'Dados — somente leitura, primeiras 500 linhas'
                         : t.key === 'tables'
@@ -467,7 +470,9 @@ function ResultsPanelInner({
                               ? 'Modelo — grafo dos joins que compõem a view'
                               : 'Modelo — árvore de chamadas do package'
                             : t.key === 'properties'
-                            ? objectPanel.kind === 'SEQUENCE'
+                            ? objectPanel.kind === 'JOB'
+                              ? 'Propriedades do job'
+                              : objectPanel.kind === 'SEQUENCE'
                               ? 'Propriedades da sequence'
                               : 'Propriedades do índice e tabela afetada'
                             : t.key === 'spec'

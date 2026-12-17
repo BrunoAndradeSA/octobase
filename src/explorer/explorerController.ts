@@ -39,6 +39,12 @@ import {
 import { explorerGroupKey } from './canonical';
 import { filterKey } from './nameFilter';
 import { isExactExplorerType, normalizeType } from './objectTypes';
+import {
+  jobActionErrorMessage,
+  jobActionSuccessMessage,
+  jobRunBlockedMessage,
+  type JobActionOp,
+} from './jobActions';
 import { firstDetailTab, isDetailTab } from '../results/detailTabs';
 import type { DetailTab, ObjectKind } from '../results/detailTypes';
 import { isCompilableSourceType } from '../editor/sourceType';
@@ -866,12 +872,12 @@ export function createExplorerController(deps: ExplorerDeps) {
         return;
       }
 
-      if (kind === 'INDEX') {
+      if (kind === 'INDEX' || kind === 'JOB') {
         const properties = await api().objectSection(
           tabId,
           o.owner,
           o.name,
-          'INDEX',
+          kind,
           'properties',
         );
         if (detailSeqRef.current[tabId] !== seq) return;
@@ -1048,7 +1054,8 @@ export function createExplorerController(deps: ExplorerDeps) {
     const tab = tabsRef.current.find(t => t.id === tabId);
     if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
     const editable = isCompilableSourceType(o.type);
-    if (!editable && !isDropEnabledType(o.type)) return; // sem ação aplicável (LOB, JOB…)
+    const isJob = Boolean(o.job) || normalizeType(o.type) === 'JOB';
+    if (!editable && !isDropEnabledType(o.type) && !isJob) return; // sem ação aplicável (LOB…)
     setObjMenu({
       tabId,
       o,
@@ -1320,6 +1327,60 @@ export function createExplorerController(deps: ExplorerDeps) {
     }
   }
 
+  /* ---------------- Explorer: ações de job (Habilitar/Desabilitar/Executar) */
+  async function applyJobAction(o: ObjectRow, action: JobActionOp) {
+    const tabId = activeTabIdRef.current;
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
+    if (!o.job) return;
+    const job = o.job;
+    setConfirmBusy(true);
+    patchTab(tabId, { busy: 'source' });
+    try {
+      const res = await api().jobAction({
+        sessionId: tabId,
+        owner: o.owner,
+        name: o.name,
+        kind: job.kind,
+        action,
+      });
+      setConfirm(null);
+      if (res?.ok) {
+        okFor(tabId, jobActionSuccessMessage(o, action));
+        await loadObjects({ tabId, preserveView: true, keepStatus: true });
+      } else {
+        const text = jobActionErrorMessage(o, action, String((res as any)?.error ?? ''));
+        patchTab(tabId, { lastError: text, status: { tone: 'danger', text } });
+      }
+    } catch (e: any) {
+      setConfirm(null);
+      failFor(tabId, `Erro ao executar ação no job ${o.owner}.${o.name}`, e);
+    } finally {
+      patchTab(tabId, { busy: null });
+      setConfirmBusy(false);
+    }
+  }
+
+  async function enableJob(o: ObjectRow) {
+    await applyJobAction(o, 'enable');
+  }
+
+  async function disableJob(o: ObjectRow) {
+    await applyJobAction(o, 'disable');
+  }
+
+  async function runJob(o: ObjectRow) {
+    const tabId = activeTabIdRef.current;
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    if (!tabId || !tab || tab.program || tab.diagram || tab.command) return;
+    const blocked = jobRunBlockedMessage(o);
+    if (blocked) {
+      patchTab(tabId, { status: { tone: 'warn', text: blocked } });
+      return;
+    }
+    await applyJobAction(o, 'run');
+  }
+
   /** Alterna um breakpoint efêmero no gutter (FR-5). Nunca toca no banco. */
   /** Alterna/remove breakpoint local e sincroniza com o Probe quando há sessão
       (PRD-004/FR-5). Fora de pausa o main bufferiza e aplica no próximo stop. */
@@ -1338,5 +1399,8 @@ export function createExplorerController(deps: ExplorerDeps) {
     compileExplorerObject,
     refreshExplorersForDdl,
     dropExplorerObject,
+    enableJob,
+    disableJob,
+    runJob,
   };
 }
