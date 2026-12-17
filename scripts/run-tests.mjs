@@ -45,6 +45,7 @@ const scripts = [
   'test:param-values',
   'test:preferences',
   'test:data-formats',
+  'test:formats-page-ui',
   'test:link-shape',
   'test:edit-shape',
   'test:edit-values',

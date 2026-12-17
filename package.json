@@ -58,6 +58,7 @@
     "test:param-values": "tsc src/debug/paramValues.ts --outDir .tmp/paramvalues --module commonjs --target es2020 --strict --skipLibCheck && node electron/tests/param-values.test.js",
     "test:preferences": "tsc src/preferences/preferences.ts src/theme/palettes.ts src/theme/vscodePalettes.ts src/theme/monacoTheme.ts --outDir .tmp/prefs --rootDir . --module commonjs --target es2020 --strict && node electron/tests/preferences.test.js",
     "test:data-formats": "tsc src/services/dataFormats.ts --outDir .tmp/dataformats --rootDir src --module commonjs --target es2020 --strict && node electron/tests/data-formats.test.js",
+    "test:formats-page-ui": "tsc src/settings/FormatsPage.tsx src/services/dataFormats.ts --outDir .tmp/formatsui --rootDir src --module commonjs --target es2020 --strict --jsx react-jsx --esModuleInterop --skipLibCheck && node electron/tests/formats-page-ui.test.js",
     "test:link-shape": "tsc electron/linkShape.ts --outDir .tmp/linkshape --module commonjs --target es2020 --strict && node electron/tests/link-shape.test.js",
     "test:edit-shape": "tsc electron/editTypes.ts electron/editShape.ts --outDir .tmp/editshape --module commonjs --target es2020 --strict && node electron/tests/edit-shape.test.js",
     "test:edit-values": "tsc electron/editTypes.ts electron/editValues.ts --outDir .tmp/editvalues --module commonjs --target es2020 --strict && node electron/tests/edit-values.test.js",

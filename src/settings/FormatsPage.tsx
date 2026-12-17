@@ -2,9 +2,14 @@
    docs/GUIDELINES.md/: a preferência vale só para o grid/exportação; o valor
    nativo e o SQL não são tocados. */
 import {
+  DATA_LOCALES,
   DEFAULT_DATA_FORMATS,
+  DEFAULT_DATA_LOCALE,
+  dataFormatsForLocale,
+  dataLocaleById,
   formatDateMask,
   formatNumberMask,
+  isLocalePreset,
   validateDataFormat,
   type DataFormatKind,
   type DataFormats,
@@ -40,12 +45,12 @@ const DATE_ROWS: DateRow[] = [
   },
 ];
 
-function previewFor(kind: DataFormatKind, mask: string): string {
+function previewFor(kind: DataFormatKind, mask: string, locale: string): string {
   if (validateDataFormat(kind, mask)) return '—';
   if (kind === 'number') {
-    return formatNumberMask(SAMPLE_NUMBER, mask) ?? String(SAMPLE_NUMBER);
+    return formatNumberMask(SAMPLE_NUMBER, mask, locale) ?? String(SAMPLE_NUMBER);
   }
-  return formatDateMask(SAMPLE_DATE, mask) || '—';
+  return formatDateMask(SAMPLE_DATE, mask, locale) || '—';
 }
 
 function FormatRow({
@@ -103,6 +108,16 @@ export function FormatsPage({ formats, onChange }: Props) {
   const errorOf = (kind: DataFormatKind) => validateDataFormat(kind, formats[kind]);
   const setMask = (kind: DataFormatKind, mask: string) =>
     onChange({ ...formats, [kind]: mask });
+  const custom = !isLocalePreset(formats);
+  const baseLocale = dataLocaleById(formats.locale) ?? dataLocaleById(DEFAULT_DATA_LOCALE);
+  const localeNote = baseLocale
+    ? `Personalizado — nomes e separadores usam ${baseLocale.label}.`
+    : 'Personalizado.';
+  const applyLocale = (id: string) => {
+    if (!id) return;
+    const next = dataFormatsForLocale(id);
+    if (next) onChange(next);
+  };
 
   return (
     <div className="formats">
@@ -114,13 +129,48 @@ export function FormatsPage({ formats, onChange }: Props) {
         </p>
       </header>
 
+      <section className="settings__section" aria-labelledby="formats-locale">
+        <div className="settings__section-head">
+          <h3 className="settings__h3" id="formats-locale">
+            Localidade
+          </h3>
+          <p className="settings__desc" id="formats-locale-desc">
+            Ao escolher uma localidade, as máscaras abaixo usam os padrões dela e continuam
+            editáveis.
+          </p>
+        </div>
+        <div className="formats__locale">
+          <select
+            id="format-locale"
+            className="input"
+            aria-labelledby="formats-locale"
+            aria-describedby="formats-locale-desc"
+            value={custom ? '' : formats.locale}
+            onChange={event => applyLocale(event.target.value)}
+          >
+            {custom && (
+              <option value="" disabled>
+                Personalizado
+              </option>
+            )}
+            {DATA_LOCALES.map(locale => (
+              <option key={locale.id} value={locale.id}>
+                {locale.label}
+              </option>
+            ))}
+          </select>
+          {custom && <p className="formats__locale-note">{localeNote}</p>}
+        </div>
+      </section>
+
       <section className="settings__section" aria-labelledby="formats-date">
         <div className="settings__section-head">
           <h3 className="settings__h3" id="formats-date">
             Data e hora
           </h3>
           <p className="settings__desc">
-            Use os elementos do Oracle; texto literal alfabético precisa de aspas duplas.
+            Use os elementos do Oracle; texto literal alfabético precisa de aspas duplas. Nomes
+            de mês/dia e X seguem a localidade selecionada.
           </p>
         </div>
         <div className="formats__list">
@@ -132,7 +182,7 @@ export function FormatsPage({ formats, onChange }: Props) {
               hint={row.hint}
               value={formats[row.key]}
               error={errorOf(row.key)}
-              preview={previewFor(row.key, formats[row.key])}
+              preview={previewFor(row.key, formats[row.key], formats.locale)}
               onChange={mask => setMask(row.key, mask)}
             />
           ))}
@@ -145,7 +195,8 @@ export function FormatsPage({ formats, onChange }: Props) {
             Números
           </h3>
           <p className="settings__desc">
-            TM9 mantém o valor nativo; máscaras customizadas usam os separadores de pt-BR.
+            TM9 mantém o valor nativo; máscaras customizadas usam os separadores da localidade
+            selecionada.
           </p>
         </div>
         <div className="formats__list">
@@ -155,7 +206,7 @@ export function FormatsPage({ formats, onChange }: Props) {
             hint="Opcional. Vazio e TM9 exibem o valor nativo."
             value={formats.number}
             error={errorOf('number')}
-            preview={previewFor('number', formats.number)}
+            preview={previewFor('number', formats.number, formats.locale)}
             onChange={mask => setMask('number', mask)}
           />
         </div>
@@ -168,8 +219,8 @@ export function FormatsPage({ formats, onChange }: Props) {
       </p>
       <p className="formats__help">
         <strong>Número:</strong> <code>9 0 G D FM S</code> (ou <code>,</code>/<code>.</code> como
-        grupo/decimal) — usam ponto como milhar e vírgula como decimal (pt-BR). Valor que não
-        cabe na máscara volta ao texto nativo.
+        grupo/decimal) — usam os separadores da localidade selecionada. Valor que não cabe na
+        máscara volta ao texto nativo.
       </p>
 
       <div className="formats__actions">
