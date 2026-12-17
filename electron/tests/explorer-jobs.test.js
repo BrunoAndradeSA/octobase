@@ -8,6 +8,7 @@ const {
   buildExplorerJobsCountQuery,
   buildExplorerJobsQuery,
   buildLegacyJobDdl,
+  jobActionPlSql,
   jobPropertiesFromRow,
   mapJobRow,
 } = require('../../.tmp/explorerjobs/explorerJobs.js');
@@ -227,6 +228,27 @@ let passed = 0;
   );
   const noDate = buildLegacyJobDdl({ JOB: 7, WHAT: 'null;', NEXT_DATE: null, INTERVAL: 'null' });
   assert.ok(noDate.includes('dbms_job.isubmit(7, \'null;\', sysdate, \'null\');'));
+  passed++;
+}
+
+/* Ações por tipo: scheduler usa DBMS_SCHEDULER (run assíncrono); legado usa
+   DBMS_JOB (broken para habilitar/desabilitar e run síncrono). */
+{
+  const cases = [
+    ['scheduler', 'enable', /dbms_scheduler\.enable\(:name\)/],
+    ['scheduler', 'disable', /dbms_scheduler\.disable\(:name\)/],
+    ['scheduler', 'run', /dbms_scheduler\.run_job\(:name, use_current_session => false\)/],
+    ['legacy', 'enable', /dbms_job\.broken\(:job, false\)/],
+    ['legacy', 'disable', /dbms_job\.broken\(:job, true\)/],
+    ['legacy', 'run', /dbms_job\.run\(:job\)/],
+  ];
+  for (const [kind, action, pattern] of cases) {
+    const sql = jobActionPlSql(kind, action);
+    assert.match(sql, /^begin\b/, `${kind}/${action} é bloco PL/SQL`);
+    assert.match(sql, pattern, `${kind}/${action}`);
+    assert.match(sql, /end;\s*$/, `${kind}/${action} termina o bloco`);
+  }
+  assert.throws(() => jobActionPlSql('scheduler', 'bogus'), /inválida/i);
   passed++;
 }
 

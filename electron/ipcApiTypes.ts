@@ -218,6 +218,22 @@ export type ObjectCompileResult =
   | ObjectActionNeedPassword
   | { ok: false; executed: false; errors: CompileErrorRow[]; error?: string };
 
+/* Ações de job do Explorer (categoria Jobs): habilitar/desabilitar/executar
+   na sessão da aba; o kind discrimina scheduler (DBMS_SCHEDULER) e legado
+   (DBMS_JOB). */
+export type JobActionKind = 'scheduler' | 'legacy';
+export type JobActionOp = 'enable' | 'disable' | 'run';
+export type JobActionRequest = {
+  sessionId: string;
+  owner: string;
+  name: string;
+  kind: JobActionKind;
+  action: JobActionOp;
+};
+export type JobActionResult =
+  | { ok: true; action: JobActionOp }
+  | { ok: false; error: string };
+
 export type OracleErrorRow = {
   LINE: number;
   POSITION: number;

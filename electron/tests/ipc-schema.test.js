@@ -44,7 +44,7 @@ assert.strictEqual(new Set(invoked).size, invoked.length, 'preload com canal dup
 assert.strictEqual(new Set(handled).size, handled.length, 'processo principal com handler duplicado');
 assert.deepStrictEqual([...new Set(invoked)].sort(), schemas, 'schema ausente/sobrando para canal do preload');
 assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do processo principal');
-assert.strictEqual(schemas.length, 76, 'todos os canais devem estar cobertos');
+assert.strictEqual(schemas.length, 77, 'todos os canais devem estar cobertos');
 
 /* Amostra válida gerada do próprio schema: garante que nenhuma regra é
    impossível de satisfazer e que arrays/objetos aninhados são aceitos. */
@@ -140,6 +140,32 @@ assert.throws(
       { connectionId: 'c-1', owner: 'DES', name: 'T', type: 'TABLE', cascade: true },
     ]),
   /cascade|enum|esperado/i,
+);
+
+/* Ações de job do Explorer: kind/action são enums fechados. */
+assert.doesNotThrow(() =>
+  validateIpcArgs('oracle:jobAction', [
+    { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'run' },
+  ]),
+);
+assert.doesNotThrow(() =>
+  validateIpcArgs('oracle:jobAction', [
+    { sessionId: 's-1', owner: 'APP', name: '42', kind: 'legacy', action: 'disable' },
+  ]),
+);
+assert.throws(
+  () =>
+    validateIpcArgs('oracle:jobAction', [
+      { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'other', action: 'run' },
+    ]),
+  error => error instanceof IpcSchemaError && /enum permitido/.test(error.message),
+);
+assert.throws(
+  () =>
+    validateIpcArgs('oracle:jobAction', [
+      { sessionId: 's-1', owner: 'APP', name: 'J1', kind: 'scheduler', action: 'drop' },
+    ]),
+  error => error instanceof IpcSchemaError && /enum permitido/.test(error.message),
 );
 
 /* Command Window abre sessão própria identificada no v$session. */

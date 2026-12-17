@@ -171,6 +171,14 @@ const objectAction = obj({
   cascade: opt(enumOf('constraints', 'force')),
 });
 
+const jobAction = obj({
+  sessionId: sessionId(),
+  owner: owner(),
+  name: name(),
+  kind: enumOf('scheduler', 'legacy'),
+  action: enumOf('enable', 'disable', 'run'),
+});
+
 const compileRequest = obj({
   owner: owner(),
   name: name(),
@@ -443,6 +451,7 @@ export const IPC_SCHEMAS: Record<string, IpcChannelSchema> = {
   'oracle:compile': { args: [sessionId(), compileRequest] },
   'oracle:objectDrop': { args: [objectAction] },
   'oracle:objectCompile': { args: [objectAction] },
+  'oracle:jobAction': { args: [jobAction] },
   'oracle:viewSections': { args: [sessionId(), owner(), name()] },
   'oracle:viewJoinGraph': { args: [sessionId(), owner(), name()] },
   'oracle:callGraph': { args: [sessionId(), owner(), name(), objectType()] },

@@ -29,6 +29,7 @@ import './editIpc';
 import './oracleMetadataIpc';
 import './sessionOpsIpc';
 import './explorerIpc';
+import './jobActionsIpc';
 import './codeAssistantIpc';
 import './compileIpc';
 import './connectionsIpc';

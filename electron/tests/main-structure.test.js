@@ -65,6 +65,7 @@ const modules = {
   'electron/sessionText.ts': ['export function truncateOracleText', 'export function connectionFingerprint'],
   'electron/cursorRequest.ts': ['export function cursorRequest', 'export function cursorFailure'],
   'electron/compileIpc.ts': ["handleIpc('oracle:compile'", "handleIpc('oracle:objectDrop'"],
+  'electron/jobActionsIpc.ts': ["handleIpc('oracle:jobAction'"],
   'electron/sqlFilesIpc.ts': ["handleIpc('files:watchSql'", 'export function closeAllSqlWatchers'],
   'electron/connectionsIpc.ts': ["handleIpc('connections:open'", "handleIpc('connections:tnsAliases'"],
 };

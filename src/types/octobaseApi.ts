@@ -47,6 +47,8 @@ import type {
   ExportProgressEvent,
   ExportResultsRequest,
   ExportResultsResult,
+  JobActionRequest,
+  JobActionResult,
   LobBlobPreviewResult,
   LobPreviewRequest,
   LobPreviewResult,
@@ -151,6 +153,7 @@ export interface OctoBaseApi {
   compile(sessionId: string, request: CompileRequest): Promise<CompileResult>;
   objectCompile(p: ObjectActionRequest): Promise<ObjectCompileResult>;
   objectDrop(p: ObjectActionRequest): Promise<ObjectDropResult>;
+  jobAction(p: JobActionRequest): Promise<JobActionResult>;
   openSqlFile(): Promise<OpenSqlFileResult>;
   saveSqlFile(p: {
     path?: string | null;

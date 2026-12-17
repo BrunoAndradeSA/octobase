@@ -37,6 +37,8 @@ import type {
   LobPreviewResult,
   LobReadRequest,
   LobSaveRequest,
+  JobActionRequest,
+  JobActionResult,
   LobSaveResult,
   ObjectActionRequest,
   ObjectCompileResult,
@@ -175,6 +177,9 @@ const api = {
     ipcRenderer.invoke('oracle:objectCompile', p),
   objectDrop: (p: ObjectActionRequest): Promise<ObjectDropResult> =>
     ipcRenderer.invoke('oracle:objectDrop', p),
+  /* Ações de job do Explorer (categoria Jobs): habilitar/desabilitar/executar. */
+  jobAction: (p: JobActionRequest): Promise<JobActionResult> =>
+    ipcRenderer.invoke('oracle:jobAction', p),
   /* Documento SQL em arquivo (M10): abertura/salvamento nativos no main. */
   openSqlFile: () => ipcRenderer.invoke('files:openSql'),
   saveSqlFile: (p: { path?: string | null; text: string; suggestedName?: string }) =>

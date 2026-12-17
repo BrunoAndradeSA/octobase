@@ -83,6 +83,33 @@ export function jobPropertiesFromRow(
   ];
 }
 
+const JOB_ACTION_SQL: Record<'scheduler' | 'legacy', Record<'enable' | 'disable' | 'run', string>> = {
+  scheduler: {
+    enable: 'begin\n  dbms_scheduler.enable(:name);\nend;',
+    disable: 'begin\n  dbms_scheduler.disable(:name);\nend;',
+    /* Assíncrono: dispara o job sem bloquear a sessão da aba. */
+    run: 'begin\n  dbms_scheduler.run_job(:name, use_current_session => false);\nend;',
+  },
+  legacy: {
+    /* broken=false/true = habilitar/desabilitar o job legado. */
+    enable: 'begin\n  dbms_job.broken(:job, false);\nend;',
+    disable: 'begin\n  dbms_job.broken(:job, true);\nend;',
+    /* DBMS_JOB.RUN é síncrono por natureza (bloqueia até o término). */
+    run: 'begin\n  dbms_job.run(:job);\nend;',
+  },
+};
+
+/** Bloco PL/SQL de uma ação de job. `:name` (scheduler) ou `:job` numérico
+ *  (legado) é bind — nunca interpolar o nome vindo do renderer. */
+export function jobActionPlSql(
+  kind: 'scheduler' | 'legacy',
+  action: 'enable' | 'disable' | 'run',
+): string {
+  const sql = JOB_ACTION_SQL[kind]?.[action];
+  if (!sql) throw new Error(`Ação de job inválida: ${kind}/${action}.`);
+  return sql;
+}
+
 /** DDL reconstruído de job legado (DBMS_JOB não tem DDL canônico em
  *  DBMS_METADATA): recria o job com DBMS_JOB.ISUBMIT. */
 export function buildLegacyJobDdl(row: any): string {
