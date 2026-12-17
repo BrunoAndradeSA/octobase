@@ -15,6 +15,7 @@ const scripts = [
   'test:object-navigation',
   'test:explorer-name-filter',
   'test:explorer-objects',
+  'test:explorer-jobs',
   'test:group-expansion',
   'test:sql-split',
   'test:sql-describe',

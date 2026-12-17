@@ -26,6 +26,7 @@
     "test:object-navigation": "tsc src/editor/objectNavigationCore.ts --outDir .tmp/nav --rootDir src --module commonjs --target es2020 --strict && node electron/tests/object-navigation.test.js",
     "test:explorer-name-filter": "tsc src/explorer/nameFilter.ts --outDir .tmp/namefilter --rootDir src --module commonjs --target es2020 --strict && node electron/tests/explorer-name-filter.test.js",
     "test:explorer-objects": "tsc electron/explorerObjects.ts --outDir .tmp/explorerobjects --module commonjs --target es2020 --strict && node electron/tests/explorer-objects.test.js",
+    "test:explorer-jobs": "tsc electron/explorerJobs.ts electron/explorerObjects.ts --outDir .tmp/explorerjobs --module commonjs --target es2020 --strict && node electron/tests/explorer-jobs.test.js",
     "test:group-expansion": "tsc src/explorer/groupExpansion.ts --outDir .tmp/groupexpansion --rootDir src --module commonjs --target es2020 --strict && node electron/tests/group-expansion.test.js",
     "test:explorer": "npm run test:explorer-objects && npm run test:group-expansion",
     "test:sql-split": "tsc electron/sqlSplit.ts --outDir .tmp/sqlsplit --module commonjs --target es2020 --strict && node electron/tests/sql-split.test.js",

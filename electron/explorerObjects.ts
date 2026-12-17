@@ -71,6 +71,9 @@ function addBaseConditions(
   conditions.push('subobject_name is null');
   conditions.push("object_name not like 'BIN$%'");
   conditions.push("object_type <> 'PACKAGE BODY'");
+  /* Jobs têm categoria própria no Explorer (scheduler + legados de
+     USER_SCHEDULER_JOBS/USER_JOBS): não duplica como objeto do dicionário. */
+  conditions.push("object_type not in ('JOB', 'SCHEDULER JOB')");
 
   /* Nome de objeto Oracle tem no máximo 128 bytes; 1000 chars é folga para
      substrings e evita um bind VARCHAR2 acima do limite do SQL. */
