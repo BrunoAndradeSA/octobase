@@ -580,3 +580,20 @@ motivo aqui.
   manual e clicar no item abre o objeto pelo fluxo do Explorer. Cobertura em
   `test:invalid-objects`, `test:compile-ddl`, `test:invalid-core`,
   `test:invalid-objects-ui`, `test:ipc-schema` e `test:main-structure`.
+- **2026-12-17 — Bloco P da varredura UI/UX (correções pontuais):** aplicadas as
+  correções P1–P80 do plano `octobase-uiux-scan` (bugs, performance, a11y e
+  divergências do design system). Decisões locais tomadas na execução:
+  - P80 manteve `font-size: 10.5px` no cabeçalho do grid (DESIGN §4: labels
+    uppercase 10.5px); a declaração duplicada `font-size: var(--fs-num)` foi
+    removida, não a 10.5px.
+  - P71: os dots de status do debug são estáticos (cor de estado + rótulo), sem
+    pulso de escala — spinner circular continua banido; o micro-loop sancionado
+    do dot de conexão (`--t-pulse`) permanece.
+  - P48: tooltip das arestas do Modelo espera ~400ms para aparecer e fecha com
+    `Escape`; P42 capa o transcript da Command Window em 1000 linhas com nota
+    `Saída truncada`; P40 usa teto de 200 entradas por cache de completion;
+    P41 aplica debounce de 200ms nos filtros de Conexões ativas.
+  - P75 removeu a zebra do grid (DESIGN §4); P77 tokenizou o fundo/sombra do
+    papel do PDF em `tokens.css` (`--pdf-page-bg`, `--pdf-page-shadow`).
+  Cobertura de regressão: `npm test` (106 scripts), `npm run lint`,
+  `npm run typecheck` e `npm run build`.

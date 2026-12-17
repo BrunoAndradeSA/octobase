@@ -25,6 +25,7 @@ import {
 } from '../ui/icons';
 import { debugCommandShortcut, debugCommandTitle, type DebugKeymap } from './commands';
 import { getOctoBaseApi } from '../services/api';
+import { tokenColor } from '../app/helpers';
 import {
   debugHoverContents,
   isDebugIdentifier,
@@ -170,10 +171,7 @@ export function DebugExternalView({
                 isWholeLine: true,
                 className: 'debug-current-line',
                 overviewRuler: {
-                  color:
-                    getComputedStyle(document.documentElement)
-                      .getPropertyValue('--warn')
-                      .trim() || '#e3bd7e',
+                  color: tokenColor('--warn', 'transparent'),
                   position: monaco.editor.OverviewRulerLane.Full,
                 },
               },

@@ -111,7 +111,10 @@ function StatementTabs({
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    onPick((active + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length);
+    const next = (active + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+    onPick(next);
+    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    requestAnimationFrame(() => buttons[next]?.focus({ preventScroll: true }));
   };
   return (
     <div className="xtabs" role="tablist" aria-label="Resultados por statement" onKeyDown={onKeyDown}>
@@ -309,7 +312,12 @@ function ResultsPanelInner({
     const current = visible.indexOf(bottom);
     const start = current >= 0 ? current : 0;
     const step = e.key === 'ArrowRight' ? 1 : visible.length - 1;
-    setBottom(visible[(start + step) % visible.length]);
+    const next = visible[(start + step) % visible.length];
+    setBottom(next);
+    const nextId = `tab-${next}`;
+    requestAnimationFrame(() => {
+      document.getElementById(nextId)?.focus({ preventScroll: true });
+    });
   };
 
   /* Metas do cabeçalho (antes no App). */

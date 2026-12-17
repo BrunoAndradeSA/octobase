@@ -51,6 +51,10 @@
   --blur-panel: 22px;
   --blur-bar: 26px;
   --glass-saturate: 1.35;
+
+  /* --- Documento PDF (papel permanece claro em qualquer tema) ----------- */
+  --pdf-page-bg: #ffffff;
+  --pdf-page-shadow: rgb(0 0 0 / 0.18);
 }
 
 /* ============================== TEMA ESCURO ============================== */

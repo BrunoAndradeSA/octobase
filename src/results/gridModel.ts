@@ -23,7 +23,7 @@ export function asDate(
 }
 
 export function numericColumns(cols: string[], rows: any[]): Set<string> {
-  const sample = rows.slice(0, 40);
+  const sample = rows;
   const out = new Set<string>();
   for (const c of cols) {
     let seen = false;

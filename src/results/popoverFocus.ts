@@ -23,6 +23,9 @@ export function usePopoverFocus(
     if (!panel) return;
     const previous =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const fallback =
+      previous?.closest<HTMLElement>('.grid-wrap') ??
+      document.querySelector<HTMLElement>('.grid-wrap');
     const timer = window.setTimeout(() => {
       if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
     }, 0);
@@ -60,6 +63,7 @@ export function usePopoverFocus(
       window.clearTimeout(timer);
       document.removeEventListener('keydown', onKey);
       if (previous && previous.isConnected) previous.focus({ preventScroll: true });
+      else if (fallback && fallback.isConnected) fallback.focus({ preventScroll: true });
     };
   }, [panelRef]);
 }

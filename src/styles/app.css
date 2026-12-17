@@ -187,6 +187,10 @@ textarea {
   animation: drift-c calc(var(--t-drift) * 0.8) var(--ease-soft) infinite alternate;
 }
 
+html[data-window-hidden] .aurora__blob {
+  animation-play-state: paused;
+}
+
 /* ----------------------------- Topbar ----------------------------------- */
 .topbar {
   position: relative;
@@ -463,6 +467,10 @@ textarea {
   height: 7px;
   flex: none;
   border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.dot--neutral {
   background: var(--text-muted);
 }
 
@@ -1944,10 +1952,6 @@ select.input {
   border-bottom: 1px solid var(--grid-line);
 }
 
-.grid tbody tr.row-alt td {
-  background: var(--row-alt);
-}
-
 /* Espaçadores da virtualização: preservam a altura total sem pintar células. */
 .grid tbody tr.grid-spacer td,
 .grid tbody tr.grid-spacer:hover td {
@@ -1996,11 +2000,6 @@ select.input {
   z-index: 1;
   background: var(--surface-solid);
   box-shadow: 1px 0 0 var(--grid-line);
-}
-
-.grid tbody tr.row-alt td.is-frozen,
-.grid tbody tr.row-alt td.cell--frozen {
-  background: var(--row-alt);
 }
 
 .grid tbody td.cell--null.is-frozen,
@@ -2682,11 +2681,9 @@ select.input {
   0%,
   100% {
     opacity: 0.18;
-    transform: scale(0.97);
   }
   50% {
     opacity: 0.72;
-    transform: scale(1.03);
   }
 }
 
@@ -3165,7 +3162,6 @@ select.input {
   height: 2px;
   border-radius: 1px;
   background: var(--accent-strong);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 55%, transparent);
   z-index: 3;
 }
 
@@ -3394,6 +3390,19 @@ select.input {
   width: min(410px, 100%);
 }
 
+.dialog--sql-params {
+  width: min(520px, 100%);
+}
+
+.dialog--recall {
+  width: min(720px, 100%);
+}
+
+.recall__search {
+  width: 100%;
+  margin: 0 0 10px;
+}
+
 /* Visualizador de CLOB/NCLOB: painel largo, conteúdo com rolagem própria. */
 .dialog--lob {
   width: min(1040px, 100%);
@@ -3428,6 +3437,7 @@ select.input {
 }
 
 .lob-preview {
+  position: relative;
   flex: 1;
   min-height: 240px;
   max-height: min(62vh, 620px);
@@ -3451,7 +3461,7 @@ select.input {
   height: min(62vh, 620px);
   border: 1px solid var(--border-soft);
   border-radius: var(--r-control);
-  background: #fff;
+  background: var(--surface-input);
 }
 
 .lob-preview__text {
@@ -4469,7 +4479,7 @@ select.input {
   box-shadow: none;
 }
 
-/* Badge 🐞 na aba e chip da status bar (Decisão 11). */
+/* Badge do modo debug (IconBug) na aba e chip da status bar (Decisão 11). */
 .sessiontab.is-debug:not(.is-active) {
   border-color: color-mix(in srgb, var(--warn) 30%, transparent);
 }
@@ -4649,12 +4659,7 @@ select.input {
 }
 
 .debug-inspector__status.debug-toolbar__status--suspended .debug-inspector__status-dot {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-.debug-inspector__status.debug-toolbar__status--running .debug-inspector__status-dot,
-.debug-inspector__status.debug-toolbar__status--starting .debug-inspector__status-dot {
-  animation: debug-pulse 1.6s var(--ease-soft) infinite;
+  box-shadow: 0 0 0 1px var(--accent-line);
 }
 
 /* Seletor de subprograma */
@@ -5463,13 +5468,12 @@ select.input {
 
 .debug-inspector__footer-dot--suspended {
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-line);
 }
 
 .debug-inspector__footer-dot--running,
 .debug-inspector__footer-dot--starting {
   background: var(--ok);
-  animation: debug-pulse 1.6s var(--ease-soft) infinite;
 }
 
 .debug-inspector__footer-dot--idle,
@@ -5512,18 +5516,6 @@ select.input {
 
 .debug-inspector__skeleton span:nth-child(3) {
   width: 64%;
-}
-
-@keyframes debug-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
 }
 
 @keyframes debug-section-in {

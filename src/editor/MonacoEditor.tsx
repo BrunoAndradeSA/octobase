@@ -13,14 +13,22 @@ type IdleWindow = Window & {
 
 export function MonacoEditor(props: EditorProps) {
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     let cancel = () => {};
+    setFailed(false);
     const start = () => {
-      void ensureMonaco().then(() => {
-        if (alive) setReady(true);
-      });
+      void ensureMonaco().then(
+        () => {
+          if (alive) setReady(true);
+        },
+        () => {
+          if (alive) setFailed(true);
+        },
+      );
     };
     const win = window as IdleWindow;
     if (typeof win.requestIdleCallback === 'function' && typeof win.cancelIdleCallback === 'function') {
@@ -34,8 +42,22 @@ export function MonacoEditor(props: EditorProps) {
       alive = false;
       cancel();
     };
-  }, []);
+  }, [attempt]);
 
+  if (failed) {
+    return (
+      <div className="notice notice--danger" role="alert">
+        <span>Não foi possível carregar o editor.</span>
+        <button
+          type="button"
+          className="btn btn--ghost btn--compact"
+          onClick={() => setAttempt(value => value + 1)}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
   if (!ready) return <>{props.loading ?? <EditorSkeleton />}</>;
   return <Editor {...props} />;
 }

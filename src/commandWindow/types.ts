@@ -11,6 +11,8 @@ export type CommandWindowLine = {
   text: string;
 };
 
+export const COMMAND_TRANSCRIPT_CAP = 1000;
+
 export type CommandWindowState = {
   lines: CommandWindowLine[];
   input: string;
@@ -21,7 +23,17 @@ export type CommandWindowState = {
   serverOutput: boolean;
   /** Sequência das linhas; monotônica por aba. */
   seq: number;
+  /** true quando o transcript foi cortado no teto de linhas. */
+  truncated?: boolean;
 };
+
+export function capCommandLines(lines: CommandWindowLine[]): {
+  lines: CommandWindowLine[];
+  truncated: boolean;
+} {
+  if (lines.length <= COMMAND_TRANSCRIPT_CAP) return { lines, truncated: false };
+  return { lines: lines.slice(-COMMAND_TRANSCRIPT_CAP), truncated: true };
+}
 
 export function emptyCommandWindowState(): CommandWindowState {
   return {
@@ -32,5 +44,6 @@ export function emptyCommandWindowState(): CommandWindowState {
     busy: false,
     serverOutput: false,
     seq: 0,
+    truncated: false,
   };
 }

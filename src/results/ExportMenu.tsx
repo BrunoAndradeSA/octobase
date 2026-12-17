@@ -92,6 +92,7 @@ export function ExportMenu({
       if (!(target instanceof Node)) return;
       if (menuRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
       setOpen(false);
+      buttonRef.current?.focus({ preventScroll: true });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -120,6 +121,7 @@ export function ExportMenu({
 
   async function choose(format: ExportFormat) {
     setOpen(false);
+    buttonRef.current?.focus({ preventScroll: true });
     if (!window.api) {
       onEvent({
         kind: 'error',

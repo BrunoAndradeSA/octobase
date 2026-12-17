@@ -676,13 +676,43 @@ export function DebugInspector({
       )}
 
       <div className="debug-inspector__tabsbar">
-        <div className="debug-inspector__tabs" role="tablist" aria-label="Inspeção do debug">
+        <div
+          className="debug-inspector__tabs"
+          role="tablist"
+          aria-label="Inspeção do debug"
+          onKeyDown={event => {
+            if (
+              event.key !== 'ArrowRight' &&
+              event.key !== 'ArrowLeft' &&
+              event.key !== 'Home' &&
+              event.key !== 'End'
+            ) {
+              return;
+            }
+            event.preventDefault();
+            const next =
+              event.key === 'Home'
+                ? 'variables'
+                : event.key === 'End'
+                  ? 'stack'
+                  : tab === 'variables'
+                    ? 'stack'
+                    : 'variables';
+            setTab(next);
+            requestAnimationFrame(() => {
+              document
+                .getElementById(next === 'variables' ? 'debug-tab-variables' : 'debug-tab-stack')
+                ?.focus({ preventScroll: true });
+            });
+          }}
+        >
           <button
             type="button"
             role="tab"
             id="debug-tab-variables"
             aria-controls="debug-panel-variables"
             aria-selected={tab === 'variables'}
+            tabIndex={tab === 'variables' ? 0 : -1}
             className={`debug-inspector__tab${tab === 'variables' ? ' is-active' : ''}`}
             onClick={() => setTab('variables')}
           >
@@ -696,6 +726,7 @@ export function DebugInspector({
             id="debug-tab-stack"
             aria-controls="debug-panel-stack"
             aria-selected={tab === 'stack'}
+            tabIndex={tab === 'stack' ? 0 : -1}
             className={`debug-inspector__tab${tab === 'stack' ? ' is-active' : ''}`}
             onClick={() => setTab('stack')}
           >

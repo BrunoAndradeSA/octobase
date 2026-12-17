@@ -295,6 +295,9 @@ export function SchemaDiagram({
   const pendingViewRef = useRef<View | null>(null);
   const tooltipFrameRef = useRef<number | null>(null);
   const tooltipPendingRef = useRef<TooltipState | null>(null);
+  const tooltipDelayRef = useRef<number | null>(null);
+  const tooltipShownRef = useRef(false);
+  const tooltipCandidateRef = useRef<TooltipState | null>(null);
   const panRef = useRef<PanState | null>(null);
   const manualPositionsRef = useRef(manualPositions);
   const cardDragRef = useRef<CardDragState | null>(null);
@@ -314,6 +317,17 @@ export function SchemaDiagram({
   const lastSignatureKeyRef = useRef(positionKey);
   const lastPositionKeyRef = useRef(positionKey);
   const lastLayoutModeRef = useRef(layoutMode);
+
+  function hideTooltip(): void {
+    safeTimeoutClear(tooltipDelayRef.current);
+    tooltipDelayRef.current = null;
+    safeFrameCancel(tooltipFrameRef.current);
+    tooltipFrameRef.current = null;
+    tooltipPendingRef.current = null;
+    tooltipCandidateRef.current = null;
+    tooltipShownRef.current = false;
+    setTooltip(null);
+  }
 
   const diagramVariant = diagram.variant;
   const baseLayout = useMemo(
@@ -335,6 +349,8 @@ export function SchemaDiagram({
   const [view, setView] = useState<View>(
     () => fitView(layout.bounds, stageSize, FIT_PADDING, 1),
   );
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
   const tableModels = useMemo(() => {
     const map = new Map<string, SchemaDiagramTable>();
@@ -664,7 +680,7 @@ export function SchemaDiagram({
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
       const factor = Math.exp(-event.deltaY * scale * 0.0015);
       const rect = element.getBoundingClientRect();
-      setTooltip(null);
+      hideTooltip();
       stopEasing();
       setView(previous => zoomAt(previous, {
         x: event.clientX - rect.left,
@@ -678,15 +694,13 @@ export function SchemaDiagram({
   useEffect(() => () => {
     safeFrameCancel(frameRef.current);
     safeFrameCancel(tooltipFrameRef.current);
+    safeTimeoutClear(tooltipDelayRef.current);
     safeTimeoutClear(easingTimerRef.current);
   }, []);
 
   /* Um refresh troca as relações: tooltip pendente não pode apontar para o modelo antigo. */
   useEffect(() => {
-    safeFrameCancel(tooltipFrameRef.current);
-    tooltipFrameRef.current = null;
-    tooltipPendingRef.current = null;
-    setTooltip(null);
+    hideTooltip();
   }, [diagram.tables, diagram.relations]);
 
   /* ---------- Pan por pointer capture ---------- */
@@ -698,7 +712,7 @@ export function SchemaDiagram({
     if (target !== null && target.closest('[data-der-card], .der-zoombar, .der-tooltip') !== null) {
       return;
     }
-    setTooltip(null);
+    hideTooltip();
     stopEasing();
     panRef.current = {
       pointerId: event.pointerId,
@@ -761,6 +775,10 @@ export function SchemaDiagram({
   const onStageKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (tooltip !== null || tooltipCandidateRef.current !== null) {
+        hideTooltip();
+        return;
+      }
       onSelect(null);
       return;
     }
@@ -849,19 +867,39 @@ export function SchemaDiagram({
   };
 
   const showTooltip = (event: React.PointerEvent<SVGGElement>, relation: SchemaDiagramRelation): void => {
+    safeTimeoutClear(tooltipDelayRef.current);
+    tooltipDelayRef.current = null;
     safeFrameCancel(tooltipFrameRef.current);
     tooltipFrameRef.current = null;
     tooltipPendingRef.current = null;
+    tooltipShownRef.current = false;
     const point = tooltipPoint(event);
-    if (point !== null) setTooltip({ relation, ...point });
+    if (point === null) return;
+    const candidate = { relation, ...point };
+    tooltipCandidateRef.current = candidate;
+    if (typeof window === 'undefined') {
+      tooltipShownRef.current = true;
+      setTooltip(candidate);
+      return;
+    }
+    tooltipDelayRef.current = window.setTimeout(() => {
+      tooltipDelayRef.current = null;
+      const latest = tooltipCandidateRef.current;
+      if (latest === null) return;
+      tooltipShownRef.current = true;
+      setTooltip(latest);
+    }, 400);
   };
 
   const moveTooltip = (event: React.PointerEvent<SVGGElement>, relation: SchemaDiagramRelation): void => {
     const point = tooltipPoint(event);
     if (point === null) return;
-    tooltipPendingRef.current = { relation, ...point };
+    const candidate = { relation, ...point };
+    tooltipCandidateRef.current = candidate;
+    if (!tooltipShownRef.current) return;
+    tooltipPendingRef.current = candidate;
     if (typeof window === 'undefined') {
-      setTooltip(tooltipPendingRef.current);
+      setTooltip(candidate);
       return;
     }
     if (tooltipFrameRef.current !== null) return;
@@ -871,13 +909,6 @@ export function SchemaDiagram({
       tooltipPendingRef.current = null;
       if (pending !== null) setTooltip(pending);
     });
-  };
-
-  const hideTooltip = (): void => {
-    safeFrameCancel(tooltipFrameRef.current);
-    tooltipFrameRef.current = null;
-    tooltipPendingRef.current = null;
-    setTooltip(null);
   };
 
   /* ---------- Cards ---------- */
@@ -1087,18 +1118,17 @@ export function SchemaDiagram({
     return map;
   };
 
-  const flushDragPositions = (next: Map<string, JoinPosition>): void => {
+  const flushDragPositions = (positions: Map<string, JoinPosition>): void => {
     if (typeof window === 'undefined') {
-      setManualPositions(next);
+      setManualPositions(new Map(positions));
       return;
     }
-    pendingPositionsRef.current = next;
+    pendingPositionsRef.current = positions;
     if (dragFrameRef.current !== null) return;
     dragFrameRef.current = window.requestAnimationFrame(() => {
       dragFrameRef.current = null;
       const pending = pendingPositionsRef.current;
-      pendingPositionsRef.current = null;
-      if (pending) setManualPositions(pending);
+      if (pending) setManualPositions(new Map(pending));
     });
   };
 
@@ -1135,15 +1165,15 @@ export function SchemaDiagram({
   const handleCardPointerMove = (event: React.PointerEvent<SVGGElement>): void => {
     const drag = cardDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const dx = (event.clientX - drag.startX) / Math.max(0.0001, view.k);
-    const dy = (event.clientY - drag.startY) / Math.max(0.0001, view.k);
-    if (!drag.moved && Math.hypot(dx * view.k, dy * view.k) < 3) return;
+    const k = Math.max(0.0001, viewRef.current.k);
+    const dx = (event.clientX - drag.startX) / k;
+    const dy = (event.clientY - drag.startY) / k;
+    if (!drag.moved && Math.hypot(dx * k, dy * k) < 3) return;
     drag.moved = true;
     event.stopPropagation();
-    const next = new Map(drag.positions);
-    next.set(drag.name, { x: drag.originX + dx, y: drag.originY + dy });
-    drag.lastPositions = next;
-    flushDragPositions(next);
+    drag.positions.set(drag.name, { x: drag.originX + dx, y: drag.originY + dy });
+    drag.lastPositions = drag.positions;
+    flushDragPositions(drag.positions);
   };
 
   const handleCardPointerUp = (event: React.PointerEvent<SVGGElement>): void => {
@@ -1164,8 +1194,21 @@ export function SchemaDiagram({
     if (!drag.moved) return;
     event.stopPropagation();
     suppressClickRef.current = true;
-    setManualPositions(drag.lastPositions);
-    if (positionKey) saveJoinPositions(positionKey, drag.lastPositions);
+    const finalized = new Map(drag.lastPositions);
+    setManualPositions(finalized);
+    if (positionKey) saveJoinPositions(positionKey, finalized);
+  };
+
+  const handleCardLostPointerCapture = (event: React.PointerEvent<SVGGElement>): void => {
+    const drag = cardDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    cardDragRef.current = null;
+    setDraggingName(null);
+    if (typeof window !== 'undefined' && dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      dragFrameRef.current = null;
+    }
+    pendingPositionsRef.current = null;
   };
 
   const renderCard = (table: LayoutTable, index: number): JSX.Element => {
@@ -1256,6 +1299,7 @@ export function SchemaDiagram({
         onPointerMove={handleCardPointerMove}
         onPointerUp={handleCardPointerUp}
         onPointerCancel={handleCardPointerUp}
+        onLostPointerCapture={handleCardLostPointerCapture}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();

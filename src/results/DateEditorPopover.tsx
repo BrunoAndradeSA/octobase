@@ -1,6 +1,8 @@
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -90,6 +92,22 @@ export const DateEditorPopover = forwardRef<DateEditorHandle, Props>(
     const [busy, setBusy] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
     const inFlightRef = useRef<Promise<boolean> | null>(null);
+    const [panelHeight, setPanelHeight] = useState(370);
+    const [viewport, setViewport] = useState(() => ({
+      width: typeof window === 'undefined' ? 0 : window.innerWidth,
+      height: typeof window === 'undefined' ? 0 : window.innerHeight,
+    }));
+
+    useEffect(() => {
+      const onResize = () =>
+        setViewport({ width: window.innerWidth, height: window.innerHeight });
+      window.addEventListener('resize', onResize);
+      return () => window.removeEventListener('resize', onResize);
+    }, []);
+    useLayoutEffect(() => {
+      const height = panelRef.current?.getBoundingClientRect().height;
+      if (height && Math.abs(height - panelHeight) > 0.5) setPanelHeight(height);
+    }, [panelHeight, error]);
 
     const parsed = date.split('-').map(Number);
     const selected = {
@@ -190,15 +208,15 @@ export const DateEditorPopover = forwardRef<DateEditorHandle, Props>(
     };
 
     const below = anchor.top + anchor.height + 8;
-    const flip = below + 370 > window.innerHeight;
+    const flip = below + panelHeight > viewport.height;
     const left = Math.min(
       Math.max(8, anchor.left),
-      Math.max(8, window.innerWidth - POPOVER_WIDTH - 8),
+      Math.max(8, viewport.width - POPOVER_WIDTH - 8),
     );
     const style: React.CSSProperties = flip
       ? {
           left,
-          bottom: Math.max(8, window.innerHeight - anchor.top + 8),
+          bottom: Math.max(8, viewport.height - anchor.top + 8),
           width: POPOVER_WIDTH,
         }
       : { left, top: below, width: POPOVER_WIDTH };
@@ -245,7 +263,7 @@ export const DateEditorPopover = forwardRef<DateEditorHandle, Props>(
             ))}
           </div>
 
-          <div className="date-popover__grid" role="grid" aria-label="Dias do mês">
+          <div className="date-popover__grid" role="group" aria-label="Dias do mês">
             {grid.map(cell => {
               const isSelected = cell.date === date;
               const isToday = cell.date === today;
@@ -253,7 +271,6 @@ export const DateEditorPopover = forwardRef<DateEditorHandle, Props>(
                 <button
                   key={cell.date}
                   type="button"
-                  role="gridcell"
                   className={[
                     'date-popover__day',
                     cell.inMonth ? '' : 'is-outside',
@@ -262,7 +279,7 @@ export const DateEditorPopover = forwardRef<DateEditorHandle, Props>(
                   ]
                     .filter(Boolean)
                     .join(' ')}
-                  aria-selected={isSelected}
+                  aria-pressed={isSelected}
                   aria-current={isToday ? 'date' : undefined}
                   aria-label={cell.date}
                   onClick={() => chooseDay(cell)}

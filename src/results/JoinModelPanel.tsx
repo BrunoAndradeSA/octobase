@@ -1,7 +1,7 @@
 /** Aba Modelo de uma view: cabeçalho, legenda, avisos e o SVG de joins.
     Não busca dados; recebe o ViewJoinGraph já lido pelo main. */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SchemaDiagram } from '../diagram/SchemaDiagram';
 import { joinGraphToSchemaDiagram } from '../diagram/joinModel';
 import type { LayoutMode } from '../diagram/layout';
@@ -58,6 +58,11 @@ export function JoinModelPanel({
   const [selected, setSelected] = useState<string | null>(null);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('layered');
   const [manualPositions, setManualPositions] = useState(false);
+  useEffect(() => {
+    setSelected(null);
+    setLayoutMode('layered');
+    setManualPositions(false);
+  }, [owner, name]);
   const handleManualPositions = useCallback((active: boolean) => setManualPositions(active), []);
   const diagram = useMemo(() => (graph ? joinGraphToSchemaDiagram(graph) : null), [graph]);
   const cycleLayout = () => setLayoutMode(previous =>

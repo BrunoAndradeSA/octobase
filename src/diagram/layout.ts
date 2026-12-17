@@ -1075,6 +1075,14 @@ export function applySchemaDiagramPositions(
     maxX = Math.max(maxX, table.rect.x + table.rect.w);
     maxY = Math.max(maxY, table.rect.y + table.rect.h);
   }
+  for (const draft of drafts) {
+    for (const point of draft.points) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+  }
   return {
     tables,
     edges: drafts.map(draft => draft.edge),

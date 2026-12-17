@@ -622,6 +622,13 @@ function ExplorerPanelInner({
                                       o.invalid ? ' · INVALID' : ''
                                     }${o.lastDdl ? ` · última DDL ${o.lastDdl}` : ''}`}
                                     onClick={() => actions.openObject(o)}
+                                    onKeyDown={e => {
+                                      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                                        e.preventDefault();
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        actions.openObjectMenu(o, rect.left + 16, rect.top + 16);
+                                      }
+                                    }}
                                     onContextMenu={e => {
                                       e.preventDefault();
                                       actions.openObjectMenu(o, e.clientX, e.clientY);

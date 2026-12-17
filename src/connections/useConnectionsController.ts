@@ -1,7 +1,7 @@
 /* Diálogos e ações do cadastro de conexões: novo/editar, teste, TNS, pasta,
    importar/exportar, senha e confirmação de transação. Extraído do App.tsx no
    G1 como hook para preservar o efeito de listener do diálogo. */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type {
   BusyConnectionDeps,
   ConfirmSetters,
@@ -125,6 +125,11 @@ export function useConnectionsController(deps: ConnectionsDeps) {
     setConfirmBusy,
   } = deps;
 
+const testSeqRef = useRef(0);
+const folderToggleRef = useRef(
+  new Map<string, { desired: boolean; running: boolean; lastSent: boolean | null }>(),
+);
+
 function openNewDialog(folderId?: string | null) {
   if (oracleClient && !oracleClient.ok) {
     setGlobalStatus({
@@ -199,16 +204,19 @@ async function dialogSubmit(draft: SaveDraft, action: 'save' | 'saveConnect' | '
 }
 
 async function dialogTest(draft: SaveDraft) {
+  const request = ++testSeqRef.current;
   setTesting(true);
   setTestResult(null);
   setDialogError(null);
   try {
     const r: TestResult = await api().connectionsTest({ id: draft.id, draft });
+    if (testSeqRef.current !== request) return;
     setTestResult(r);
   } catch (e: any) {
+    if (testSeqRef.current !== request) return;
     setTestResult({ ok: false, error: ipcMessage(e) });
   } finally {
-    setTesting(false);
+    if (testSeqRef.current === request) setTesting(false);
   }
 }
 
@@ -398,12 +406,32 @@ async function folderSubmit(name: string) {
 
 async function toggleFolder(f: FolderRecord) {
   // Otimista: o colapso é estado de UI persistido; IPC confirma em seguida.
-  setStore(s => ({ ...s, folders: s.folders.map(x => (x.id === f.id ? { ...x, collapsed: !x.collapsed } : x)) }));
+  const current = storeRef.current.folders.find(x => x.id === f.id) ?? f;
+  const desired = !current.collapsed;
+  setStore(s => ({
+    ...s,
+    folders: s.folders.map(x => (x.id === f.id ? { ...x, collapsed: desired } : x)),
+  }));
+  let state = folderToggleRef.current.get(f.id);
+  if (!state) {
+    state = { desired, running: false, lastSent: null };
+    folderToggleRef.current.set(f.id, state);
+  }
+  state.desired = desired;
+  if (state.running) return;
+  state.running = true;
   try {
-    await api().foldersSave({ id: f.id, collapsed: !f.collapsed });
+    while (state.lastSent !== state.desired) {
+      const target = state.desired;
+      await api().foldersSave({ id: f.id, collapsed: target });
+      state.lastSent = target;
+    }
   } catch (e: any) {
     fail('Falha ao atualizar a pasta', e);
     await refreshStore().catch(() => {});
+  } finally {
+    state.running = false;
+    if (state.lastSent === state.desired) folderToggleRef.current.delete(f.id);
   }
 }
 

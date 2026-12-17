@@ -76,6 +76,7 @@ export function LobViewerDialog({
   onRetry,
 }: Props) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [view, setView] = useState<'preview' | 'code'>('preview');
   const [formatted, setFormatted] = useState(true);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
@@ -122,11 +123,12 @@ export function LobViewerDialog({
   }, [copied]);
 
   async function copy() {
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
     } catch {
-      /* clipboard indisponível: o botão apenas não muda de rótulo */
+      setCopyError('Não foi possível copiar para a área de transferência.');
     }
   }
 
@@ -144,6 +146,11 @@ export function LobViewerDialog({
 
   const footer = (
     <>
+      {copyError && (
+        <span className="lob-meta__warn" role="alert">
+          {copyError}
+        </span>
+      )}
       {canCopy && (
         <button
           type="button"

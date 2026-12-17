@@ -1,6 +1,6 @@
 /* Barra de abas de sessão: reordenação, indicadores de transação/debug e
    fechamento. Extraída do App.tsx no G1. */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { SessionTab } from '../app/types';
 import { connectionColorVar } from '../connections/colors';
 import { privilegeCrownLabel } from '../connections/privilege';
@@ -52,6 +52,13 @@ export const SessionTabBar = React.memo(
   const dragXRef = useRef(0);
   /** Foco após reordenar/ativar por seta (o nó pode ser recriado no render). */
   const targetTabFocusRef = useRef<HTMLElement | null>(null);
+  const focusRafRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
+    },
+    [],
+  );
 
   function resetDrag() {
     setDragId(null);
@@ -121,7 +128,11 @@ export const SessionTabBar = React.memo(
     const nextIndex = (index + buttons.length) % buttons.length;
     targetTabFocusRef.current = buttons[nextIndex] ?? null;
     onPick(tabs[(index + tabs.length) % tabs.length]?.id ?? tabs[0].id);
-    requestAnimationFrame(() => targetTabFocusRef.current?.focus({ preventScroll: true }));
+    if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
+    focusRafRef.current = requestAnimationFrame(() => {
+      focusRafRef.current = null;
+      targetTabFocusRef.current?.focus({ preventScroll: true });
+    });
   }
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLElement>, index: number) {
@@ -317,6 +328,7 @@ export const SessionTabBar = React.memo(
         onClick={onNew}
         disabled={!canAdd}
         title={canAdd ? 'Nova aba de execução para a conexão ativa' : 'Conecte uma conexão para abrir uma aba'}
+        aria-label={canAdd ? 'Nova aba de execução para a conexão ativa' : 'Conecte uma conexão para abrir uma aba'}
       >
         +
       </button>
@@ -340,6 +352,7 @@ export const SessionTabBar = React.memo(
         a.id !== b.id ||
         a.connectionName !== b.connectionName ||
         a.color !== b.color ||
+        Boolean(a.command) !== Boolean(b.command) ||
         a.privilege !== b.privilege ||
         a.serverKilled !== b.serverKilled ||
         a.txPending !== b.txPending ||

@@ -101,7 +101,7 @@ export function StatusBar({
     <footer className="statusbar">
       <div className="statusbar__status">
         <span className={`dot dot--${status.tone === 'neutral' ? 'neutral' : status.tone}`} aria-hidden="true" />
-        <span className="statusbar__text" role="status" aria-live="polite">
+        <span className="statusbar__text" role="status" aria-live="polite" title={status.text}>
           {status.text}
         </span>
       </div>

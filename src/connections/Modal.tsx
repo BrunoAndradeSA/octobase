@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { IconX } from '../ui/icons';
+import { pushOverlay } from '../ui/overlayStack';
 
 type Props = {
   title: string;
@@ -9,6 +10,8 @@ type Props = {
   small?: boolean;
   /** Classe extra no painel (ex.: `dialog--connection`) para variantes de tamanho. */
   className?: string;
+  /** id do texto descritivo do diálogo (aria-describedby). */
+  describedBy?: string;
   /** Atalhos do formulário (ex.: Enter submete) sem capturar o Tab do foco. */
   onBodyKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
 };
@@ -25,7 +28,7 @@ const FOCUSABLE = [
 /** Casca de modal: overlay de vidro + painel sólido (DESIGN.md §4 — popovers).
  *  Foco entra no painel ao abrir, Tab fica preso ao diálogo e o foco anterior
  *  volta ao fechar — `aria-modal` vale também para teclado. */
-export function Modal({ title, onClose, children, footer, small, className, onBodyKeyDown }: Props) {
+export function Modal({ title, onClose, children, footer, small, className, describedBy, onBodyKeyDown }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export function Modal({ title, onClose, children, footer, small, className, onBo
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
+    const releaseOverlay = pushOverlay(panel.closest('.overlay'));
     const active = document.activeElement;
     /* Cards e o ícone de link do SVG são SVGElement, não HTMLElement; ambos
        têm focus(). Guardar qualquer elemento focável preserva o retorno de foco
@@ -59,6 +63,7 @@ export function Modal({ title, onClose, children, footer, small, className, onBo
     }, 0);
     return () => {
       window.clearTimeout(timer);
+      releaseOverlay();
       if (previous && !panel.contains(previous)) {
         (previous as HTMLElement).focus({ preventScroll: true });
       }
@@ -106,6 +111,7 @@ export function Modal({ title, onClose, children, footer, small, className, onBo
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={describedBy}
         ref={panelRef}
         tabIndex={-1}
       >

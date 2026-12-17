@@ -18,6 +18,7 @@ import {
 import { isSqlDocumentDirty } from './editor/sqlDocument';
 import { tabStore } from './state/appStore';
 import { useActiveTabField, useTabsSelector } from './state/useTabs';
+import { hasOpenOverlay, topOverlay } from './ui/overlayStack';
 import {
   programHasDirtyUnits,
   type ProgramOrigin,
@@ -116,11 +117,17 @@ export default function App() {
   /* Título da janela com a aba/conexão ativa — assina o store direto para não
      re-renderizar o App a cada edição. */
   useEffect(() => {
+    let lastTitle = '';
+    const setTitle = (title: string) => {
+      if (title === lastTitle) return;
+      lastTitle = title;
+      document.title = title;
+    };
     const apply = () => {
       const { tabs, activeTabId } = tabStore.getState();
       const tab = tabs.find(item => item.id === activeTabId);
       if (!tab) {
-        document.title = 'OctoBase — Oracle IDE';
+        setTitle('OctoBase — Oracle IDE');
         return;
       }
       const dirty = tab.program && programHasDirtyUnits(tab.program) ? '*' : '';
@@ -132,7 +139,7 @@ export default function App() {
           : tab.command
             ? 'Command Window'
             : `${sqlDirty ? '*' : ''}${tab.sqlFile?.name ?? tab.connectionName}`;
-      document.title = `${base}${tab.txPending ? ' · TX' : ''} — OctoBase`;
+      setTitle(`${base}${tab.txPending ? ' · TX' : ''} — OctoBase`);
     };
     apply();
     return tabStore.subscribe(apply);
@@ -142,6 +149,17 @@ export default function App() {
   useEffect(() => {
     settingsOpenRef.current = settingsOpen;
   }, [settingsOpen]);
+
+  /* Pausa a névoa de fundo quando a janela está oculta/minimizada. */
+  useEffect(() => {
+    const apply = () => {
+      if (document.hidden) document.documentElement.dataset.windowHidden = 'true';
+      else delete document.documentElement.dataset.windowHidden;
+    };
+    apply();
+    document.addEventListener('visibilitychange', apply);
+    return () => document.removeEventListener('visibilitychange', apply);
+  }, []);
 
   const [globalStatus, setGlobalStatus] = useState<Status>(DEFAULT_STATUS);
   /* Thick global (PRD-003): null = ainda consultando; ok:false bloqueia conexões. */
@@ -257,6 +275,10 @@ export default function App() {
   /** Últimos valores por aba: reabrir o diálogo não perde o que já foi digitado. */
   const sqlParamValuesRef = useRef<Record<string, Record<string, string>>>({});
   const [sqlHistory, setSqlHistory] = useState<SqlHistoryEntry[]>(loadSqlHistory);
+  const sqlHistoryRef = useRef(sqlHistory);
+  useEffect(() => {
+    sqlHistoryRef.current = sqlHistory;
+  }, [sqlHistory]);
   const [recallOpen, setRecallOpen] = useState(false);
   /* Popup de contexto de um objeto do Explorer (botão direito), com as ações
      Editar/Compilar/Dropar — mesmo padrão de popmenu do painel Conexões. */
@@ -319,9 +341,16 @@ export default function App() {
       tabStore.subscribe(() => {
         const live = tabStore.getState().tabs;
         const liveIds = new Set(live.map(tab => tab.id));
-        for (const key of Object.keys(debugPrecompileRef.current)) {
-          if (!liveIds.has(key)) delete debugPrecompileRef.current[key];
-        }
+        const prune = (map: Record<string, unknown>) => {
+          for (const key of Object.keys(map)) {
+            if (!liveIds.has(key)) delete map[key];
+          }
+        };
+        prune(debugPrecompileRef.current);
+        prune(debugStartSeqRef.current);
+        prune(debugOpSeqRef.current);
+        prune(debugDependencyWarningRef.current);
+        prune(debugDepsCacheRef.current);
         for (const tab of live) {
           if (!tab.program || !tab.debug || tab.debug.status !== 'idle') continue;
           if (debugPrecompileRef.current[tab.id]) continue;
@@ -733,6 +762,7 @@ export default function App() {
     setPwPrompt,
     setPwError,
     setSqlHistory,
+    sqlHistoryRef,
     setDebugExternal,
     setJoinPopup,
     beginBusyConn,
@@ -1084,7 +1114,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       /* Registro central: o handler não conhece teclas literais, só comandos. */
       const command = commandForEvent(e, keymapRef.current);
-      const overlayOpen = Boolean(document.querySelector('.overlay'));
+      const overlayOpen = hasOpenOverlay();
       const focusedTarget = e.target as HTMLElement | null;
       const inField = Boolean(
         focusedTarget && /^(INPUT|TEXTAREA|SELECT)$/.test(focusedTarget.tagName),
@@ -1196,9 +1226,8 @@ export default function App() {
       /* No Monaco, só o textarea principal libera os atalhos: widgets de busca
          e formulários internos continuam donos da tecla. */
       if (inField && !(inMonaco && target?.tagName === 'TEXTAREA')) return;
-      const overlays = document.querySelectorAll('.overlay');
-      const topOverlay = overlays[overlays.length - 1];
-      if (topOverlay && !topOverlay.querySelector('.dialog--debug-external')) return;
+      const topOverlayElement = topOverlay();
+      if (topOverlayElement && !topOverlayElement.querySelector('.dialog--debug-external')) return;
       const tabId = activeTabIdRef.current;
       const tab = tabsRef.current.find(item => item.id === tabId);
       if (!tabId || !tab?.debug || !tab.program) return;
@@ -1282,28 +1311,34 @@ export default function App() {
     [],
   );
 
-  /* Renomear/editar a cor de uma conexão reflete nas abas já abertas. */
-  useEffect(() => {
-    setTabs(prev => {
-      let changed = false;
-      const next = prev.map(tab => {
-        const conn = store.connections.find(c => c.id === tab.connectionId);
-        if (!conn || (conn.name === tab.connectionName && conn.color === tab.color)) return tab;
-        changed = true;
-        return { ...tab, connectionName: conn.name, color: conn.color };
-      });
-      if (changed) return next;
-      return prev;
-    });
-  }, [store.connections, setTabs]);
-
-
-
   /* Explorer: opções dos comboboxes e agrupamento por tipo (colapso por grupo). */
 
+  const tabCountCacheRef = useRef<{
+    ids: string[];
+    conns: string[];
+    value: Record<string, number>;
+  }>({ ids: [], conns: [], value: {} });
   const tabCountById = useTabsSelector(s => {
+    const cache = tabCountCacheRef.current;
+    let same = s.tabs.length === cache.ids.length;
+    if (same) {
+      for (let i = 0; i < s.tabs.length; i++) {
+        if (s.tabs[i].id !== cache.ids[i] || s.tabs[i].connectionId !== cache.conns[i]) {
+          same = false;
+          break;
+        }
+      }
+    }
+    if (same) return cache.value;
     const counts: Record<string, number> = {};
-    for (const tab of s.tabs) counts[tab.connectionId] = (counts[tab.connectionId] ?? 0) + 1;
+    const ids: string[] = [];
+    const conns: string[] = [];
+    for (const tab of s.tabs) {
+      ids.push(tab.id);
+      conns.push(tab.connectionId);
+      counts[tab.connectionId] = (counts[tab.connectionId] ?? 0) + 1;
+    }
+    tabCountCacheRef.current = { ids, conns, value: counts };
     return counts;
   }, recordsEqual);
 
@@ -1425,11 +1460,41 @@ export default function App() {
   /** Buffers de Program Window alterados e ainda não compilados, por conexão. */
   /* Contagem por seletor com igualdade de conteúdo: patchTab alheio não muda
      os totais e o cache do useTabsSelector devolve a MESMA referência. */
+  const dirtyProgramsCacheRef = useRef<{
+    ids: string[];
+    conns: string[];
+    dirty: boolean[];
+    value: Record<string, number>;
+  }>({ ids: [], conns: [], dirty: [], value: {} });
   const dirtyProgramsById = useTabsSelector(s => {
-    const counts: Record<string, number> = {};
-    for (const tab of s.tabs) {
-      if (programHasDirtyUnits(tab.program)) counts[tab.connectionId] = (counts[tab.connectionId] ?? 0) + 1;
+    const cache = dirtyProgramsCacheRef.current;
+    let same = s.tabs.length === cache.ids.length;
+    if (same) {
+      for (let i = 0; i < s.tabs.length; i++) {
+        const dirty = programHasDirtyUnits(s.tabs[i].program);
+        if (
+          s.tabs[i].id !== cache.ids[i] ||
+          s.tabs[i].connectionId !== cache.conns[i] ||
+          dirty !== cache.dirty[i]
+        ) {
+          same = false;
+          break;
+        }
+      }
     }
+    if (same) return cache.value;
+    const counts: Record<string, number> = {};
+    const ids: string[] = [];
+    const conns: string[] = [];
+    const dirtyFlags: boolean[] = [];
+    for (const tab of s.tabs) {
+      const dirty = Boolean(programHasDirtyUnits(tab.program));
+      ids.push(tab.id);
+      conns.push(tab.connectionId);
+      dirtyFlags.push(dirty);
+      if (dirty) counts[tab.connectionId] = (counts[tab.connectionId] ?? 0) + 1;
+    }
+    dirtyProgramsCacheRef.current = { ids, conns, dirty: dirtyFlags, value: counts };
     return counts;
   }, recordsEqual);
 
@@ -1607,6 +1672,19 @@ export default function App() {
       closeLobDialog,
       clobEdit,
       closeClobEdit,
+      retryClobEdit: () => {
+        const current = clobEdit;
+        if (!current) return;
+        void openLobEdit(current.tabId, current.statementIndex, {
+          row: { [current.column]: current.ref ?? '' },
+          rowId: current.rowId,
+          rowNumber: current.rowNumber,
+          column: current.column,
+          columnEdit: current.edit,
+          ref: current.ref,
+          anchor: { left: 0, top: 0, width: 0, height: 0 },
+        });
+      },
       applyClob,
       downloadLobEdit,
       blobEdit,

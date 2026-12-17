@@ -11,6 +11,7 @@ import type { Preferences, Theme, ThemeMode } from '../preferences/preferences';
 import { validateDataFormats } from '../services/dataFormats';
 import {
   IconCheck,
+  IconKeyboard,
   IconMonitor,
   IconMoon,
   IconPalette,
@@ -226,7 +227,7 @@ export function SettingsDialog({
             aria-current={page === 'keys' ? 'page' : undefined}
             onClick={() => setPage('keys')}
           >
-            <IconSettings size={16} />
+            <IconKeyboard size={16} />
             Atalhos
           </button>
           <p className="settings__rail-note">

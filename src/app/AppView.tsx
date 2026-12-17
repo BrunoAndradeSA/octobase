@@ -302,6 +302,7 @@ export type AppViewModel = {
     closeLobDialog: () => void;
     clobEdit: ClobEditState | null;
     closeClobEdit: () => void;
+    retryClobEdit: () => void;
     applyClob: (value: string | null) => Promise<CellCommitResult>;
     downloadLobEdit: (kind: 'clob' | 'blob') => Promise<void>;
     blobEdit: BlobEditState | null;
@@ -490,6 +491,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     closeLobDialog,
     clobEdit,
     closeClobEdit,
+    retryClobEdit,
     applyClob,
     downloadLobEdit,
     blobEdit,
@@ -1255,7 +1257,11 @@ export function AppView({ vm }: { vm: AppViewModel }) {
               : rollbackFor(pending.tabId)
             ).finally(() => setConfirmBusy(false));
           }}
-          onClose={() => setTxConfirm(null)}
+          onClose={() => {
+            const pending = txConfirm;
+            setTxConfirm(null);
+            if (pending) infoFor(pending.tabId, 'Commit/Rollback cancelado.');
+          }}
         />
       )}
       {confirm && confirm.kind === 'tx' && (
@@ -1334,6 +1340,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
           onApply={applyClob}
           onCancel={closeClobEdit}
           onDownload={() => void downloadLobEdit('clob')}
+          onRetry={retryClobEdit}
         />
       )}
 

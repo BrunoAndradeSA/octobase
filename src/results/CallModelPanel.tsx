@@ -71,6 +71,7 @@ export function CallModelPanel({
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('layered');
   const [manualPositions, setManualPositions] = useState(false);
   const [expanding, setExpanding] = useState<ReadonlySet<string>>(() => new Set());
+  const expandingRef = useRef<Set<string>>(new Set());
   const [refreshToken, setRefreshToken] = useState(0);
   const loadGraphRef = useRef(loadGraph);
   const graphRef = useRef<CallGraph | null>(null);
@@ -86,6 +87,10 @@ export function CallModelPanel({
 
   useEffect(() => {
     let cancelled = false;
+    setSelected(null);
+    setExpandError(null);
+    setExpanding(new Set());
+    expandingRef.current.clear();
     const cached = loadCachedCallGraph(cacheKey);
     if (cached) {
       graphRef.current = cached;
@@ -137,6 +142,7 @@ export function CallModelPanel({
     setGraph(null);
     setSelected(null);
     setExpanding(new Set());
+    expandingRef.current.clear();
     setExpandError(null);
     setError(null);
     setLoading(true);
@@ -145,7 +151,8 @@ export function CallModelPanel({
 
   const expand = useCallback(async (node: CallNode) => {
     if (!node.expandable || node.expanded) return;
-    if (expanding.size > 0) return;
+    if (expandingRef.current.has(node.key)) return;
+    expandingRef.current.add(node.key);
     setExpandError(null);
     setExpanding(previous => new Set(previous).add(node.key));
     try {
@@ -173,13 +180,14 @@ export function CallModelPanel({
         setExpandError(String(e?.message ?? e));
       }
     } finally {
+      expandingRef.current.delete(node.key);
       setExpanding(previous => {
         const next = new Set(previous);
         next.delete(node.key);
         return next;
       });
     }
-  }, [cacheKey, expanding.size, loadExpand]);
+  }, [cacheKey, loadExpand]);
 
   const selectNode = useCallback((key: string | null) => {
     setSelected(key);

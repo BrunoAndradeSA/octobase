@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArtConnect,
@@ -184,6 +184,18 @@ export function ConnectionTree({
     if (!menu) return;
     const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
     first?.focus({ preventScroll: true });
+  }, [menu]);
+
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return;
+    const rect = menuRef.current.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    const x = Math.min(menu.x, maxLeft);
+    const y = Math.min(menu.y, maxTop);
+    if (x !== menu.x || y !== menu.y) {
+      setMenu(current => (current ? { ...current, x, y } : current));
+    }
   }, [menu]);
 
   function moveConnectionTo(folderId: string | null): void {
@@ -617,7 +629,9 @@ export function ConnectionTree({
             aria-label="Filtrar conexões"
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Escape') setQuery('');
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                setQuery('');
+              }
             }}
           />
         </label>

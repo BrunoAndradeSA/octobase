@@ -1,3 +1,16 @@
+/* Limite de entradas por cache de colunas/membros (LRU simples): evita
+   crescimento sem teto ao navegar por muitos objetos na mesma sessão. */
+const COMPLETION_CACHE_CAP = 200;
+function cacheSet<K, V>(map: Map<K, V>, key: K, value: V): void {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > COMPLETION_CACHE_CAP) {
+    const first = map.keys().next();
+    if (first.done) break;
+    map.delete(first.value);
+  }
+}
+
 /* Code Assistant: carrega objetos/colunas/membros do dicionário com cache por
    sessão e invalidação por geração. Extraído do App.tsx no G1; os refs de cache
    continuam no App para preservar a identidade entre renders. */
@@ -113,7 +126,7 @@ const loadCompletionColumns = useCallback<CompletionColumnsLoader>(
           }))
           .filter(c => c.name);
         if (gen !== completionGenRef.current || activeTabIdRef.current !== sessionId) return [];
-        columnCacheRef.current.set(key, list);
+        cacheSet(columnCacheRef.current, key, list);
         return list;
       })
       .finally(() => {
@@ -181,7 +194,7 @@ const loadCompletionPackageMembers = useCallback<CompletionPackageMembersLoader>
               ),
           );
         if (gen !== completionGenRef.current || activeTabIdRef.current !== sessionId) return [];
-        packageCacheRef.current.set(key, list);
+        cacheSet(packageCacheRef.current, key, list);
         return list;
       })
       .finally(() => {

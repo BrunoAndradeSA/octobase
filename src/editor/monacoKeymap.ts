@@ -64,7 +64,7 @@ export type KeymapHandlers = Partial<Record<CommandId, () => void>>;
 export function installMonacoKeymap(
   monaco: MonacoApi,
   editor: EditorApi,
-  keymap: Partial<Record<CommandId, string[]>>,
+  keymap: Partial<Record<CommandId, readonly string[] | undefined>>,
   handlers: KeymapHandlers,
 ): () => void {
   const installed: string[] = [];

@@ -3,7 +3,7 @@
    num objeto estável (sqlWiring do App) e os handlers instáveis do App chegam
    como refs/trampolines. O onMount registra os providers do Code Assistant
    (mesmo comportamento de antes) e usa monacoRuntime compartilhado. */
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { type OnMount } from '@monaco-editor/react';
 import { MonacoEditor } from './MonacoEditor';
 import { EditorSkeleton } from '../ui/Skeletons';
@@ -110,7 +110,7 @@ function SqlWorkspaceInner({
   renderProbe.bump('SqlWorkspace');
   const actionsRef = useRef({ open: onOpenSql, save: onSaveSql, recall: onRecall });
   actionsRef.current = { open: onOpenSql, save: onSaveSql, recall: onRecall };
-  const [editorReady, setEditorReady] = useState(false);
+  const [editorReady, setEditorReady] = useState(0);
   const keymapCleanupRef = useRef<(() => void) | null>(null);
   /* Dados da aba ativa por seletor: patchTab alheio não re-renderiza o painel. */
   const tabId = useTabsSelector(s => s.activeTabId);
@@ -128,6 +128,10 @@ function SqlWorkspaceInner({
   const sqlFile = useActiveTabField(t => t?.sqlFile ?? null);
   const sqlDirty = useActiveTabField(t => (t ? isSqlDocumentDirty(t.sql, t.sqlFile) : false));
   const chordFor = (id: CommandId) => keymap[id]?.[0] ?? '';
+  const handleEditorChange = useCallback(
+    (value: string | undefined) => commitSqlThrottled(value ?? ''),
+    [commitSqlThrottled],
+  );
   const programActive = useActiveTabField(t => Boolean(t?.program));
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
   const {
@@ -272,7 +276,19 @@ function SqlWorkspaceInner({
                 serverKilled ||
                 clientBlocked
               }
-              title={`Abrir o Modelo de ${sessionUser} — Diagrama Entidade-Relacionamento, somente tabelas do usuário`}
+              title={
+                !tabId
+                  ? 'Modelo (DER) indisponível — conecte uma sessão'
+                  : programActive
+                    ? 'Modelo (DER) indisponível na Program Window'
+                    : diagramActive
+                      ? 'Modelo (DER) já está aberto nesta aba'
+                      : serverKilled
+                        ? 'Sessão encerrada pelo servidor — abra uma nova aba'
+                        : clientBlocked
+                          ? 'Modelo (DER) indisponível — Oracle Instant Client sem diagnóstico ok'
+                          : `Abrir o Modelo de ${sessionUser} — Diagrama Entidade-Relacionamento, somente tabelas do usuário`
+              }
               onClick={openDiagramTab}
             />
             <ActionButton
@@ -348,7 +364,7 @@ function SqlWorkspaceInner({
             path={tabId ? `session-${tabId}.sql` : 'scratch.sql'}
             defaultValue={sql}
             keepCurrentModel
-            onChange={v => commitSqlThrottled(v ?? '')}
+            onChange={handleEditorChange}
             beforeMount={OCTOBASE_BEFORE_MOUNT}
             onMount={(editor, monaco) => {
               /* Remontagem do editor (tema/skeleton) rearmaria outro listener/provider. */
@@ -398,7 +414,7 @@ function SqlWorkspaceInner({
                  ao window — o efeito abaixo instala as actions do keymap central
                  (run/save/open/recall) no editor. */
               sqlEditorRef.current = editor;
-              setEditorReady(true);
+              setEditorReady(n => n + 1);
             }}
             options={EDITOR_OPTIONS}
             loading={<EditorSkeleton />}

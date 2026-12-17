@@ -1,6 +1,6 @@
 /* Program Window: edição multi-unit de fontes PL/SQL, buffers, breakpoints e
    indicadores de compilação. Extraído do App.tsx no G1. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { type OnMount } from '@monaco-editor/react';
 import { MonacoEditor } from './MonacoEditor';
 import type { ColorKey } from '../connections/types';
@@ -28,6 +28,7 @@ import {
 } from '../debug/programDebug';
 import { normalizeDebugValue } from '../../electron/debug/debugModel';
 import { installKeywordCase, type KeywordCase } from './keywordCase';
+import { installMonacoKeymap } from './monacoKeymap';
 import {
   installObjectCompletion,
   type CompletionObject,
@@ -74,6 +75,7 @@ import { api, tokenColor } from '../app/helpers';
 import { programUnitLabel } from '../app/objectMeta';
 
 const COMPILE_MARKER_OWNER = 'octobase-compile';
+const EDITOR_OPTIONS_GUTTER = { ...EDITOR_OPTIONS, glyphMargin: true };
 
 /* Editor do Program Window: Monaco editável, marcadores de ALL_ERRORS na linha
    correspondente e lista navegável — todos da UNIT ativa do documento (spec e
@@ -96,6 +98,7 @@ export function ProgramEditor({
   onCursorLineChange,
   onChange,
   onCtrlEnter,
+  keymap,
   loadObjectCompletions,
   loadColumnCompletions,
   loadPackageMembers,
@@ -120,6 +123,7 @@ export function ProgramEditor({
   onChange: (value: string) => void;
   /** R1: Ctrl+Enter com o foco dentro do Monaco compila — sem isso o keydown global não chega. */
   onCtrlEnter: () => void;
+  keymap: DebugKeymap;
   loadObjectCompletions: () => Promise<CompletionObject[]>;
   loadColumnCompletions: (owner: string | undefined, table: string) => Promise<CompletionColumn[]>;
   loadPackageMembers: CompletionPackageMembersLoader;
@@ -132,6 +136,7 @@ export function ProgramEditor({
   const columnCompletionRef = useRef<ColumnCompletion | null>(null);
   const packageCompletionRef = useRef<PackageCompletion | null>(null);
   const layoutCleanupRef = useRef<(() => void) | null>(null);
+  const keymapCleanupRef = useRef<(() => void) | null>(null);
   const errorDecorationsRef = useRef<
     ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null
   >(null);
@@ -157,6 +162,11 @@ export function ProgramEditor({
   const cursorListenerRef = useRef<{ dispose(): void } | null>(null);
   const hoverProviderRef = useRef<{ dispose(): void } | null>(null);
   const hoverCacheRef = useRef<Map<string, any>>(new Map());
+  const hoverPendingRef = useRef<Map<string, Promise<any>>>(new Map());
+  const handleChange = useCallback(
+    (value: string | undefined) => onChange(value ?? ''),
+    [onChange],
+  );
 
   useEffect(() => {
     onCtrlEnterRef.current = onCtrlEnter;
@@ -191,8 +201,10 @@ export function ProgramEditor({
 
   useEffect(() => {
     const hoverCache = hoverCacheRef.current;
+    const hoverPending = hoverPendingRef.current;
     return () => {
       layoutCleanupRef.current?.();
+      keymapCleanupRef.current?.();
       keywordRef.current?.dispose();
       objectCompletionRef.current?.dispose();
       columnCompletionRef.current?.dispose();
@@ -202,8 +214,24 @@ export function ProgramEditor({
       hoverProviderRef.current?.dispose();
       hoverProviderRef.current = null;
       hoverCache.clear();
+      hoverPending.clear();
     };
   }, []);
+
+  useEffect(() => {
+    if (!editorReady) return;
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    if (!editor || !monaco) return;
+    keymapCleanupRef.current?.();
+    keymapCleanupRef.current = installMonacoKeymap(monaco, editor, keymap, {
+      'app.run': () => onCtrlEnterRef.current(),
+    });
+    return () => {
+      keymapCleanupRef.current?.();
+      keymapCleanupRef.current = null;
+    };
+  }, [editorReady, keymap]);
 
   useEffect(() => {
     const monaco = monacoRef.current;
@@ -420,7 +448,7 @@ export function ProgramEditor({
              e o defaultValue só semeia na criação do modelo. O commit para o
              estado é throttled em commitProgramThrottled (App). */
           defaultValue={unit.text}
-          onChange={v => onChange(v ?? '')}
+          onChange={handleChange}
           beforeMount={OCTOBASE_BEFORE_MOUNT}
           keepCurrentModel
           onMount={(editor, monaco) => {
@@ -450,12 +478,6 @@ export function ProgramEditor({
               (owner, name) => loadPackageMembers(owner, name),
               model => model === editorRef.current?.getModel(),
             );
-            /* R1: com o foco dentro do Monaco, o keydown global não chega ao
-               window — a tecla despachada é consumida pelo editor. Registrar o
-               comando por editor cobre o atalho no Program Window. */
-            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-              onCtrlEnterRef.current();
-            });
             cursorListenerRef.current?.dispose();
             cursorListenerRef.current = editor.onDidChangeCursorPosition(event => {
               onCursorLineChangeRef.current(event.position.lineNumber);
@@ -464,39 +486,50 @@ export function ProgramEditor({
                cache invalidado a cada stop/unit. */
             hoverProviderRef.current?.dispose();
             hoverProviderRef.current = monaco.languages.registerHoverProvider(PLSQL_LANG, {
-              provideHover: async (model, position) => {
+              provideHover: async (model, position, token) => {
                 if (model !== editorRef.current?.getModel()) return null;
                 const debugId = debugIdRef.current;
                 if (!debugId || debugStatusRef.current !== 'suspended') return null;
                 const word = model.getWordAtPosition(position)?.word;
                 if (!word || !isDebugIdentifier(word)) return null;
                 if (RESERVED_WORDS.has(word.toUpperCase())) return null;
+                if (token?.isCancellationRequested) return null;
                 const key = `${debugId}|${unitKeyRef.current}|${debugStopSeqRef.current}|${debugFrameRef.current}|${word}`;
                 const cached = hoverCacheRef.current.get(key);
                 if (cached) return cached;
-                try {
-                  const result = await api().debugVariables({
-                    debugId,
-                    names: [word],
-                    frame: debugFrameRef.current,
+                let pending = hoverPendingRef.current.get(key);
+                if (!pending) {
+                  pending = (async () => {
+                    const result = await api().debugVariables({
+                      debugId,
+                      names: [word],
+                      frame: debugFrameRef.current,
+                    });
+                    if (!Array.isArray(result) || !result.length) return null;
+                    const item = result[0];
+                    const type =
+                      debugParametersRef.current.find(
+                        parameter => parameter.name.toUpperCase() === word.toUpperCase(),
+                      )?.dataType ?? '';
+                    const display = normalizeDebugValue(item.value, type, item.status);
+                    const hover = debugHoverContents(word, display.text, { type });
+                    hoverCacheRef.current.set(key, hover);
+                    return hover;
+                  })().catch(() => null);
+                  hoverPendingRef.current.set(key, pending);
+                  void pending.finally(() => {
+                    if (hoverPendingRef.current.get(key) === pending) {
+                      hoverPendingRef.current.delete(key);
+                    }
                   });
-                  if (!Array.isArray(result) || !result.length) return null;
-                  const item = result[0];
-                  const type =
-                    debugParametersRef.current.find(
-                      parameter => parameter.name.toUpperCase() === word.toUpperCase(),
-                    )?.dataType ?? '';
-                  const display = normalizeDebugValue(item.value, type, item.status);
-                  const hover = debugHoverContents(word, display.text, { type });
-                  hoverCacheRef.current.set(key, hover);
-                  return hover;
-                } catch {
-                  return null;
                 }
+                const hover = await pending;
+                if (token?.isCancellationRequested) return null;
+                return hover;
               },
             });
           }}
-          options={gutterEnabled ? { ...EDITOR_OPTIONS, glyphMargin: true } : EDITOR_OPTIONS}
+          options={gutterEnabled ? EDITOR_OPTIONS_GUTTER : EDITOR_OPTIONS}
           loading={<EditorSkeleton />}
         />
       </div>
@@ -594,6 +627,11 @@ export function ProgramWindow({
   const [oerOpen, setOerOpen] = useState(false);
   const [oerInput, setOerInput] = useState('');
   const oerSupported = probeSupportsOer(debug?.probeVersion);
+  const compileShortcut = keymap['app.run']?.[0] ?? '';
+  const handleProgramChange = useCallback(
+    (value: string) => onChange(value),
+    [onChange],
+  );
   const debugStatusLabel =
     debugStatus === 'idle'
       ? 'aguardando início'
@@ -638,11 +676,12 @@ export function ProgramWindow({
             title={
               serverKilled
                 ? 'Sessão encerrada pelo servidor — abra uma nova sessão'
-                : `Compilar o documento sem salvar`
+                : `Compilar o documento sem salvar${compileShortcut ? ` (${compileShortcut})` : ''}`
             }
           >
             <IconCompile />
             {doc.compiling ? 'Compilando…' : 'Compilar'}
+            {compileShortcut && <span className="kbd">{compileShortcut}</span>}
           </button>
         </div>
       </header>
@@ -898,8 +937,9 @@ export function ProgramWindow({
         currentLine={currentLine}
         onToggleBreakpoint={onToggleBreakpoint}
         onCursorLineChange={onCursorLineChange}
-        onChange={onChange}
+        onChange={handleProgramChange}
         onCtrlEnter={onCompile}
+        keymap={keymap}
         loadObjectCompletions={loadObjectCompletions}
         loadColumnCompletions={loadColumnCompletions}
         loadPackageMembers={loadPackageMembers}

@@ -27,6 +27,9 @@ export function ensureMonaco(): Promise<MonacoModule> {
       );
       loader.config({ monaco });
       return monaco;
+    }).catch((error: unknown) => {
+      pending = null;
+      throw error;
     });
   }
   return pending;

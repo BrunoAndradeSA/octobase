@@ -235,9 +235,7 @@ export const IconPlus = (p: Props) => (
 
 export const IconMore = (p: Props) => (
   <Svg {...p}>
-    <circle cx="3.4" cy="8" r="1" fill="currentColor" stroke="none" />
-    <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
-    <circle cx="12.6" cy="8" r="1" fill="currentColor" stroke="none" />
+    <path d="M3.6 8h.01M8 8h.01M12.4 8h.01" />
   </Svg>
 );
 
@@ -535,6 +533,13 @@ export const ArtConnect = ({ width = 84, height = 68 }: { width?: number; height
     <circle cx="62" cy="34" r="9" stroke="var(--border-soft)" />
     <path d="M58.6 34h6.8M62 30.6v6.8" opacity="0.5" />
   </svg>
+);
+
+export const IconKeyboard = (p: Props) => (
+  <Svg {...p}>
+    <rect x="2" y="4" width="12" height="8" rx="1.5" />
+    <path d="M4.5 6.6h.01M7 6.6h.01M9.5 6.6h.01M12 6.6h.01M4.5 9.4h7" />
+  </Svg>
 );
 
 export const IconSettings = (p: Props) => (

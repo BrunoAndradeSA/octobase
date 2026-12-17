@@ -154,6 +154,7 @@ export function ClobEditorDialog({
           }}
           aria-label={`Conteúdo de ${column}`}
           spellCheck={false}
+          autoFocus={editable}
         />
       )}
     </Modal>

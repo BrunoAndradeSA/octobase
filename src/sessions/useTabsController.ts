@@ -31,6 +31,7 @@ import { clearCallGraphTab } from '../diagram/callGraphCache';
 import { statementFeedback } from '../services/statementFeedback';
 import type { OpenResult } from '../connections/types';
 import {
+  capCommandLines,
   emptyCommandWindowState,
   type CommandWindowLine,
 } from '../commandWindow/types';
@@ -75,6 +76,7 @@ export interface TabsDeps
   setDraftSql: SetState<string>;
   setConnError: SetState<Record<string, string>>;
   setSqlHistory: SetState<SqlHistoryEntry[]>;
+  sqlHistoryRef: Ref<SqlHistoryEntry[]>;
   setDebugExternal: SetState<DebugExternalState | null>;
   setJoinPopup: SetState<JoinPopupState | null>;
   discardSqlCommit: () => void;
@@ -113,6 +115,7 @@ export function useTabsController(deps: TabsDeps) {
     setPwPrompt,
     setPwError,
     setSqlHistory,
+    sqlHistoryRef,
     setDebugExternal,
     setJoinPopup,
     beginBusyConn,
@@ -273,15 +276,14 @@ export function useTabsController(deps: TabsDeps) {
           tabsRef.current.find(item => item.id === tabId)?.connectionName ?? '';
         const succeeded = list.filter(statement => statement.ok && statement.sql?.trim());
         if (succeeded.length) {
-          setSqlHistory(previous => {
-            let next = previous;
-            const at = Date.now();
-            for (const statement of succeeded) {
-              next = addSqlHistory(next, { sql: statement.sql, at, connectionName });
-            }
-            saveSqlHistory(next);
-            return next;
-          });
+          let next = sqlHistoryRef.current;
+          const at = Date.now();
+          for (const statement of succeeded) {
+            next = addSqlHistory(next, { sql: statement.sql, at, connectionName });
+          }
+          sqlHistoryRef.current = next;
+          saveSqlHistory(next);
+          setSqlHistory(next);
         }
         const failed = list.findIndex(s => !s.ok);
         const returned = list.reduce((acc, s) => acc + (s.rows?.length ?? 0), 0);
@@ -338,7 +340,7 @@ export function useTabsController(deps: TabsDeps) {
         return [];
       }
     },
-    [failFor, patchTab, resultRunSeqRef, setSqlHistory, tabsRef],
+    [failFor, patchTab, resultRunSeqRef, setSqlHistory, sqlHistoryRef, tabsRef],
   );
 
   /** Próxima página (200 linhas) do resultado da SQL Window:
@@ -574,11 +576,13 @@ export function useTabsController(deps: TabsDeps) {
           tone: entry.tone,
           text: entry.text,
         }));
+        const capped = capCommandLines([...tab.command.lines, ...lines]);
         return {
           command: {
             ...tab.command,
             seq,
-            lines: [...tab.command.lines, ...lines],
+            lines: capped.lines,
+            truncated: Boolean(tab.command.truncated || capped.truncated),
           },
         };
       });
@@ -622,6 +626,7 @@ export function useTabsController(deps: TabsDeps) {
               command: {
                 ...tab.command,
                 lines: [],
+                truncated: false,
                 historyIndex: null,
               },
             }
@@ -674,6 +679,7 @@ export function useTabsController(deps: TabsDeps) {
                   command: {
                     ...tab.command,
                     lines: [],
+                    truncated: false,
                     input: '',
                     history,
                     historyIndex: null,
@@ -705,6 +711,7 @@ export function useTabsController(deps: TabsDeps) {
           tone: entry.tone,
           text: entry.text,
         }));
+        const capped = capCommandLines([...tab.command.lines, ...lines]);
         return {
           ...(asyncAction ? { busy: 'run' as const } : {}),
           command: {
@@ -715,7 +722,8 @@ export function useTabsController(deps: TabsDeps) {
             serverOutput,
             busy: asyncAction,
             seq,
-            lines: [...tab.command.lines, ...lines],
+            lines: capped.lines,
+            truncated: Boolean(tab.command.truncated || capped.truncated),
           },
         };
       });
@@ -730,6 +738,7 @@ export function useTabsController(deps: TabsDeps) {
             tone: entry.tone,
             text: entry.text,
           }));
+          const capped = capCommandLines([...tab.command.lines, ...lines]);
           return {
             ...extra,
             busy: null,
@@ -737,7 +746,8 @@ export function useTabsController(deps: TabsDeps) {
               ...tab.command,
               busy: false,
               seq,
-              lines: [...tab.command.lines, ...lines],
+              lines: capped.lines,
+              truncated: Boolean(tab.command.truncated || capped.truncated),
             },
           };
         });

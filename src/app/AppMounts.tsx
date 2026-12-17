@@ -1,7 +1,7 @@
 /* Montagens das abas ativas (SQL, Command, DER, Program e Debug). Cada mount
    assina só os campos da aba ativa; display:none preserva pan/zoom do DER.
    Extraído do App.tsx no G1. */
-import React, { Suspense, useMemo } from 'react';
+import React, { Suspense, useCallback, useMemo, useRef } from 'react';
 import type { DebugExternalState } from './types';
 import { sameStringLists } from './pure';
 import { CommandWindow } from '../commandWindow/CommandWindow';
@@ -111,10 +111,28 @@ export function DiagramMounts({
   loadDiagram: (id: string) => void | Promise<void>;
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
 }) {
-  const diagramTabIds = useTabsSelector(
-    s => s.tabs.filter(tab => tab.diagram).map(tab => tab.id),
-    sameStringLists,
-  );
+  const diagramIdsCacheRef = useRef<{ ids: string[]; value: string[] }>({
+    ids: [],
+    value: [],
+  });
+  const diagramTabIds = useTabsSelector(s => {
+    const cache = diagramIdsCacheRef.current;
+    let count = 0;
+    let same = true;
+    for (const tab of s.tabs) {
+      if (!tab.diagram) continue;
+      if (cache.ids[count] !== tab.id) {
+        same = false;
+        break;
+      }
+      count += 1;
+    }
+    if (same && count === cache.ids.length) return cache.value;
+    const ids: string[] = [];
+    for (const tab of s.tabs) if (tab.diagram) ids.push(tab.id);
+    diagramIdsCacheRef.current = { ids, value: ids };
+    return ids;
+  }, sameStringLists);
   const activeTabId = useTabsSelector(s => s.activeTabId);
   return (
     <>
@@ -250,7 +268,18 @@ export function ProgramMount({
     return current.line;
   }, [debugCurrent, program, activeDebugUnit]);
 
-  if (!program || !tabId) return null;
+  const handleProgramChange = useCallback(
+    (value: string) => {
+      if (!tabId) return;
+      const current = tabStore.getState().tabs.find(tab => tab.id === tabId);
+      const doc = current?.program;
+      if (!doc || !doc.units.length) return;
+      const idx = Math.min(Math.max(doc.unitIdx, 0), doc.units.length - 1);
+      commitProgramThrottled(tabId, idx, value);
+    },
+    [commitProgramThrottled, tabId],
+  );
+  if (!program || !tabId || !program.units.length) return null;
   const unit = program.units[program.unitIdx] ?? program.units[0];
   return (
     <ProgramWindow
@@ -287,9 +316,7 @@ export function ProgramMount({
       onFocusTab={nextId => {
         tabStore.setActiveTabId(nextId);
       }}
-      onChange={value =>
-        commitProgramThrottled(tabId, program.unitIdx, value)
-      }
+      onChange={handleProgramChange}
       onCompile={() => void compileProgram(tabId)}
       onSetUnit={idx => setProgramUnit(tabId, idx)}
       loadObjectCompletions={() => completionLoaderRef.current()}

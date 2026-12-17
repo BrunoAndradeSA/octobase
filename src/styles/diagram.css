@@ -1009,7 +1009,7 @@
   fill: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 8px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .der-card__kind rect {

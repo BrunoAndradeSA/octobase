@@ -1,7 +1,8 @@
 /* Console da Command Window. Componente puro de apresentação: o App é dono da
    sessão e do executor; aqui só há transcript, entrada e atalhos de teclado. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconPlay, IconStop, IconTerminal, IconTrash } from '../ui/icons';
+import { ConfirmDialog } from '../connections/ConfirmDialog';
 import type { CommandWindowState } from './types';
 
 export type CommandWindowProps = {
@@ -31,18 +32,22 @@ export function CommandWindow({
 }: CommandWindowProps) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const outputRef = useRef<HTMLDivElement | null>(null);
+  const stickToBottomRef = useRef(true);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
   useEffect(() => {
+    if (!stickToBottomRef.current) return;
     const output = outputRef.current;
     if (output) output.scrollTop = output.scrollHeight;
   }, [state.lines.length, state.busy]);
 
   const disabled = state.busy || serverKilled;
   return (
+    <>
     <section className="command" aria-label="Command Window">
       <header className="command__bar">
         <span className="command__title">
@@ -66,7 +71,16 @@ export function CommandWindow({
         role="log"
         aria-live="polite"
         aria-label="Saída de comandos"
+        onScroll={event => {
+          const el = event.currentTarget;
+          stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+        }}
       >
+        {state.truncated && (
+          <p className="command__truncated" role="status">
+            Saída truncada — mantidas as últimas linhas do transcript.
+          </p>
+        )}
         {state.lines.map(line => (
           <pre
             key={line.id}
@@ -146,7 +160,7 @@ export function CommandWindow({
         <button
           type="button"
           className="btn btn--ghost command__clear"
-          onClick={onClear}
+          onClick={() => setConfirmClear(true)}
           title="Limpar transcript"
           aria-label="Limpar transcript"
         >
@@ -154,5 +168,20 @@ export function CommandWindow({
         </button>
       </form>
     </section>
+    {confirmClear && (
+      <ConfirmDialog
+        tone="danger"
+        title="Limpar transcript"
+        body="Apagar toda a saída e o histórico visível desta Command Window?"
+        confirmLabel="Limpar transcript"
+        busy={false}
+        onConfirm={() => {
+          setConfirmClear(false);
+          onClear();
+        }}
+        onClose={() => setConfirmClear(false)}
+      />
+    )}
+    </>
   );
 }

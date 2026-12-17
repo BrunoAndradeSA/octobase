@@ -218,7 +218,10 @@ export function Combobox({
       }
       setActive(i => (filtered.length ? (i + 1) % filtered.length : -1));
     } else if (e.key === 'ArrowUp') {
-      if (!open) return;
+      if (!open) {
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       setActive(i => (filtered.length ? (i <= 0 ? filtered.length - 1 : i - 1) : -1));
     } else if (e.key === 'Enter') {
@@ -338,6 +341,7 @@ export function Combobox({
           className={`input input--combo${mono ? ' input--mono' : ''}`}
           role="combobox"
           aria-expanded={open}
+          aria-haspopup="listbox"
           aria-controls={listId}
           aria-autocomplete={selectOnly ? undefined : 'list'}
           aria-label={hideLabel ? label : undefined}

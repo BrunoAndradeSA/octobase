@@ -104,6 +104,19 @@ export function ActiveSessionsDialog({
     user: '',
     minSeconds: 0,
   });
+  const [programInput, setProgramInput] = useState('');
+  const [userInput, setUserInput] = useState('');
+  const [secondsInput, setSecondsInput] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setFilters({
+        program: programInput,
+        user: userInput,
+        minSeconds: Number(secondsInput) || 0,
+      });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [programInput, userInput, secondsInput]);
   const [sort, setSort] = useState<SessionSort>(null);
   const [killTarget, setKillTarget] = useState<ActiveSession | null>(null);
   const [killing, setKilling] = useState(false);
@@ -111,7 +124,14 @@ export function ActiveSessionsDialog({
   const inFlight = useRef(false);
   const pendingRefresh = useRef(false);
   const pendingFocusRef = useRef(false);
+  const aliveRef = useRef(true);
   const refreshRef = useRef<HTMLButtonElement>(null);
+  useEffect(
+    () => () => {
+      aliveRef.current = false;
+    },
+    [],
+  );
 
   const focusRefresh = useCallback(() => {
     window.requestAnimationFrame(() => refreshRef.current?.focus({ preventScroll: true }));
@@ -129,6 +149,7 @@ export function ActiveSessionsDialog({
       if (!silent) setLoading(true);
       try {
         const result: SessionListResult = await api().sessionsList(sessionId);
+        if (!aliveRef.current) return;
         if (!result?.ok) {
           setError(result?.error ?? 'Falha ao consultar as conexões ativas.');
           return;
@@ -137,9 +158,11 @@ export function ActiveSessionsDialog({
         setFetchedAt(result.fetchedAt);
         setError(null);
       } catch (e: unknown) {
+        if (!aliveRef.current) return;
         setError(errorText(e) || 'Falha ao consultar as conexões ativas.');
       } finally {
         inFlight.current = false;
+        if (!aliveRef.current) return;
         setLoading(false);
         if (pendingRefresh.current) {
           pendingRefresh.current = false;
@@ -199,6 +222,9 @@ export function ActiveSessionsDialog({
   );
 
   function clearFilters() {
+    setProgramInput('');
+    setUserInput('');
+    setSecondsInput('');
     setFilters({ program: '', user: '', minSeconds: 0 });
   }
 
@@ -324,8 +350,8 @@ export function ActiveSessionsDialog({
             <label className="filter">
               <IconSearch size={13} />
               <input
-                value={filters.program}
-                onChange={e => setFilters(f => ({ ...f, program: e.target.value }))}
+                value={programInput}
+                onChange={e => setProgramInput(e.target.value)}
                 placeholder="programa, módulo ou ação…"
                 aria-label="Filtrar por programa"
               />
@@ -333,8 +359,8 @@ export function ActiveSessionsDialog({
             <label className="filter">
               <IconUser size={13} />
               <input
-                value={filters.user}
-                onChange={e => setFilters(f => ({ ...f, user: e.target.value }))}
+                value={userInput}
+                onChange={e => setUserInput(e.target.value)}
                 placeholder="usuário ou OS user…"
                 aria-label="Filtrar por usuário ou OS user"
               />
@@ -349,10 +375,8 @@ export function ActiveSessionsDialog({
                 type="number"
                 min={0}
                 step={1}
-                value={filters.minSeconds || ''}
-                onChange={e =>
-                  setFilters(f => ({ ...f, minSeconds: Number(e.target.value) || 0 }))
-                }
+                value={secondsInput}
+                onChange={e => setSecondsInput(e.target.value)}
                 placeholder="0"
                 aria-label="Tempo mínimo em segundos"
               />

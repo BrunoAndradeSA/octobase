@@ -77,6 +77,7 @@ function Cell({
   formats,
   link,
   onLobAction,
+  onViewLob,
   onStartEdit,
   editable,
   posted,
@@ -90,6 +91,7 @@ function Cell({
   formats: DataFormats;
   link?: CellLink;
   onLobAction?: (ref: LobRef) => void;
+  onViewLob?: (ref: LobRef) => void;
   onStartEdit?: (rect: CellRect) => void;
   editable?: boolean;
   posted?: boolean;
@@ -150,7 +152,11 @@ function Cell({
 
   if (isLobRef(value)) {
     const label = lobLabel(value);
-    const handler = onStartEdit ? start : onLobAction ? () => onLobAction(value) : undefined;
+    const viewHandler = onViewLob ?? onLobAction
+      ? () => (onViewLob ?? onLobAction)!(value)
+      : undefined;
+    const editHandler = onStartEdit ? start : undefined;
+    const handler = viewHandler ?? editHandler;
     if (!handler) {
       return (
         <td
@@ -165,23 +171,42 @@ function Cell({
         </td>
       );
     }
+    const primaryIsView = Boolean(viewHandler);
     return (
       <td
         className={classes('cell--lob')}
-        title={`${value.kind} — ${editable ? 'editar conteúdo' : 'visualizar conteúdo'}${reasonSuffix}`}
+        title={`${value.kind} — ${
+          primaryIsView ? 'visualizar conteúdo' : 'editar conteúdo'
+        }${reasonSuffix}`}
         tabIndex={focusable}
         style={cellStyle}
         aria-selected={selectedAttr}
       >
-        <button
-          type="button"
-          className="cell-link cell-link--lob"
-          title={editable ? `Editar ${value.kind}` : `Visualizar ${value.kind}`}
-          onClick={handler}
-        >
-          <IconEye size={12} />
-          {label}
-        </button>
+        <span className="cell-link-wrap">
+          <button
+            type="button"
+            className="cell-link cell-link--lob"
+            title={primaryIsView ? `Visualizar ${value.kind}` : `Editar ${value.kind}`}
+            onClick={handler}
+          >
+            <IconEye size={12} />
+            {label}
+          </button>
+          {primaryIsView && editHandler && (
+            <button
+              type="button"
+              className="cell-edit-btn"
+              title={`Editar ${value.kind}`}
+              aria-label={`Editar conteúdo de ${value.kind}`}
+              onClick={event => {
+                event.stopPropagation();
+                editHandler(event);
+              }}
+            >
+              <IconPencil size={11} />
+            </button>
+          )}
+        </span>
         {mark}
       </td>
     );
@@ -384,6 +409,9 @@ export function ResultGrid({
   /** Intervalo selecionado; null = só o cursor (ou nada). */
   const [selection, setSelection] = useState<GridSelection | null>(null);
   const selectionDragRef = useRef(false);
+  const selectionRafRef = useRef(0);
+  const pendingSelectionCellRef = useRef<GridCursor | null>(null);
+  const pendingActivateRef = useRef<GridCursor | null>(null);
   const copyNoticeTimerRef = useRef<number | null>(null);
   const [frozenCols, setFrozenCols] = useState(0);
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
@@ -456,7 +484,7 @@ export function ResultGrid({
     return m ? colKind(m.type) : nums.has(c) ? 'number' : 'text';
   }, [metaOf, nums]);
 
-  const startEdit = (row: any, column: string, anchor: CellRect) => {
+  const startEdit = (row: any, column: string, anchor: CellRect, rowNumber: number) => {
     if (!edit?.editable || edit.expired) return;
     const columnEdit = edit.columns[column];
     if (!columnEdit?.editable) return;
@@ -466,7 +494,7 @@ export function ResultGrid({
       onLobEdit?.({
         row,
         rowId: String(rowId),
-        rowNumber: rows.indexOf(row) + 1,
+        rowNumber,
         column,
         columnEdit,
         ref: isLobRef(row[column]) ? row[column] : null,
@@ -511,6 +539,11 @@ export function ResultGrid({
       if (Object.is(original, value) || numericSame || dateSame) {
         setDraft(null);
         draftRef.current = null;
+        requestAnimationFrame(() => {
+          if (!document.activeElement || document.activeElement === document.body) {
+            wrapRef.current?.focus({ preventScroll: true });
+          }
+        });
         return { ok: true };
       }
       const result = await onCellCommit({
@@ -530,6 +563,11 @@ export function ResultGrid({
         ) {
           setDraft(null);
           draftRef.current = null;
+          requestAnimationFrame(() => {
+            if (!document.activeElement || document.activeElement === document.body) {
+              wrapRef.current?.focus({ preventScroll: true });
+            }
+          });
         }
       }
       return result;
@@ -567,10 +605,16 @@ export function ResultGrid({
   useEffect(() => {
     const endSelection = () => {
       selectionDragRef.current = false;
+      pendingSelectionCellRef.current = null;
+      if (selectionRafRef.current) {
+        cancelAnimationFrame(selectionRafRef.current);
+        selectionRafRef.current = 0;
+      }
     };
     window.addEventListener('mouseup', endSelection);
     return () => {
       window.removeEventListener('mouseup', endSelection);
+      if (selectionRafRef.current) cancelAnimationFrame(selectionRafRef.current);
       if (copyNoticeTimerRef.current) {
         window.clearTimeout(copyNoticeTimerRef.current);
         copyNoticeTimerRef.current = null;
@@ -671,12 +715,20 @@ export function ResultGrid({
     return () => ro.disconnect();
   }, [colsKey]);
 
-  /* Altura real de uma linha (todas são nowrap); medida uma vez por resultado. */
+  /* Altura real de uma linha (todas são nowrap); medida por resultado e
+     reobservada para acompanhar zoom de fonte. */
   useLayoutEffect(() => {
     const el = firstRowRef.current;
     if (!el) return;
-    const height = el.getBoundingClientRect().height;
-    if (height > 0 && Math.abs(height - rowHeight) > 0.5) setRowHeight(height);
+    const measure = () => {
+      const height = el.getBoundingClientRect().height;
+      if (height > 0 && Math.abs(height - rowHeight) > 0.5) setRowHeight(height);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [colsKey, resetToken, rowHeight, viewportHeight]);
 
   /* Congela as larguras na primeira página para o corpo virtual não "pular". */
@@ -758,11 +810,11 @@ export function ResultGrid({
       ),
     [sorted.length, scrollTop, viewportHeight, rowHeight],
   );
-  /* Antes de congelar as larguras, renderiza a primeira página inteira para a
-     medição ser representativa; depois só a janela virtual. */
+  /* Antes de congelar as larguras, renderiza uma linha-probe para a medição;
+     depois só a janela virtual. */
   const measuringWidths = !widthsFor;
   const visible = measuringWidths
-    ? sorted.slice(0, Math.min(sorted.length, 200))
+    ? sorted.slice(0, Math.min(sorted.length, 1))
     : sorted.slice(virtual.start, virtual.end);
   const visibleStart = measuringWidths ? 0 : virtual.start;
   const topPad = measuringWidths ? 0 : virtual.topPad;
@@ -817,10 +869,10 @@ export function ResultGrid({
     if (!el) return;
     if (direction === 'up') {
       pendingPageScrollRef.current = null;
-      const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
-      const target = pageScrollTarget(el.scrollTop, 'up', rowHeight, maxTop);
+      const target = pageScrollTarget(el.scrollTop, 'up', rowHeight, Math.max(0, el.scrollHeight - el.clientHeight));
       el.scrollTop = target;
       setScrollTop(target);
+      moveCursor(-PAGE_ROWS, 0, false);
       return;
     }
     if (loadingMore) return;
@@ -834,6 +886,7 @@ export function ResultGrid({
     const target = pageScrollTarget(el.scrollTop, 'down', rowHeight, maxTop);
     el.scrollTop = target;
     setScrollTop(target);
+    moveCursor(PAGE_ROWS, 0, false);
     if (
       shouldLoadMore(
         { scrollTop: target, clientHeight: el.clientHeight, scrollHeight: el.scrollHeight },
@@ -876,8 +929,16 @@ export function ResultGrid({
     if (!selectionDragRef.current || (event.buttons & 1) === 0) return;
     const cell = cellAtEvent(event.target);
     if (!cell) return;
-    setCursor(cell);
-    setSelection(current => current ? { ...current, focus: cell } : startGridSelection(cell));
+    pendingSelectionCellRef.current = cell;
+    if (selectionRafRef.current) return;
+    selectionRafRef.current = requestAnimationFrame(() => {
+      selectionRafRef.current = 0;
+      const pending = pendingSelectionCellRef.current;
+      pendingSelectionCellRef.current = null;
+      if (!pending || !selectionDragRef.current) return;
+      setCursor(pending);
+      setSelection(current => current ? { ...current, focus: pending } : startGridSelection(pending));
+    });
   };
 
   const moveCursor = (deltaRow: number, deltaCol: number, extend = false) => {
@@ -899,19 +960,41 @@ export function ResultGrid({
     setCursor(next);
     setSelection(current => extend ? extendGridSelection(current, next) : null);
   };
+  const clickCellAt = (point: GridCursor): boolean => {
+    const wrap = wrapRef.current;
+    if (!wrap) return false;
+    const row = wrap.querySelector<HTMLTableRowElement>(`tr[data-row="${point.row}"]`);
+    const cell = row?.children[point.col + 1] as HTMLElement | undefined;
+    const clickTarget = (cell?.querySelector('button') as HTMLElement | null) ?? cell;
+    if (!clickTarget) return false;
+    /* O clique da própria célula inicia edição/LOB com o mesmo caminho do mouse. */
+    clickTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    return true;
+  };
   const activateCursor = () => {
     const current = cursor;
     if (!current) {
       moveCursor(0, 0);
       return;
     }
+    if (clickCellAt(current)) return;
+    /* Cursor fora da janela virtual: rola até a linha e tenta de novo após o render. */
     const wrap = wrapRef.current;
-    const row = wrap?.querySelector<HTMLTableRowElement>(`tr[data-row="${current.row}"]`);
-    const cell = row?.children[current.col + 1] as HTMLElement | undefined;
-    const clickTarget = (cell?.querySelector('button') as HTMLElement | null) ?? cell;
-    /* O clique da própria célula inicia edição/LOB com o mesmo caminho do mouse. */
-    clickTarget?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    if (wrap) {
+      const top = current.row * rowHeight;
+      if (top < wrap.scrollTop) wrap.scrollTop = top;
+      else if (top + rowHeight > wrap.scrollTop + wrap.clientHeight) {
+        wrap.scrollTop = top + rowHeight - wrap.clientHeight;
+      }
+      setScrollTop(wrap.scrollTop);
+    }
+    pendingActivateRef.current = current;
   };
+  useLayoutEffect(() => {
+    const pending = pendingActivateRef.current;
+    if (!pending) return;
+    if (clickCellAt(pending)) pendingActivateRef.current = null;
+  }, [visibleStart, visible, rowHeight, cursor]);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(target.tagName)) return;
@@ -1235,7 +1318,6 @@ export function ResultGrid({
                   key={absolute}
                   ref={i === 0 ? firstRowRef : undefined}
                   data-row={absolute}
-                  className={absolute % 2 === 1 ? 'row-alt' : undefined}
                   style={{ height: rowHeight }}
                   aria-rowindex={absolute + 2}
                 >
@@ -1327,11 +1409,9 @@ export function ResultGrid({
                         readOnlyReason={
                           !editable && columnEdit ? columnEdit.reason : undefined
                         }
-                        onStartEdit={editable ? rect => startEdit(r, c, rect) : undefined}
+                        onStartEdit={editable ? rect => startEdit(r, c, rect, absolute + 1) : undefined}
                         onLobAction={
-                          !editable && onLobAction
-                            ? ref => onLobAction(ref, c, absolute + 1)
-                            : undefined
+                          onLobAction ? ref => onLobAction(ref, c, absolute + 1) : undefined
                         }
                         link={
                           linked
@@ -1366,7 +1446,7 @@ export function ResultGrid({
           <DateEditorPopover
             ref={dateEditorRef}
             column={draft.column}
-            rowNumber={rows.findIndex(row => row?.[ROW_ID_PROPERTY] === draft.rowId) + 1}
+            rowNumber={sorted.findIndex(row => row?.[ROW_ID_PROPERTY] === draft.rowId) + 1}
             initial={draft.value}
             edit={edit.columns[draft.column]}
             anchor={draft.anchor}

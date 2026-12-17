@@ -71,6 +71,7 @@ export function ConnectionDialog({
   const [tnsInfo, setTnsInfo] = useState<TnsAliasesResult | null>(null);
   const [tnsLoading, setTnsLoading] = useState(false);
   const tnsLoadedFor = React.useRef<string | null>(null);
+  const tnsReqRef = React.useRef(0);
   const loadTnsRef = React.useRef(onLoadTnsAliases);
   loadTnsRef.current = onLoadTnsAliases;
 
@@ -87,13 +88,17 @@ export function ConnectionDialog({
   async function loadTnsAliases(tnsAdmin: string | null, force = false) {
     if (!force && tnsLoadedFor.current === (tnsAdmin ?? '')) return;
     tnsLoadedFor.current = tnsAdmin ?? '';
+    const request = ++tnsReqRef.current;
     setTnsLoading(true);
     try {
-      setTnsInfo(await loadTnsRef.current(tnsAdmin));
+      const info = await loadTnsRef.current(tnsAdmin);
+      if (tnsReqRef.current !== request) return;
+      setTnsInfo(info);
     } catch (e: any) {
+      if (tnsReqRef.current !== request) return;
       setTnsInfo({ ok: false, dir: tnsAdmin, path: null, aliases: [], error: e?.message ?? 'falha ao ler o tnsnames.ora' });
     } finally {
-      setTnsLoading(false);
+      if (tnsReqRef.current === request) setTnsLoading(false);
     }
   }
 
@@ -126,7 +131,9 @@ export function ConnectionDialog({
     } else if (!draft.tnsAlias.trim()) {
       fe.tnsAlias = 'Informe o alias TNS.';
     }
-    if (draft.savePassword && !(draft.password ?? '').length && !hasStoredPassword) fe.password = 'Informe a senha ou desmarque "Salvar senha".';
+    if (draft.savePassword && !(draft.password ?? '').length && (!hasStoredPassword || passwordNeedsReentry)) {
+      fe.password = 'Informe a senha ou desmarque "Salvar senha".';
+    }
     setFields(fe);
     return Object.keys(fe).length === 0;
   }

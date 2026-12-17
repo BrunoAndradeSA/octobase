@@ -53,6 +53,7 @@ export function CopyMenu({ disabled, onCopy }: Props) {
       if (!(target instanceof Node)) return;
       if (menuRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
       setOpen(false);
+      buttonRef.current?.focus({ preventScroll: true });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -82,6 +83,7 @@ export function CopyMenu({ disabled, onCopy }: Props) {
 
   function choose(item: (typeof ITEMS)[number]) {
     setOpen(false);
+    buttonRef.current?.focus({ preventScroll: true });
     onCopy(item.format, item.header);
   }
 

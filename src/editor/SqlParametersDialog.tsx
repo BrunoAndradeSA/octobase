@@ -24,6 +24,7 @@ export function SqlParametersDialog({ parameters, initial, onSubmit, onClose }: 
     <Modal
       title="Parâmetros da execução"
       className="dialog--sql-params"
+      describedBy="sql-params-desc"
       onClose={onClose}
       footer={
         <div className="dialog__actions">
@@ -37,7 +38,7 @@ export function SqlParametersDialog({ parameters, initial, onSubmit, onClose }: 
         </div>
       }
     >
-      <p className="dialog__text">
+      <p className="dialog__text" id="sql-params-desc">
         Preencha os parâmetros detectados no SQL. Texto de <code>&amp;nome</code> é citado e
         escapado; <code>:nome</code> viaja como bind (nunca interpolado).
       </p>
