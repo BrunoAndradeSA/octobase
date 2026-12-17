@@ -35,7 +35,7 @@
 
 ## Review Focus
 
-- Job desabilitado + Forçar execução: `RUN_JOB` levanta ORA-27468 → handler devolve `{ ok:false, error }`; UI sugere habilitar e **não** altera o estado.
+- Job desabilitado + Forçar execução: o executor relê `enabled`/`broken` no banco e recusa com erro claro ("habilite antes"); a UI sugere habilitar e **não** altera o estado.
 - Job legado: `dbms_job.run` é síncrono (bloqueia a aba) — o copy da ação e o feedback devem dizer "execução imediata" sem prometer assíncrono.
 - `next_run_date` nulo (habilitado mas sem agenda): continua **verde** (o critério é `enabled`, não "agendado").
 - Contagens: `*_OBJECTS` não pode mais devolver `JOB`/`SCHEDULER JOB`, senão o grupo aparece duplicado; o count do grupo `JOB` = scheduler + legados.
@@ -98,11 +98,11 @@
 - Test: `electron/tests/ipc-schema.test.js`, `electron/tests/main-structure.test.js`
 
 **Interfaces:**
-- Produces: `JobActionRequest = { sessionId: string; owner: string; name: string; kind: 'scheduler'|'legacy'; action: 'enable'|'disable'|'run' }`; `JobActionResult = { ok: true; action } | { ok: false; error: string }`; `jobActionPlSql(kind, action)`; `api().jobAction(p)`.
+- Produces: `JobActionRequest = { connectionId: string; owner: string; name: string; kind: 'scheduler'|'legacy'; action: 'enable'|'disable'|'run'; password?: string }`; `JobActionResult = { ok: true; action; pendingTx: false } | { ok: false; status: 'need-password'; connectionId: string } | { ok: false; error: string }`; `jobActionPlSql(kind, action, opts?: { nextDate?: string|null })`; `runJobActionOnConnection(conn, req)`; `api().jobAction(p)`.
 
 - [ ] **Step 1:** Testes falhando para `jobActionPlSql` em `explorer-jobs.test.js` e para schema `oracle:jobAction` em `ipc-schema.test.js`.
 - [ ] **Step 2:** Em `ipcSchema.ts`, registrar `'oracle:jobAction': { args: [jobAction] }` com enum de `kind`/`action`.
-- [ ] **Step 3:** Implementar `jobActionPlSql` em `explorerJobs.ts`; criar `electron/jobActionsIpc.ts` com `handleIpc('oracle:jobAction', ...)` usando `sessionOf` + `withSessionOp`, devolvendo `{ ok, error }` e invalidando o cache do Explorer (`clearExplorerCache(session.connectionId)`).
+- [ ] **Step 3:** Implementar `jobActionPlSql` e `runJobActionOnConnection` em `explorerJobs.ts`; criar `electron/jobActionsIpc.ts` com `handleIpc('oracle:jobAction', ...)` usando uma sessão transitória (`openTransientSession` em `electron/transientSession.ts`), devolvendo `{ ok }` / `need-password` / `{ ok:false, error }` e invalidando o cache do Explorer (`clearExplorerCache(connectionId)`).
 - [ ] **Step 4:** Adicionar tipos em `ipcApiTypes.ts`, método no preload e em `octobaseApi.ts`.
 - [ ] **Step 5:** `npm run test:explorer-jobs` + `npm run test:ipc-schema` + `npm run test:main-structure` + `npm run build:electron`; `git commit -m "feat: ações de job (habilitar/desabilitar/executar)"`.
 
