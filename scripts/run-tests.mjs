@@ -79,6 +79,7 @@ const scripts = [
   'test:compile-ddl',
   'test:invalid-objects',
   'test:invalid-core',
+  'test:invalid-objects-ui',
   'test:sql-commit',
   'test:program-source',
   'test:render-metrics',

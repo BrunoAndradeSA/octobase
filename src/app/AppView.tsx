@@ -13,6 +13,7 @@ import { ConnectionSidebar, type ConnectionActions } from '../connections/Connec
 import { FolderDialog } from '../connections/FolderDialog';
 import { PasswordPrompt } from '../connections/PasswordPrompt';
 import { ActiveSessionsDialog } from '../sessions/ActiveSessionsDialog';
+import { InvalidObjectsDialog } from '../invalid/InvalidObjectsDialog';
 import { ClobEditorDialog } from '../results/ClobEditorDialog';
 import { BlobEditorPopover } from '../results/BlobEditorPopover';
 import { DebugParamsDialog } from '../debug/DebugParamsDialog';
@@ -75,6 +76,7 @@ import type {
   DebugExternalState,
   DialogState,
   DropCascadeMode,
+  InvalidDialogState,
   JoinPopupState,
   LobDialogState,
   ObjMenuState,
@@ -232,6 +234,8 @@ export type AppViewModel = {
   dialogs: {
     sessionsDialog: SessionsDialogState | null;
     setSessionsDialog: SetState<SessionsDialogState | null>;
+    invalidDialog: InvalidDialogState | null;
+    setInvalidDialog: SetState<InvalidDialogState | null>;
     dialog: DialogState | null;
     setDialog: SetState<DialogState | null>;
     dialogBusy: boolean;
@@ -429,6 +433,8 @@ export function AppView({ vm }: { vm: AppViewModel }) {
   const {
     sessionsDialog,
     setSessionsDialog,
+    invalidDialog,
+    setInvalidDialog,
     dialog,
     setDialog,
     dialogBusy,
@@ -672,6 +678,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             commitSqlThrottled={commitSqlThrottled}
             setSql={setSql}
             setSessionsDialog={setSessionsDialog}
+            setInvalidDialog={setInvalidDialog}
             openDiagramTab={openDiagramTab}
             openCommandWindow={openCommandWindow}
             editExplorerObject={editExplorerObjectStable}
@@ -753,6 +760,25 @@ export function AppView({ vm }: { vm: AppViewModel }) {
                 text: 'Conexão encerrada pelo servidor. Feche esta aba e abra uma nova sessão.',
               },
             }));
+          }}
+        />
+      )}
+
+      {invalidDialog && (
+        <InvalidObjectsDialog
+          sessionId={invalidDialog.sessionId}
+          connectionName={invalidDialog.connectionName}
+          schema={invalidDialog.schema}
+          privilege={invalidDialog.privilege}
+          connection={
+            store.connections.find(c => c.id === invalidDialog.connectionId) ?? null
+          }
+          keyringAvailable={store.meta.keyringAvailable}
+          onClose={() => setInvalidDialog(null)}
+          onOpenObject={obj => {
+            setInvalidDialog(null);
+            if (isCompilableSourceType(obj.type)) void editExplorerObjectStable(obj);
+            else explorerActions.openObject({ ...obj, invalid: true, lastDdl: null });
           }}
         />
       )}

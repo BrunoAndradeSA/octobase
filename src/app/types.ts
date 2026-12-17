@@ -342,6 +342,15 @@ export type PwPromptState = {
   open?: OpenConnectionOptions;
 };
 
+/** Modal de objetos inválidos (decisão local §2.6): captura aba/conexão ao abrir. */
+export type InvalidDialogState = {
+  sessionId: string;
+  connectionId: string;
+  connectionName: string;
+  schema: string;
+  privilege: PrivilegeKey | null;
+};
+
 /** Popup de contexto de um objeto do Explorer (Editar/Compilar/Dropar). */
 export type ObjMenuState = {
   tabId: string;

@@ -31,6 +31,7 @@ import type {
   TnsAliasesResult,
 } from './types';
 import { DEFAULT_PORT } from './types';
+import { toDraft } from './draft';
 import { api, ipcMessage } from '../app/helpers';
 import { tabStore } from '../state/appStore';
 
@@ -123,25 +124,6 @@ export function useConnectionsController(deps: ConnectionsDeps) {
     setConfirm,
     setConfirmBusy,
   } = deps;
-
-function toDraft(c: PublicConnection): SaveDraft {
-  return {
-    id: c.id,
-    name: c.name,
-    user: c.user,
-    connectionType: c.connectionType,
-    host: c.host,
-    port: c.port,
-    serviceName: c.serviceName,
-    tnsAlias: c.tnsAlias,
-    tnsAdmin: c.tnsAdmin,
-    privilege: c.privilege,
-    color: c.color,
-    savePassword: c.savePassword,
-    password: '',
-    folderId: c.folderId,
-  };
-}
 
 function openNewDialog(folderId?: string | null) {
   if (oracleClient && !oracleClient.ok) {

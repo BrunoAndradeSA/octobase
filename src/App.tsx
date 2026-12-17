@@ -65,6 +65,7 @@ import type {
   DebugDialogState,
   DebugExternalState,
   DialogState,
+  InvalidDialogState,
   JoinPopupState,
   LobDialogState,
   ObjMenuState,
@@ -204,6 +205,8 @@ export default function App() {
     connectionName: string;
     privilege: PrivilegeKey;
   } | null>(null);
+  /* Modal de objetos inválidos (decisão local §2.6): captura a aba/conexão ao abrir. */
+  const [invalidDialog, setInvalidDialog] = useState<InvalidDialogState | null>(null);
   /* CLOB/NCLOB no visualizador; o requestId descarta respostas antigas. */
   const [lobDialog, setLobDialog] = useState<LobDialogState | null>(null);
   const [joinPopup, setJoinPopup] = useState<JoinPopupState | null>(null);
@@ -1254,18 +1257,26 @@ export default function App() {
 
   /* Objeto da aba Fonte/Cabeçalho/Corpo que pode entrar no Program Window. */
 
-  /* Fecha o modal de sessões se a aba capturada deixar de existir — assinatura
-     direta do store (o ref mantém o valor do estado local sem re-render). */
+  /* Fecha os modais de sessões e de objetos inválidos se a aba capturada
+     deixar de existir — assinatura direta do store (o ref mantém o valor do
+     estado local sem re-render). */
   const sessionsDialogRef = useRef(sessionsDialog);
+  const invalidDialogRef = useRef(invalidDialog);
   useEffect(() => {
     sessionsDialogRef.current = sessionsDialog;
+    invalidDialogRef.current = invalidDialog;
   });
   useEffect(
     () =>
       tabStore.subscribe(() => {
+        const tabs = tabStore.getState().tabs;
         const dlg = sessionsDialogRef.current;
-        if (dlg && !tabStore.getState().tabs.some(tab => tab.id === dlg.sessionId)) {
+        if (dlg && !tabs.some(tab => tab.id === dlg.sessionId)) {
           setSessionsDialog(null);
+        }
+        const inv = invalidDialogRef.current;
+        if (inv && !tabs.some(tab => tab.id === inv.sessionId)) {
+          setInvalidDialog(null);
         }
       }),
     [],
@@ -1539,6 +1550,8 @@ export default function App() {
     dialogs: {
       sessionsDialog,
       setSessionsDialog,
+      invalidDialog,
+      setInvalidDialog,
       dialog,
       setDialog,
       dialogBusy,

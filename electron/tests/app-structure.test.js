@@ -48,6 +48,11 @@ const modules = {
   'src/results/gridModel.ts': ['export function numericColumns'],
   'src/results/ResultGrid.tsx': ['export function ResultGrid'],
   'src/sessions/SessionTabBar.tsx': ['export const SessionTabBar'],
+  'src/invalid/invalidCore.ts': ['export function formatOracleDateTime', 'export function formatCompileAllSummary'],
+  'src/invalid/InvalidObjectsDialog.tsx': [
+    'export function InvalidObjectsDialog',
+    'export function InvalidObjectList',
+  ],
   'src/editor/SourceView.tsx': ['export function SourceView'],
   'src/editor/ProgramWindow.tsx': ['export function ProgramWindow'],
   'src/results/ObjectDetailView.tsx': ['export function ObjectDetailView'],

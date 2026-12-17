@@ -46,6 +46,7 @@ import { installMonacoKeymap } from './monacoKeymap';
 import type { CommandId } from '../services/keymap';
 import type { PrivilegeKey } from '../connections/types';
 import type { ObjectTarget } from '../editor/objectNavigation';
+import type { InvalidDialogState } from '../app/types';
 
 
 /** Wiring estável do Monaco da SQL Window (refs do App; identidade fixa). */
@@ -76,6 +77,7 @@ type Props = {
     connectionName: string;
     privilege: PrivilegeKey;
   } | null) => void;
+  setInvalidDialog: (value: InvalidDialogState | null) => void;
   openDiagramTab: () => void;
   openCommandWindow: () => void;
   editExplorerObject: (o: ObjectTarget, opts?: { debug?: boolean }) => Promise<void>;
@@ -94,6 +96,7 @@ function SqlWorkspaceInner({
   commitSqlThrottled,
   setSql,
   setSessionsDialog,
+  setInvalidDialog,
   openDiagramTab,
   openCommandWindow,
   editExplorerObject,
@@ -111,6 +114,7 @@ function SqlWorkspaceInner({
   const keymapCleanupRef = useRef<(() => void) | null>(null);
   /* Dados da aba ativa por seletor: patchTab alheio não re-renderiza o painel. */
   const tabId = useTabsSelector(s => s.activeTabId);
+  const connectionId = useActiveTabField(t => t?.connectionId ?? '');
   const connectionName = useActiveTabField(t => t?.connectionName ?? null);
   const sessionUser = useActiveTabField(t => t?.session.user ?? '');
   const privilege = useActiveTabField(t => t?.privilege ?? null);
@@ -304,7 +308,28 @@ function SqlWorkspaceInner({
                     })
                   }
                 />
-              )}
+              )
+            }
+            <ActionButton
+              iconOnly
+              label="Objetos inválidos"
+              icon={<IconAlert />}
+              disabled={!tabId || serverKilled}
+              title={
+                serverKilled
+                  ? 'Sessão encerrada pelo servidor — abra uma nova aba'
+                  : `Objetos inválidos do schema ${sessionUser || 'do usuário'} — listar e compilar`
+              }
+              onClick={() =>
+                setInvalidDialog({
+                  sessionId: tabId!,
+                  connectionId,
+                  connectionName: connectionName ?? '',
+                  schema: sessionUser,
+                  privilege,
+                })
+              }
+            />
           </div>
         </header>
         {serverKilled && (
