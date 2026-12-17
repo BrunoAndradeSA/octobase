@@ -72,6 +72,11 @@ export function isDataLocale(id: unknown): boolean {
   return dataLocaleById(id) !== null;
 }
 
+/** Normaliza qualquer tag para o catálogo curado; desconhecida cai em pt-BR. */
+export function resolveDataLocale(locale?: unknown): string {
+  return dataLocaleById(locale)?.id ?? DEFAULT_DATA_LOCALE;
+}
+
 export function dataFormatsForLocale(id: unknown): DataFormats | null {
   const locale = dataLocaleById(id);
   if (!locale) return null;
@@ -362,12 +367,8 @@ type LocaleFormatters = {
 
 const LOCALE_FORMATTERS = new Map<string, LocaleFormatters>();
 
-function resolveLocale(locale?: string): string {
-  return dataLocaleById(locale)?.id ?? DEFAULT_DATA_LOCALE;
-}
-
 function localeFormatters(locale?: string): LocaleFormatters {
-  const resolved = resolveLocale(locale);
+  const resolved = resolveDataLocale(locale);
   const cached = LOCALE_FORMATTERS.get(resolved);
   if (cached) return cached;
   const number = new Intl.NumberFormat(resolved);
@@ -532,7 +533,7 @@ export function formatDateMask(
     }
     DATE_TOKEN_CACHE.set(mask, tokens);
   }
-  const resolved = resolveLocale(locale);
+  const resolved = resolveDataLocale(locale);
 
   let out = '';
   let fill = false;

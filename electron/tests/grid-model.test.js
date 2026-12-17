@@ -45,6 +45,16 @@ let passed = 0;
   passed++;
 }
 
+/* asDate: locale malformado ou fora do catálogo cai em pt-BR sem lançar. */
+{
+  const d = new Date(2026, 10, 15, 19, 37, 5);
+  assert.strictEqual(asDate(d, 'not a locale!').label, d.toLocaleString('pt-BR'));
+  assert.strictEqual(asDate(d, 'de-AT').label, d.toLocaleString('pt-BR'));
+  const iso = '2020-05-06T07:08:09.123Z';
+  assert.strictEqual(asDate(iso, 'en_US').label, new Date(iso).toLocaleString('pt-BR'));
+  passed++;
+}
+
 /* numericColumns: coluna com valores todos numéricos entra; texto/nula sai. */
 {
   const cols = numericColumns(

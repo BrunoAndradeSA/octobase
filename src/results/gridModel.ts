@@ -2,20 +2,22 @@
    Extraído do App.tsx no G1 para separar render de resultado de orquestração. */
 import type { EditColumn } from '../../electron/editTypes';
 import type { LobRef } from '../../electron/lobContent';
+import { resolveDataLocale } from '../services/dataFormats';
 
 
 export function asDate(
   value: any,
-  locale = 'pt-BR',
+  locale?: string,
 ): { label: string; title: string } | null {
+  const resolvedLocale = resolveDataLocale(locale);
   if (value instanceof Date) {
     if (isNaN(value.getTime())) return null;
-    return { label: value.toLocaleString(locale), title: value.toISOString() };
+    return { label: value.toLocaleString(resolvedLocale), title: value.toISOString() };
   }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
     const d = new Date(value);
     if (isNaN(d.getTime())) return null;
-    return { label: d.toLocaleString(locale), title: value };
+    return { label: d.toLocaleString(resolvedLocale), title: value };
   }
   return null;
 }
