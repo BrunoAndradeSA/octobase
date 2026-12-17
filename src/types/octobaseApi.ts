@@ -64,6 +64,11 @@ import type {
   PostCellIpcRequest,
   PostCellIpcResult,
   ResultPageResult,
+  InvalidObjectCompileRequest,
+  InvalidObjectCompileResult,
+  InvalidObjectsCompileAllRequest,
+  InvalidObjectsCompileAllResult,
+  InvalidObjectsListResult,
 } from '../../electron/ipcApiTypes';
 
 export type ConnectionsStore = {
@@ -124,6 +129,11 @@ export interface OctoBaseApi {
   rollback(sessionId: string): Promise<any>;
   sessionsList(sessionId: string): Promise<any>;
   sessionsKill(p: { sessionId: string; sid: number; serial: number }): Promise<any>;
+  invalidObjectsList(sessionId: string): Promise<InvalidObjectsListResult>;
+  invalidObjectsCompileAll(
+    p: InvalidObjectsCompileAllRequest,
+  ): Promise<InvalidObjectsCompileAllResult>;
+  invalidObjectCompile(p: InvalidObjectCompileRequest): Promise<InvalidObjectCompileResult>;
   objects(sessionId: string, p: { type: string; name?: string; limit?: number }): Promise<any>;
   objectCounts(sessionId: string, p: { type?: string; name?: string }): Promise<any>;
   objectsBatch(

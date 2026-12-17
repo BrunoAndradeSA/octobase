@@ -244,6 +244,19 @@ export type OracleErrorRow = {
   SEQUENCE: number;
 };
 
+/* -------------------------- Objetos inválidos --------------------------- */
+
+export type {
+  InvalidObject,
+  InvalidCompileErrorRow,
+  InvalidCompileFailure,
+  InvalidObjectsListResult,
+  InvalidObjectsCompileAllRequest,
+  InvalidObjectsCompileAllResult,
+  InvalidObjectCompileRequest,
+  InvalidObjectCompileResult,
+} from './invalidTypes';
+
 /* -------------------------------- Debug ---------------------------------- */
 
 export type DebugIpcError = {

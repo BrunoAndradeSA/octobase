@@ -39,6 +39,11 @@ import type {
   LobSaveRequest,
   JobActionRequest,
   JobActionResult,
+  InvalidObjectCompileRequest,
+  InvalidObjectCompileResult,
+  InvalidObjectsCompileAllRequest,
+  InvalidObjectsCompileAllResult,
+  InvalidObjectsListResult,
   LobSaveResult,
   ObjectActionRequest,
   ObjectCompileResult,
@@ -122,6 +127,18 @@ const api = {
   sessionsList: (sessionId: string) => ipcRenderer.invoke('sessions:list', { sessionId }),
   sessionsKill: (p: { sessionId: string; sid: number; serial: number }) =>
     ipcRenderer.invoke('sessions:kill', p),
+  /* Objetos inválidos (decisão local §2.6): listagem na sessão da aba;
+     compilação em sessão transitória (individual ou todos). */
+  invalidObjectsList: (sessionId: string): Promise<InvalidObjectsListResult> =>
+    ipcRenderer.invoke('invalid-objects:list', { sessionId }),
+  invalidObjectsCompileAll: (
+    p: InvalidObjectsCompileAllRequest,
+  ): Promise<InvalidObjectsCompileAllResult> =>
+    ipcRenderer.invoke('invalid-objects:compileAll', p),
+  invalidObjectCompile: (
+    p: InvalidObjectCompileRequest,
+  ): Promise<InvalidObjectCompileResult> =>
+    ipcRenderer.invoke('invalid-objects:compile', p),
   /* Página do Explorer: tipo + filtro de nome + limite; a contagem por tipo
      vem na mesma resposta (cache por conexão no main). */
   objects: (sessionId: string, p: { type: string; name?: string; limit?: number }) =>

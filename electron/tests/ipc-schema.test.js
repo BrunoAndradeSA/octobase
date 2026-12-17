@@ -44,7 +44,7 @@ assert.strictEqual(new Set(invoked).size, invoked.length, 'preload com canal dup
 assert.strictEqual(new Set(handled).size, handled.length, 'processo principal com handler duplicado');
 assert.deepStrictEqual([...new Set(invoked)].sort(), schemas, 'schema ausente/sobrando para canal do preload');
 assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do processo principal');
-assert.strictEqual(schemas.length, 77, 'todos os canais devem estar cobertos');
+assert.strictEqual(schemas.length, 80, 'todos os canais devem estar cobertos');
 
 /* Amostra válida gerada do próprio schema: garante que nenhuma regra é
    impossível de satisfazer e que arrays/objetos aninhados são aceitos. */
@@ -196,6 +196,40 @@ assert.throws(
 assert.throws(
   () => validateIpcArgs('sessions:kill', [{ sessionId: 's-1', sid: 1.5, serial: 1 }]),
   error => error instanceof IpcSchemaError && /esperado inteiro/.test(error.message),
+);
+
+/* Objetos inválidos (decisão local §2.6): listagem por sessão; compilação
+ * aceita senha opcional; nome/tipo obrigatórios na compilação individual. */
+assert.doesNotThrow(() => validateIpcArgs('invalid-objects:list', [{ sessionId: 's-1' }]));
+assert.throws(
+  () => validateIpcArgs('invalid-objects:list', [{ sessionId: '   ' }]),
+  error => error instanceof IpcSchemaError && /texto vazio/.test(error.message),
+);
+assert.doesNotThrow(() => validateIpcArgs('invalid-objects:compileAll', [{ sessionId: 's-1' }]));
+assert.doesNotThrow(() =>
+  validateIpcArgs('invalid-objects:compileAll', [{ sessionId: 's-1', password: 'segredo' }]),
+);
+assert.doesNotThrow(() =>
+  validateIpcArgs('invalid-objects:compile', [
+    { sessionId: 's-1', name: 'V_EMP', type: 'VIEW' },
+  ]),
+);
+assert.doesNotThrow(() =>
+  validateIpcArgs('invalid-objects:compile', [
+    { sessionId: 's-1', name: 'MY_PKG', type: 'PACKAGE BODY', password: 'segredo' },
+  ]),
+);
+assert.throws(
+  () => validateIpcArgs('invalid-objects:compile', [{ sessionId: 's-1', name: 'V_EMP' }]),
+  error => error instanceof IpcSchemaError && /type/.test(error.message),
+);
+assert.throws(
+  () => validateIpcArgs('invalid-objects:compile', [{ sessionId: 's-1', name: 'V', type: 42 }]),
+  error => error instanceof IpcSchemaError && /esperado texto/.test(error.message),
+);
+assert.throws(
+  () => validateIpcArgs('invalid-objects:compileAll', [{ sessionId: 's-1', password: 123 }]),
+  error => error instanceof IpcSchemaError && /esperado texto/.test(error.message),
 );
 
 /* Limites de texto e de array. */

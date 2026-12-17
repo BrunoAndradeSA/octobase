@@ -180,6 +180,18 @@ const jobAction = obj({
   password: opt(password()),
 });
 
+const invalidCompileAll = obj({
+  sessionId: sessionId(),
+  password: opt(password()),
+});
+
+const invalidCompileOne = obj({
+  sessionId: sessionId(),
+  name: name(),
+  type: objectType(),
+  password: opt(password()),
+});
+
 const compileRequest = obj({
   owner: owner(),
   name: name(),
@@ -435,6 +447,9 @@ export const IPC_SCHEMAS: Record<string, IpcChannelSchema> = {
   'sessions:kill': {
     args: [obj({ sessionId: sessionId(), sid: int(1), serial: int(1) })],
   },
+  'invalid-objects:list': { args: [obj({ sessionId: sessionId() })] },
+  'invalid-objects:compileAll': { args: [invalidCompileAll] },
+  'invalid-objects:compile': { args: [invalidCompileOne] },
   'oracle:objects': { args: [sessionId(), opt(objectList)] },
   'oracle:objectCounts': {
     args: [

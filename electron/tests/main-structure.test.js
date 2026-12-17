@@ -57,6 +57,11 @@ const modules = {
   'electron/editIpc.ts': ["handleIpc('results:postCell'", "handleIpc('results:lobSave'"],
   'electron/oracleMetadataIpc.ts': ["handleIpc('oracle:objectDetails'", "oracle:viewJoinGraph"],
   'electron/sessionOpsIpc.ts': ["handleIpc('oracle:commit'", "handleIpc(\n  'sessions:kill'"],
+  'electron/invalidObjectsIpc.ts': [
+    "handleIpc('invalid-objects:list'",
+    "handleIpc('invalid-objects:compileAll'",
+    "handleIpc(\n  'invalid-objects:compile'",
+  ],
   'electron/explorerIpc.ts': ["handleIpc(\n  'oracle:objects'", "oracle:objectsBatch"],
   'electron/codeAssistantIpc.ts': ['export async function resolveEditTarget'],
   'electron/compileText.ts': ['export const COMPILABLE_SOURCE_TYPES', 'export function normalizeCompileType', 'export function startsWithCreate'],
@@ -84,6 +89,21 @@ const jobActionsSource = fs.readFileSync(path.join(root, 'electron', 'jobActions
 assert.ok(
   !/\bwithSessionOp\s*\(|\bsessionOf\s*\(/.test(jobActionsSource),
   'jobActionsIpc não pode usar a sessão/transação da aba',
+);
+
+/* Compilação de objetos inválidos roda em sessão transitória própria, nunca na
+   fila/transação da sessão da aba (DDL faz commit implícito). */
+const invalidIpcSource = fs.readFileSync(
+  path.join(root, 'electron', 'invalidObjectsIpc.ts'),
+  'utf8',
+);
+assert.ok(
+  invalidIpcSource.includes('openTransientSession('),
+  'invalidObjectsIpc precisa abrir sessão transitória para compilar',
+);
+assert.ok(
+  !/\bwithSessionOp\s*\(/.test(invalidIpcSource),
+  'invalidObjectsIpc não pode rodar DDL na fila da sessão da aba',
 );
 
 console.log(`main-structure: ok (main.ts com ${lineCount} linhas)`);
