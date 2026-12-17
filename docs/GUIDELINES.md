@@ -44,7 +44,9 @@ motivo aqui.
   vazia.
 - Larguras de coluna são estáveis durante o scroll; textos longos usam ellipsis
   e `title`.
-- Datas, números e textos usam os formatos configurados em Preferências.
+- Datas, números e textos usam os formatos configurados em Preferências e a
+  localidade selecionada; nomes de mês/dia, caixa e separadores decimal/milhar
+  seguem o `Intl` do locale.
 
 ### 1.4 Edição de dados
 
@@ -77,6 +79,8 @@ motivo aqui.
 - O contexto de objeto (`ObjectRef`) é compartilhado entre Explorer e editor.
 - Preferências são **versionadas** e migradas ao abrir o app.
 - O keymap é um mapa `commandId -> chords[]`, com conflitos explícitos.
+- Formatos de dados guardam `locale` junto às cinco máscaras; a localidade é um
+  preset do catálogo curado e as máscaras continuam editáveis.
 - Temas e formatos de dados são aplicados por tokens, sem valores fixos
   espalhados pelo código.
 
@@ -447,3 +451,20 @@ motivo aqui.
   adiciona regressão de complexidade (splitter de script 20k, tokenizer 50k
   colunas e backtrace 50k frames) com orçamento folgado de 2s para pegar
   regressões O(n²). Nenhuma mudança de comportamento fora do bind de debug.
+- **2026-12-16 — Localidade em Formatos de dados:** a página ganhou um combo
+  fixo no topo com 12 localidades curadas (`pt-BR`, `en-US`, `en-GB`, `es-ES`,
+  `es-MX`, `fr-FR`, `de-DE`, `it-IT`, `pt-PT`, `ja-JP`, `zh-CN`, `ru-RU`).
+  `DataFormats` ganhou `locale` (default `pt-BR`) e `Preferences` subiu para
+  `version: 5`; v4 migra preservando máscaras e recebe `pt-BR` (o bootstrap do
+  `index.html` passou a descartar apenas `version > 5`). Escolher localidade
+  repõe as cinco máscaras (DATE/TIMESTAMP/TZ/LTZ/NUMBER) com os presets da
+  localidade e continua editável; quando diverge do preset o combo mostra
+  `Personalizado` com a localidade-base. A formatação usa `Intl` cacheado por
+  locale para nomes de mês/dia, caixa e separadores decimal/milhar; `X` (data)
+  e `G`/`D` (número) seguem esses separadores. Presets: data/hora localizadas,
+  `XFF6` antes do meridiano, `TZR` no fuso e `FM999G999G999G999G990D00` no
+  NUMBER; "Restaurar padrões do Oracle" repõe as máscaras canônicas com
+  `locale: 'pt-BR'`. Moeda não tem formato separado (o Oracle não separa
+  currency de NUMBER) e não há derivação automática de máscaras via `Intl`.
+  Testes em `test:data-formats`, `test:preferences`, `test:formats-page-ui` e
+  `test:grid-model`; o fallback `asDate` do grid também segue a localidade.

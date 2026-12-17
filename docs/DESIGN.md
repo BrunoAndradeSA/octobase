@@ -500,18 +500,29 @@ vidro), mantendo a hierarquia visual.
 
 ### Preferências — Formatos de dados
 
-**Página.** Segundo item do rail, com ícone de data. Duas seções: **Data e hora** (DATE,
-TIMESTAMP, TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH LOCAL TIME ZONE) e **Números** (NUMBER).
-O conteúdo é uma lista de linhas com rótulo mono, descrição curta, input mono com a máscara
-e prévia à direita; a prévia usa 11px mono e quebra em duas linhas quando a máscara inclui
-`TZR`. Erro de validação vira hairline `--danger` + `--danger-soft`, texto inline e
-`aria-invalid`; Aplicar/OK ficam desabilitados até corrigir.
+**Página.** Segundo item do rail, com ícone de data. Três seções: **Localidade** (combo fixo
+no topo), **Data e hora** (DATE, TIMESTAMP, TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH LOCAL
+TIME ZONE) e **Números** (NUMBER). O combo oferece o catálogo curado de 12 localidades
+(`pt-BR` Brasil, `en-US`, `en-GB`, `es-ES`, `es-MX`, `fr-FR`, `de-DE`, `it-IT`, `pt-PT`,
+`ja-JP`, `zh-CN`, `ru-RU`); ao escolher, preenche as cinco máscaras com os padrões da
+localidade e elas continuam editáveis. As máscaras ficam em lista de linhas com rótulo mono,
+descrição curta, input mono com a máscara e prévia à direita; a prévia usa 11px mono, segue
+a localidade selecionada e quebra em duas linhas quando a máscara inclui `TZR`. Quando uma
+máscara diverge do preset, o combo mostra a opção desabilitada `Personalizado` selecionada e
+uma nota curta informa qual localidade-base segue valendo para nomes e separadores; escolher
+novamente a localidade reaplica o preset. Erro de validação vira hairline `--danger` +
+`--danger-soft`, texto inline e `aria-invalid`; Aplicar/OK ficam desabilitados até corrigir.
 
-**Escopo.** A máscara é só de apresentação/exportação: o valor bruto
-continua no `title`, na ordenação e no SQL; `null` permanece `NULL`. DATE mostra hora por
-padrão (`DD-MON-RR HH24:MI:SS`) para não regredir o grid; TIMESTAMP segue o NLS canônico;
-NUMBER começa em `TM9` (nativo). "Restaurar padrões do Oracle" repõe os defaults. A
-gramática e as limitações (FF em ms, TZR local) estão em docs/GUIDELINES.md
+**Escopo.** A máscara é só de apresentação/exportação: o valor bruto continua no `title`, na
+ordenação e no SQL; `null` permanece `NULL`. A localidade define nomes de mês/dia, caixa e
+separadores decimal/milhar via `Intl` cacheado; ela vale para as máscaras, a prévia, a
+exportação e o fallback de data do grid. DATE mostra hora por padrão (`DD-MON-RR HH24:MI:SS`)
+para não regredir o grid; os presets localizados usam data/hora da localidade, `X` antes de
+`FF6` (fração antes do meridiano), `TZR` no fuso e `G`/`D` no NUMBER
+(`FM999G999G999G999G990D00`). NUMBER começa em `TM9` (nativo) nos defaults canônicos.
+"Restaurar padrões do Oracle" repõe as máscaras canônicas com `locale: 'pt-BR'`. Não existe
+formato de moeda separado (o Oracle não separa currency de NUMBER). A gramática e as
+limitações (FF em ms, TZR local) estão em `docs/GUIDELINES.md`.
 
 ### Conexões ativas — instrumentation ledger
 
@@ -628,11 +639,11 @@ Sessões/Commit/Rollback/Compilar ficam desabilitados. A aba pode ser fechada no
 | `src/theme/paletteBuilder.ts` | Construtor puro das paletas do VS Code: calibração de contraste, prévia, Monaco e tokens CSS |
 | `src/theme/vscodePalettes.ts` | Sementes dos 10 temas escuros e 10 claros (VS Code) com origem/licença |
 | `src/styles/palette-variants.css` | Blocos `[data-theme-variant]` gerados por `npm run palettes:generate` (não editar à mão) |
-| `src/preferences/preferences.ts` | Preferências versionadas (`version: 2`): normalização, defaults, migração do legado `querycraft.theme`/`querycraft.preferences` e de `version: 1`, `load/save/watch` em `localStorage.octobase.preferences` |
-| `src/services/dataFormats.ts` | Máscaras Oracle por tipo (DATE/TIMESTAMP/TZ/LTZ/NUMBER): defaults, validação, formatação de data/número e preparação das linhas de exportação |
+| `src/preferences/preferences.ts` | Preferências versionadas (`version: 5`): normalização, defaults, migração do legado `querycraft.theme`/`querycraft.preferences` e de versões anteriores (v4 → v5 adiciona `dataFormats.locale: 'pt-BR'`), `load/save/watch` em `localStorage.octobase.preferences` |
+| `src/services/dataFormats.ts` | Catálogo curado de localidades e máscaras Oracle por tipo (DATE/TIMESTAMP/TZ/LTZ/NUMBER): `locale` no modelo, defaults, validação, formatação de data/número com `Intl` por locale e preparação das linhas de exportação |
 | `src/theme/useTheme.ts` | Hook `usePreferences`: modo (sistema/claro/escuro), paleta por modo, resolução do scheme, prévia/commit/cancel e `data-theme` + `data-theme-variant` |
 | `src/settings/SettingsDialog.tsx` | Modal Preferências com trilha de categorias, página Aparência e ponte para Formatos de dados; OK/Aplicar/Cancelar |
-| `src/settings/FormatsPage.tsx` | Página Formatos de dados: máscaras por tipo, prévia, erro inline e restaurar padrões |
+| `src/settings/FormatsPage.tsx` | Página Formatos de dados: combo de Localidade/`Personalizado`, máscaras por tipo, prévias localizadas, erro inline e restaurar padrões |
 | `src/ui/icons.tsx` | Ícones SVG 16px, stroke 1.5, `currentColor` — nenhum emoji (inclui os ícones por tipo de objeto e os glifos de tipo de dado do grid) |
 | `src/ui/Combobox.tsx` | Combobox genérico (input + lista em portal, teclado e ARIA) — Tipo do Explorer |
 | `src/explorer/objectTypes.tsx` | Catálogo de tipos do Oracle (ícone + cor + grupo), metadados de tipo e agrupamento da árvore com teto de exibição |
