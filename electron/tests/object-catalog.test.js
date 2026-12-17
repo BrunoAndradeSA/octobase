@@ -17,6 +17,8 @@ const {
   propertySection,
   startWithOf,
   CONSTRAINT_TYPE_LABEL,
+  jobProperties,
+  jobDdl,
 } = require('../../.tmp/objectcatalog/electron/objectCatalog.js');
 
 let passed = 0;
@@ -128,4 +130,147 @@ let passed = 0;
   passed++;
 }
 
-console.log(`object-catalog: ${passed} passed`);
+/* Job scheduler: propriedades via USER_SCHEDULER_JOBS e DDL via GET_DDL('PROCOBJ'). */
+(async () => {
+  {
+    const calls = [];
+    const session = {
+      conn: {
+        async execute(sql, binds) {
+          calls.push({ sql, binds });
+          if (/user_scheduler_jobs/.test(sql)) {
+            return { rows: [{ JOB_NAME: 'J1', ENABLED: 'TRUE', STATE: 'SCHEDULED' }] };
+          }
+          return { rows: [] };
+        },
+      },
+    };
+    const section = await jobProperties(session, 'APP', 'J1');
+    assert.deepStrictEqual(section.columns, ['Propriedade', 'Valor']);
+    const byProp = new Map(section.rows.map(row => [row.Propriedade, row.Valor]));
+    assert.strictEqual(byProp.get('Nome'), 'J1');
+    assert.strictEqual(byProp.get('Estado'), 'habilitado · SCHEDULED');
+    assert.strictEqual(section.error, undefined);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].binds.name, 'J1');
+    passed++;
+  }
+
+  /* Job legado: fallback numérico para USER_JOBS com bind numérico. */
+  {
+    const calls = [];
+    const session = {
+      conn: {
+        async execute(sql, binds) {
+          calls.push({ sql, binds });
+          if (/user_scheduler_jobs/.test(sql)) return { rows: [] };
+          if (/user_jobs/.test(sql)) {
+            return {
+              rows: [{ JOB: '42', WHAT: 'pkg.run;', INTERVAL: 'sysdate + 1', BROKEN: 'Y' }],
+            };
+          }
+          return { rows: [] };
+        },
+      },
+    };
+    const section = await jobProperties(session, 'APP', '42');
+    assert.strictEqual(calls.length, 2);
+    assert.strictEqual(calls[1].binds.job, 42);
+    const byProp = new Map(section.rows.map(row => [row.Propriedade, row.Valor]));
+    assert.strictEqual(byProp.get('Estado'), 'quebrado');
+    assert.strictEqual(byProp.get('Script'), 'pkg.run;');
+    passed++;
+  }
+
+  /* Nome não numérico inexistente: erro claro sem tentar USER_JOBS. */
+  {
+    const calls = [];
+    const session = {
+      conn: {
+        async execute(sql, binds) {
+          calls.push({ sql, binds });
+          return { rows: [] };
+        },
+      },
+    };
+    const section = await jobProperties(session, 'APP', 'NO_SUCH');
+    assert.match(section.error, /não encontrado/i);
+    assert.strictEqual(calls.length, 1);
+    passed++;
+  }
+
+  /* Falha de dicionário vira seção de erro, nunca exceção. */
+  {
+    const session = {
+      conn: {
+        async execute() {
+          throw new Error('ORA-00942');
+        },
+      },
+    };
+    const section = await jobProperties(session, 'APP', 'X');
+    assert.match(section.error, /ORA-00942/);
+    const ddl = await jobDdl(session, 'APP', 'X');
+    assert.match(ddl.error, /ORA-00942/);
+    assert.strictEqual(ddl.text, '');
+    passed++;
+  }
+
+  /* DDL do scheduler usa DBMS_METADATA com tipo PROCOBJ. */
+  {
+    const calls = [];
+    const session = {
+      conn: {
+        async execute(sql, binds) {
+          calls.push({ sql, binds });
+          if (/user_scheduler_jobs/.test(sql)) return { rows: [{ JOB_NAME: 'J1' }] };
+          if (/dbms_metadata\.get_ddl/.test(sql)) return { rows: [{ DDL: 'BEGIN NULL; END;' }] };
+          return { rows: [] };
+        },
+      },
+    };
+    const ddl = await jobDdl(session, 'APP', 'J1');
+    assert.strictEqual(ddl.text, 'BEGIN NULL; END;');
+    assert.strictEqual(calls[1].binds.ty, 'PROCOBJ');
+    assert.strictEqual(calls[1].binds.o, 'APP');
+    passed++;
+  }
+
+  /* DDL do legado reconstruído a partir de USER_JOBS. */
+  {
+    const calls = [];
+    const session = {
+      conn: {
+        async execute(sql, binds) {
+          calls.push({ sql, binds });
+          if (/user_scheduler_jobs/.test(sql)) return { rows: [] };
+          if (/user_jobs/.test(sql)) {
+            return {
+              rows: [
+                {
+                  JOB: '42',
+                  WHAT: 'pkg.run;',
+                  INTERVAL: 'sysdate + 1',
+                  NEXT_DATE: '2026-12-18 03:00:00',
+                },
+              ],
+            };
+          }
+          return { rows: [] };
+        },
+      },
+    };
+    const ddl = await jobDdl(session, 'APP', '42');
+    assert.ok(
+      ddl.text.includes(
+        "dbms_job.isubmit(42, 'pkg.run;', to_date('2026-12-18 03:00:00', 'YYYY-MM-DD HH24:MI:SS'), 'sysdate + 1');",
+      ),
+    );
+    passed++;
+  }
+
+  console.log(`object-catalog: ${passed} passed`);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

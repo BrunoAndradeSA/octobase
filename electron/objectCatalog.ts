@@ -19,6 +19,7 @@ import { readLobText } from './lob-io';
 import { sanitizeResultRows } from './rowSanitize';
 import { maskQQuotes } from './sqlText';
 import { allNumberTextFetcher, combineFetchTypeHandlers } from './numberFetchers';
+import { buildLegacyJobDdl, jobPropertiesFromRow } from './explorerJobs';
 
 const TABLE_DATA_ROW_CAP = 500;
 
@@ -447,6 +448,107 @@ export async function objectDdl(
 
 export async function tableDdl(session: OracleSession, owner: string, table: string): Promise<TableDdlSection> {
   return objectDdl(session, 'TABLE', owner, table);
+}
+
+/* ------------------------------ Jobs -------------------------------------- */
+/* Categoria Jobs do Explorer: scheduler (USER_SCHEDULER_JOBS) e legados
+   (USER_JOBS). A detecção do tipo é pelo nome — scheduler primeiro; legado só
+   quando o nome é numérico (to_char(job)). */
+const JOB_SCHEDULER_PROPERTIES_SQL = `select job_name, job_type, job_action, program_name,
+       schedule_name, schedule_type, repeat_interval, enabled, state,
+       to_char(last_start_date, 'YYYY-MM-DD HH24:MI:SS') as last_start_date,
+       to_char(next_run_date, 'YYYY-MM-DD HH24:MI:SS') as next_run_date,
+       last_run_duration, run_count, failure_count, comments
+  from user_scheduler_jobs
+ where job_name = :name`;
+
+const JOB_LEGACY_PROPERTIES_SQL = `select to_char(job) as job, what, interval,
+       to_char(last_date, 'YYYY-MM-DD HH24:MI:SS') as last_date,
+       to_char(next_date, 'YYYY-MM-DD HH24:MI:SS') as next_date,
+       total_time, failures, broken
+  from user_jobs
+ where job = :job`;
+
+const JOB_LEGACY_DDL_SQL = `select to_char(job) as job, what, interval,
+       to_char(next_date, 'YYYY-MM-DD HH24:MI:SS') as next_date
+  from user_jobs
+ where job = :job`;
+
+export async function jobProperties(
+  session: OracleSession,
+  owner: string,
+  name: string,
+): Promise<CatalogSection> {
+  try {
+    const r = await session.conn.execute(
+      JOB_SCHEDULER_PROPERTIES_SQL,
+      { name },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    );
+    const row = (r.rows as any[])?.[0];
+    if (row) return propertySection(jobPropertiesFromRow('scheduler', row));
+    const trimmed = String(name ?? '').trim();
+    if (!/^\d+$/.test(trimmed)) {
+      return {
+        columns: ['Propriedade', 'Valor'],
+        rows: [],
+        error: `Job não encontrado em USER_SCHEDULER_JOBS/USER_JOBS para ${owner}.${name}.`,
+      };
+    }
+    const legacy = await session.conn.execute(
+      JOB_LEGACY_PROPERTIES_SQL,
+      { job: Number(trimmed) },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    );
+    const legacyRow = (legacy.rows as any[])?.[0];
+    if (legacyRow) return propertySection(jobPropertiesFromRow('legacy', legacyRow));
+    return {
+      columns: ['Propriedade', 'Valor'],
+      rows: [],
+      error: `Job ${owner}.${name} não encontrado em USER_SCHEDULER_JOBS/USER_JOBS.`,
+    };
+  } catch (e: any) {
+    return { columns: ['Propriedade', 'Valor'], rows: [], error: sectionError(e) };
+  }
+}
+
+export async function jobDdl(
+  session: OracleSession,
+  owner: string,
+  name: string,
+): Promise<TableDdlSection> {
+  try {
+    const r = await session.conn.execute(
+      'select job_name from user_scheduler_jobs where job_name = :name',
+      { name },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    );
+    if (((r.rows as any[]) ?? []).length > 0) {
+      return objectDdl(session, 'PROCOBJ', owner, name);
+    }
+    const trimmed = String(name ?? '').trim();
+    if (!/^\d+$/.test(trimmed)) {
+      return {
+        text: '',
+        error: `Job não encontrado em USER_SCHEDULER_JOBS/USER_JOBS para ${owner}.${name}.`,
+      };
+    }
+    const legacy = await session.conn.execute(
+      JOB_LEGACY_DDL_SQL,
+      { job: Number(trimmed) },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    );
+    const legacyRow = (legacy.rows as any[])?.[0];
+    if (!legacyRow) {
+      return {
+        text: '',
+        error: `Job ${owner}.${name} não encontrado em USER_SCHEDULER_JOBS/USER_JOBS.`,
+      };
+    }
+    return { text: buildLegacyJobDdl(legacyRow) };
+  } catch (e: any) {
+    return { text: '', error: sectionError(e) };
+  }
 }
 
 export async function tableData(session: OracleSession, owner: string, table: string): Promise<TableDataSection> {

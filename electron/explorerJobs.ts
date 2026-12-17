@@ -16,6 +16,89 @@ export type ExplorerJobsQuery = {
 
 export const JOB_GROUP_KEY = 'JOB';
 
+function field(row: any, key: string): any {
+  if (!row || typeof row !== 'object') return undefined;
+  const upper = key.toUpperCase();
+  return row[upper] ?? row[key.toLowerCase()] ?? row[key];
+}
+
+function textValue(value: any): string | null {
+  if (value == null) return null;
+  const text = String(value).trim();
+  return text ? text : null;
+}
+
+function firstText(...values: any[]): string | null {
+  for (const value of values) {
+    const text = textValue(value);
+    if (text != null) return text;
+  }
+  return null;
+}
+
+function escapeSqlString(value: any): string {
+  return String(value ?? '').replace(/'/g, "''");
+}
+
+/** Pares de propriedade (rótulo → valor) exibidos na aba Propriedades do job.
+ *  Scheduler e legado têm colunas diferentes; o legado não tem tipo/program. */
+export function jobPropertiesFromRow(
+  kind: 'scheduler' | 'legacy',
+  row: any,
+): Array<[string, unknown]> {
+  if (kind === 'legacy') {
+    const habilitado = String(field(row, 'BROKEN') ?? '').trim().toUpperCase() === 'N';
+    return [
+      ['Nome', field(row, 'JOB')],
+      ['Script', field(row, 'WHAT')],
+      ['Agenda', field(row, 'INTERVAL')],
+      ['Estado', habilitado ? 'habilitado' : 'quebrado'],
+      ['Última execução', field(row, 'LAST_DATE')],
+      ['Próxima execução', field(row, 'NEXT_DATE')],
+      ['Duração', field(row, 'TOTAL_TIME')],
+      ['Falhas', field(row, 'FAILURES')],
+    ];
+  }
+  const rawEnabled = field(row, 'ENABLED');
+  const enabled = rawEnabled === true || String(rawEnabled ?? '').trim().toUpperCase() === 'TRUE';
+  const state = textValue(field(row, 'STATE'));
+  const estado = state
+    ? `${enabled ? 'habilitado' : 'desabilitado'} · ${state}`
+    : enabled
+      ? 'habilitado'
+      : 'desabilitado';
+  return [
+    ['Nome', field(row, 'JOB_NAME')],
+    ['Tipo de job', field(row, 'JOB_TYPE')],
+    ['Script', field(row, 'JOB_ACTION')],
+    ['Program', field(row, 'PROGRAM_NAME')],
+    ['Agenda', firstText(field(row, 'REPEAT_INTERVAL'), field(row, 'SCHEDULE_NAME'), field(row, 'SCHEDULE_TYPE'))],
+    ['Estado', estado],
+    ['Última execução', field(row, 'LAST_START_DATE')],
+    ['Próxima execução', field(row, 'NEXT_RUN_DATE')],
+    ['Duração', field(row, 'LAST_RUN_DURATION')],
+    ['Execuções', field(row, 'RUN_COUNT')],
+    ['Falhas', field(row, 'FAILURE_COUNT')],
+    ['Comentários', field(row, 'COMMENTS')],
+  ];
+}
+
+/** DDL reconstruído de job legado (DBMS_JOB não tem DDL canônico em
+ *  DBMS_METADATA): recria o job com DBMS_JOB.ISUBMIT. */
+export function buildLegacyJobDdl(row: any): string {
+  const jobNum = Number(field(row, 'JOB'));
+  const jobExpr = Number.isFinite(jobNum) ? String(Math.trunc(jobNum)) : 'null';
+  const what = escapeSqlString(field(row, 'WHAT'));
+  const interval = escapeSqlString(field(row, 'INTERVAL'));
+  const nextDate = textValue(field(row, 'NEXT_DATE'));
+  const nextExpr = nextDate
+    ? `to_date('${escapeSqlString(nextDate)}', 'YYYY-MM-DD HH24:MI:SS')`
+    : 'sysdate';
+  return `begin
+  dbms_job.isubmit(${jobExpr}, '${what}', ${nextExpr}, '${interval}');
+end;`;
+}
+
 export type ExplorerJobRow = {
   owner: string;
   name: string;

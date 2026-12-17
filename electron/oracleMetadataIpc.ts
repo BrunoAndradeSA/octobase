@@ -8,6 +8,8 @@ import { onDictionary } from './explorerService';
 import {
   indexDetails,
   indexProperties,
+  jobDdl,
+  jobProperties,
   objectDdl,
   objectSource,
   packageDetails,
@@ -75,11 +77,12 @@ handleIpc('oracle:schemaDiagram', async (_e, sessionId: string) => {
 /* Detalhe unificado do Explorer: o renderer manda o tipo do dicionário e
    recebe as seções daquele tipo. Table/View/Sequence/Index têm DDL canônico;
    Package abre cabeçalho e corpo juntos (Cabeçalho e Corpo). */
-type ObjectDetailsKind = 'TABLE' | 'VIEW' | 'SEQUENCE' | 'INDEX' | 'PACKAGE';
+type ObjectDetailsKind = 'TABLE' | 'VIEW' | 'SEQUENCE' | 'INDEX' | 'PACKAGE' | 'JOB';
 
 function objectDetailsKind(type: string): ObjectDetailsKind | null {
   const t = String(type ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (t === 'PACKAGE BODY') return 'PACKAGE';
+  if (t === 'JOB' || t === 'SCHEDULER JOB') return 'JOB';
   if (t === 'TABLE' || t === 'VIEW' || t === 'SEQUENCE' || t === 'INDEX' || t === 'PACKAGE') return t;
   return null;
 }
@@ -110,6 +113,13 @@ handleIpc('oracle:objectDetails', async (_e, sessionId: string, owner: string, n
   }
   if (kind === 'INDEX') {
     return { kind, ...(await indexDetails(session, o, n)) };
+  }
+  if (kind === 'JOB') {
+    const [properties, ddl] = await Promise.all([
+      jobProperties(session, o, n),
+      jobDdl(session, o, n),
+    ]);
+    return { kind, properties, ddl };
   }
   return { kind, ...(await packageDetails(session, o, n)) };
 });
@@ -171,6 +181,10 @@ handleIpc(
     if (kind === 'INDEX') {
       if (s === 'properties') return onDictionary(session, true, sc => indexProperties(sc, o, n));
       if (s === 'ddl') return onDictionary(session, false, sc => objectDdl(sc, 'INDEX', o, n));
+    }
+    if (kind === 'JOB') {
+      if (s === 'properties') return onDictionary(session, true, sc => jobProperties(sc, o, n));
+      if (s === 'ddl') return onDictionary(session, false, sc => jobDdl(sc, o, n));
     }
     throw new Error(`Seção "${section}" não suportada para ${kind}.`);
   },

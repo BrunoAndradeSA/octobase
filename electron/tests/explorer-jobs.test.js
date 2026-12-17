@@ -7,6 +7,8 @@ const {
   JOB_GROUP_KEY,
   buildExplorerJobsCountQuery,
   buildExplorerJobsQuery,
+  buildLegacyJobDdl,
+  jobPropertiesFromRow,
   mapJobRow,
 } = require('../../.tmp/explorerjobs/explorerJobs.js');
 const {
@@ -135,6 +137,96 @@ let passed = 0;
     running: false,
     kind: 'legacy',
   });
+  passed++;
+}
+
+/* Propriedades do scheduler: conjunto completo e estado textual. */
+{
+  const pairs = jobPropertiesFromRow('scheduler', {
+    JOB_NAME: 'MY_JOB',
+    JOB_TYPE: 'PLSQL_BLOCK',
+    JOB_ACTION: 'begin null; end;',
+    PROGRAM_NAME: null,
+    SCHEDULE_NAME: null,
+    SCHEDULE_TYPE: 'CALENDAR',
+    REPEAT_INTERVAL: 'FREQ=DAILY',
+    ENABLED: 'TRUE',
+    STATE: 'SCHEDULED',
+    LAST_START_DATE: '2026-12-16 01:00:00',
+    NEXT_RUN_DATE: '2026-12-18 01:00:00',
+    LAST_RUN_DURATION: '0 00:00:01',
+    RUN_COUNT: 3,
+    FAILURE_COUNT: 0,
+    COMMENTS: 'ok',
+  });
+  assert.deepStrictEqual(pairs, [
+    ['Nome', 'MY_JOB'],
+    ['Tipo de job', 'PLSQL_BLOCK'],
+    ['Script', 'begin null; end;'],
+    ['Program', null],
+    ['Agenda', 'FREQ=DAILY'],
+    ['Estado', 'habilitado · SCHEDULED'],
+    ['Última execução', '2026-12-16 01:00:00'],
+    ['Próxima execução', '2026-12-18 01:00:00'],
+    ['Duração', '0 00:00:01'],
+    ['Execuções', 3],
+    ['Falhas', 0],
+    ['Comentários', 'ok'],
+  ]);
+  const disabled = jobPropertiesFromRow('scheduler', {
+    JOB_NAME: 'M2',
+    ENABLED: 'FALSE',
+    STATE: null,
+    SCHEDULE_NAME: 'DAILY',
+  });
+  const byProp = new Map(disabled);
+  assert.strictEqual(byProp.get('Estado'), 'desabilitado');
+  assert.strictEqual(byProp.get('Agenda'), 'DAILY');
+  passed++;
+}
+
+/* Propriedades do legado: broken mapeia estado e campos disponíveis. */
+{
+  const pairs = jobPropertiesFromRow('legacy', {
+    JOB: '42',
+    WHAT: 'pkg.run;',
+    INTERVAL: 'sysdate + 1',
+    LAST_DATE: '2026-12-16 01:00:00',
+    NEXT_DATE: '2026-12-18 03:00:00',
+    TOTAL_TIME: 120,
+    FAILURES: 1,
+    BROKEN: 'N',
+  });
+  assert.deepStrictEqual(pairs, [
+    ['Nome', '42'],
+    ['Script', 'pkg.run;'],
+    ['Agenda', 'sysdate + 1'],
+    ['Estado', 'habilitado'],
+    ['Última execução', '2026-12-16 01:00:00'],
+    ['Próxima execução', '2026-12-18 03:00:00'],
+    ['Duração', 120],
+    ['Falhas', 1],
+  ]);
+  const broken = new Map(jobPropertiesFromRow('legacy', { JOB: '7', BROKEN: 'Y' }));
+  assert.strictEqual(broken.get('Estado'), 'quebrado');
+  passed++;
+}
+
+/* DDL legado reconstruído: isubmit com aspas escapadas e próxima data. */
+{
+  const ddl = buildLegacyJobDdl({
+    JOB: 42,
+    WHAT: "begin pkg.run('x'); end;",
+    NEXT_DATE: '2026-12-18 03:00:00',
+    INTERVAL: 'sysdate + 1',
+  });
+  assert.ok(
+    ddl.includes(
+      "dbms_job.isubmit(42, 'begin pkg.run(''x''); end;', to_date('2026-12-18 03:00:00', 'YYYY-MM-DD HH24:MI:SS'), 'sysdate + 1');",
+    ),
+  );
+  const noDate = buildLegacyJobDdl({ JOB: 7, WHAT: 'null;', NEXT_DATE: null, INTERVAL: 'null' });
+  assert.ok(noDate.includes('dbms_job.isubmit(7, \'null;\', sysdate, \'null\');'));
   passed++;
 }
 
