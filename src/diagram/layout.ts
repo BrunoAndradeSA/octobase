@@ -46,6 +46,9 @@ export type LayoutEdge = {
   /** Variante call: seta na ponta de destino e origem marcada. */
   arrowPath?: string;
   originPoint?: { x: number; y: number };
+  /** Pontos de controle do path, usados para recalcular bounds sem refazer
+      arestas não afetadas por um arrasto. */
+  points?: Array<{ x: number; y: number }>;
 };
 
 export type LayoutSection = { title: string; rect: Rect };
@@ -710,6 +713,7 @@ function buildEdge(
       labelAxis,
       arrowPath,
       originPoint,
+      points,
     },
     points,
   };
@@ -1048,23 +1052,41 @@ export function applySchemaDiagramPositions(
   positions: ReadonlyMap<string, { x: number; y: number }>,
 ): SchemaDiagramLayout {
   if (positions.size === 0) return layout;
-  let changed = false;
+  const changedTables = new Set<string>();
   const tables = new Map(layout.tables);
   for (const [name, position] of positions) {
     const table = tables.get(name);
     if (!table) continue;
     if (table.rect.x === position.x && table.rect.y === position.y) continue;
+    changedTables.add(name);
     tables.set(name, {
       ...table,
       rect: { ...table.rect, x: position.x, y: position.y },
     });
-    changed = true;
   }
-  if (!changed) return layout;
-  const internal = relations.filter(
-    relation => tables.has(relation.source) && tables.has(relation.target),
-  );
-  const drafts = buildEdges(internal, tables);
+  if (!changedTables.size) return layout;
+  /* Só arestas incidentes às tabelas movidas são reconstruídas; as demais
+     reutilizam o objeto do layout base (cache do renderer por identidade).
+     A numeração de lanes percorre as relações na mesma ordem do buildEdges. */
+  const lanes = new Map<string, number>();
+  const rebuilt = new Map<string, LayoutEdge>();
+  for (const relation of relations) {
+    const source = tables.get(relation.source);
+    const target = tables.get(relation.target);
+    if (!source || !target) continue;
+    const pairKey = relation.source < relation.target
+      ? `${relation.source}\u0000${relation.target}`
+      : `${relation.target}\u0000${relation.source}`;
+    const lane = lanes.get(pairKey) ?? 0;
+    lanes.set(pairKey, lane + 1);
+    if (
+      changedTables.has(relation.source) ||
+      changedTables.has(relation.target)
+    ) {
+      rebuilt.set(relation.id, buildEdge(relation, source, target, lane).edge);
+    }
+  }
+  const edges = layout.edges.map(edge => rebuilt.get(edge.relationId) ?? edge);
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -1075,8 +1097,8 @@ export function applySchemaDiagramPositions(
     maxX = Math.max(maxX, table.rect.x + table.rect.w);
     maxY = Math.max(maxY, table.rect.y + table.rect.h);
   }
-  for (const draft of drafts) {
-    for (const point of draft.points) {
+  for (const edge of edges) {
+    for (const point of edge.points ?? []) {
       minX = Math.min(minX, point.x);
       minY = Math.min(minY, point.y);
       maxX = Math.max(maxX, point.x);
@@ -1085,7 +1107,7 @@ export function applySchemaDiagramPositions(
   }
   return {
     tables,
-    edges: drafts.map(draft => draft.edge),
+    edges,
     sections: [],
     bounds: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
   };

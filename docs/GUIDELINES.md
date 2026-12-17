@@ -626,3 +626,25 @@ motivo aqui.
   Cobertura de regressão: `test:pure-helpers` ganhou casos de literais/comentários
   no beautifier; `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
   `npm run build` verdes.
+- **2026-12-17 — Bloco G da varredura UI/UX (G1–G4):** decisões estruturais:
+  - G1: `TabStore` mantém `byId`/posições internas e expõe `getTab(id)`; os
+    seletores de aba ativa usam índice O(1) e `useActiveTabField` compartilha a
+    busca. Topbar/StatusBar/Sidebar/ConnectionSidebar passam a um seletor de
+    campos com igualdade rasa; `AppView` é memoizado com view model estável por
+    domínio (`useStableShallowObject`). `ConnectionSidebar` recebe a contagem de
+    abas do App em vez de reselecionar todas as abas. Coberto em `test:tab-store`
+    (cenário 9: `byId`/`getTab`).
+  - G2: o grid expõe `role="grid"`/`columnheader`/`rowheader`/`row`/`gridcell`,
+    `aria-colcount`/`aria-colindex`, `aria-activedescendant` apontando para o id
+    estável da célula ativa (inclusive durante edição).
+  - G3: `applySchemaDiagramPositions` reconstrói apenas arestas incidentes às
+    tabelas movidas (reutilizando o objeto das não afetadas e preservando lanes);
+    bounds usam os pontos das arestas (`LayoutEdge.points`); o plano de labels
+    não é recalculado durante o arrasto; cards e arestas usam cache de elemento
+    por deps (pan/zoom e arrasto reutilizam subárvores). Coberto em
+    `test:diagram-layout` (aresta não incidente mantém identidade).
+  - G4: exportação sem cursor formata em blocos de 400 linhas com
+    progresso/cancelamento (`getRowsAsync`); cópia do grid serializa em chunks
+    de 400 linhas e avisa seleções acima de 20.000 células antes de copiar.
+  `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
+  `npm run build` verdes.

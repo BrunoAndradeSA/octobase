@@ -553,4 +553,31 @@ assert.notStrictEqual(movedA.edges[0].path, positionBase.edges[0].path);
 const unchangedPositions = applySchemaDiagramPositions(positionBase, [], new Map());
 assert.strictEqual(unchangedPositions, positionBase);
 
+/* Arrasto incremental: só arestas incidentes à tabela movida são reconstruídas;
+   a aresta não incidente mantém a identidade do layout base. */
+const incrementalRelations = [
+  rel('FK_B_A', 'B', 'A', ['A_ID'], ['ID']),
+  rel('FK_C_B', 'C', 'B', ['B_ID'], ['ID']),
+];
+const incrementalBase = buildSchemaDiagramLayout(dgm(
+  [
+    tbl('A', [col('ID', { pk: true })], { primaryKey: ['ID'] }),
+    tbl('B', [col('A_ID', { fk: true }), col('ID', { pk: true })], { primaryKey: ['ID'] }),
+    tbl('C', [col('B_ID', { fk: true })]),
+  ],
+  incrementalRelations,
+));
+const incrementalMoved = applySchemaDiagramPositions(
+  incrementalBase,
+  incrementalRelations,
+  new Map([['A', { x: 640, y: 180 }]]),
+);
+const baseIncident = incrementalBase.edges.find(edge => edge.relationId === 'FK_B_A');
+const baseUnaffected = incrementalBase.edges.find(edge => edge.relationId === 'FK_C_B');
+const movedIncident = incrementalMoved.edges.find(edge => edge.relationId === 'FK_B_A');
+const movedUnaffected = incrementalMoved.edges.find(edge => edge.relationId === 'FK_C_B');
+assert.notStrictEqual(movedIncident, baseIncident, 'aresta incidente é reconstruída');
+assert.notStrictEqual(movedIncident.path, baseIncident.path, 'aresta incidente acompanha o card');
+assert.strictEqual(movedUnaffected, baseUnaffected, 'aresta não incidente é reutilizada');
+
 console.log('diagram-layout: ok');

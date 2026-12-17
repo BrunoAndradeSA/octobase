@@ -586,6 +586,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             errorById={connError}
             busyId={busyConn}
             loading={!storeReady}
+            tabCountById={tabCountById}
             actions={connectionActions}
           />
 

@@ -202,7 +202,7 @@ function ExplorerPanelInner({
 
   useEffect(() => {
     const tid = tabStore.getState().activeTabId;
-    const tab = tabStore.getState().tabs.find(t => t.id === tid);
+    const tab = tid ? tabStore.getTab(tid) : undefined;
     if (!tid || !tab) return;
     /* O Explorer usa a sessão de uma SQL Window; no Program Window/DER ele fica
        indisponível para não abrir detalhes que esses painéis não renderizam. */
@@ -305,7 +305,7 @@ function ExplorerPanelInner({
   /** Botão do header: expande todos os grupos visíveis ou colapsa tudo. */
   function toggleAllExplorerTypes() {
     const tid = tabStore.getState().activeTabId;
-    const tab = tabStore.getState().tabs.find(t => t.id === tid);
+    const tab = tid ? tabStore.getTab(tid) : undefined;
     if (!tid || !tab || visibleGroupKeys.length === 0) return;
     if (allGroupsExpanded) {
       tabStore.patch(tid, { expandedTypes: collapseAllTypes() });

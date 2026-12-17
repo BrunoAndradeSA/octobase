@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type OnMount } from '@monaco-editor/react';
 import { useCompletion } from './editor/useCompletion';
 import { useProgramController } from './editor/useProgramController';
@@ -17,7 +17,12 @@ import {
 } from './services/keymap';
 import { isSqlDocumentDirty } from './editor/sqlDocument';
 import { tabStore } from './state/appStore';
-import { useActiveTabField, useTabsSelector } from './state/useTabs';
+import {
+  sameShallowFields,
+  useActiveTabField,
+  useStableShallowObject,
+  useTabsSelector,
+} from './state/useTabs';
 import { hasOpenOverlay, topOverlay } from './ui/overlayStack';
 import {
   programHasDirtyUnits,
@@ -84,7 +89,8 @@ import {
   ipcMessage,
 } from './app/helpers';
 import { useStatusFeed } from './app/useStatusFeed';
-import { AppView, type AppViewModel } from './app/AppView';
+import { AppView as AppViewComponent, type AppViewModel } from './app/AppView';
+const AppView = memo(AppViewComponent);
 import type {
   BlobEditState,
   ClobEditState,
@@ -124,8 +130,8 @@ export default function App() {
       document.title = title;
     };
     const apply = () => {
-      const { tabs, activeTabId } = tabStore.getState();
-      const tab = tabs.find(item => item.id === activeTabId);
+      const { activeTabId } = tabStore.getState();
+      const tab = activeTabId ? tabStore.getTab(activeTabId) : undefined;
       if (!tab) {
         setTitle('OctoBase — Oracle IDE');
         return;
@@ -210,9 +216,10 @@ export default function App() {
      conexão salva. Várias abas podem apontar para a mesma conexão. A fonte é o
      TabStore (src/state/) — publicação síncrona no mesmo tick, como o
      tabsRef.current dava antes do store. */
-  const activeTabId = useTabsSelector(s => s.activeTabId);
-  /* Contagem estreita: muda só ao abrir/fechar aba — não em patchTab alheio. */
-  const tabCount = useTabsSelector(s => s.tabs.length);
+  const { activeTabId, tabCount } = useTabsSelector(
+    s => ({ activeTabId: s.activeTabId, tabCount: s.tabs.length }),
+    sameShallowFields,
+  );
   const setTabs = tabStore.setTabs;
   const setActiveTabId = tabStore.setActiveTabId;
   /* "Expandir tudo" carrega os grupos em sequência: desabilita o toggle. */
@@ -561,7 +568,7 @@ export default function App() {
     return () => window.removeEventListener('focus', check);
   }, [noteExternalSqlChange, activeTabIdRef, tabsRef]);
 
-  const watchedSqlTabId = useTabsSelector(s => s.activeTabId);
+  const watchedSqlTabId = activeTabId;
   const watchedSqlPath = useActiveTabField(t => t?.sqlFile?.path ?? null);
 
   /* Push do fs.watch: um evento por mudança real no arquivo observado. */
@@ -1361,11 +1368,11 @@ export default function App() {
 
   /* Explorer: opções dos comboboxes e agrupamento por tipo (colapso por grupo). */
 
-  const tabCountCacheRef = useRef<{
-    ids: string[];
-    conns: string[];
-    value: Record<string, number>;
-  }>({ ids: [], conns: [], value: {} });
+  const tabCountCacheRef = useRef<{ ids: string[]; conns: string[]; value: Record<string, number> }>({
+    ids: [],
+    conns: [],
+    value: {},
+  });
   const tabCountById = useTabsSelector(s => {
     const cache = tabCountCacheRef.current;
     let same = s.tabs.length === cache.ids.length;
@@ -1509,10 +1516,7 @@ export default function App() {
   /* Contagem por seletor com igualdade de conteúdo: patchTab alheio não muda
      os totais e o cache do useTabsSelector devolve a MESMA referência. */
   const dirtyProgramsCacheRef = useRef<{
-    ids: string[];
-    conns: string[];
-    dirty: boolean[];
-    value: Record<string, number>;
+    ids: string[]; conns: string[]; dirty: boolean[]; value: Record<string, number>;
   }>({ ids: [], conns: [], dirty: [], value: {} });
   const dirtyProgramsById = useTabsSelector(s => {
     const cache = dirtyProgramsCacheRef.current;
@@ -1546,12 +1550,9 @@ export default function App() {
     return counts;
   }, recordsEqual);
 
-
   /* ------------------------------ View model --------------------------- */
 
-  const viewModel: AppViewModel = {
-    preferences: {
-      prefs,
+  const preferencesVm = useStableShallowObject({ prefs,
       savedPrefs,
       theme,
       palette,
@@ -1565,8 +1566,8 @@ export default function App() {
       skipExternal,
       compileDebugDeps,
       toggleCompileDebugDeps,
-    },
-    shell: {
+  });
+  const shellVm = useStableShallowObject({
       clientBlocked,
       oracleClient,
       globalStatus,
@@ -1597,8 +1598,8 @@ export default function App() {
       patchTab,
       dirtyProgramsById,
       tabCountById,
-    },
-    workspace: {
+  });
+  const workspaceVm = useStableShallowObject({
       draftSql,
       setSql,
       commitSqlThrottled,
@@ -1626,8 +1627,8 @@ export default function App() {
       rollbackRef,
       commitFor,
       rollbackFor,
-    },
-    program: {
+  });
+  const programVm = useStableShallowObject({
       programCursorLineRef,
       completionLoaderRef,
       columnLoaderRef,
@@ -1659,8 +1660,8 @@ export default function App() {
       closeDebugDialog,
       debugExternal,
       setDebugExternal,
-    },
-    dialogs: {
+  });
+  const dialogsVm = useStableShallowObject({
       sessionsDialog,
       setSessionsDialog,
       invalidDialog,
@@ -1741,8 +1742,8 @@ export default function App() {
       closeBlobEdit,
       joinPopup,
       setJoinPopup,
-    },
-  };
+  });
+  const viewModel = useStableShallowObject<AppViewModel>({ preferences: preferencesVm, shell: shellVm, workspace: workspaceVm, program: programVm, dialogs: dialogsVm });
 
   return <AppView vm={viewModel} />;
 }

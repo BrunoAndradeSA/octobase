@@ -9,7 +9,7 @@ import { DiagramInfoPanel } from '../diagram/DiagramInfoPanel';
 import { ExplorerPanel, type ExplorerActions } from '../explorer/ExplorerPanel';
 import { lastSqlTabForConnection } from '../sessions/tabOrder';
 import { tabStore } from '../state/appStore';
-import { useActiveTabField, useTabsSelector } from '../state/useTabs';
+import { activeTabOfState, sameShallowFields, useTabsSelector } from '../state/useTabs';
 import { IconBug, IconCheck, IconUndo } from '../ui/icons';
 
 export function TopbarActions({
@@ -19,13 +19,19 @@ export function TopbarActions({
   commitRef: { current: () => void | Promise<void> };
   rollbackRef: { current: () => void | Promise<void> };
 }) {
-  const hasTab = useActiveTabField(t => Boolean(t));
-  const txPending = useActiveTabField(t => Boolean(t?.txPending));
-  const serverKilled = useActiveTabField(t => Boolean(t?.serverKilled));
-  const connectionName = useActiveTabField(t => t?.connectionName ?? '');
-  const session = useActiveTabField(t => t?.session ?? null);
-  const programActive = useActiveTabField(t => Boolean(t?.program));
-  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
+  const { hasTab, txPending, serverKilled, connectionName, session, programActive, diagramActive } =
+    useTabsSelector(s => {
+      const tab = activeTabOfState(s);
+      return {
+        hasTab: Boolean(tab),
+        txPending: Boolean(tab?.txPending),
+        serverKilled: Boolean(tab?.serverKilled),
+        connectionName: tab?.connectionName ?? '',
+        session: tab?.session ?? null,
+        programActive: Boolean(tab?.program),
+        diagramActive: Boolean(tab?.diagram),
+      };
+    }, sameShallowFields);
   return (
     <>
     <button
@@ -79,24 +85,41 @@ export function StatusBar({
   globalStatus: Status;
   oracleClient: OracleClientStatus | null;
 }) {
-  const tabStatus = useActiveTabField(t => t?.status);
+  const {
+    tabStatus,
+    hasTab,
+    session,
+    connectionName,
+    color,
+    programActive,
+    diagramActive,
+    commandActive,
+    diagramOwner,
+    debug,
+    tabCount,
+  } = useTabsSelector(s => {
+    const tab = activeTabOfState(s);
+    return {
+      tabStatus: tab?.status,
+      hasTab: Boolean(tab),
+      session: tab?.session ?? null,
+      connectionName: tab?.connectionName ?? '',
+      color: tab?.color,
+      programActive: Boolean(tab?.program),
+      diagramActive: Boolean(tab?.diagram),
+      commandActive: Boolean(tab?.command),
+      diagramOwner: tab?.diagram?.owner ?? null,
+      debug: tab?.debug ?? null,
+      tabCount: s.tabs.length,
+    };
+  }, sameShallowFields);
   const status = tabStatus ?? globalStatus;
-  const hasTab = useActiveTabField(t => Boolean(t));
-  const session = useActiveTabField(t => t?.session ?? null);
-  const connectionName = useActiveTabField(t => t?.connectionName ?? '');
-  const color = useActiveTabField(t => t?.color);
   const sessionColor = color ? connectionColorVar(color) : 'var(--accent)';
-  const programActive = useActiveTabField(t => Boolean(t?.program));
-  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
-  const commandActive = useActiveTabField(t => Boolean(t?.command));
-  const diagramOwner = useActiveTabField(t => t?.diagram?.owner ?? null);
-  const debug = useActiveTabField(t => t?.debug ?? null);
   const debugActive = Boolean(
     debug &&
       debug.status !== 'ended' &&
       (debug.status !== 'error' || Boolean(debug.debugId)),
   );
-  const tabCount = useTabsSelector(s => s.tabs.length);
   return (
     <footer className="statusbar">
       <div className="statusbar__status">
@@ -171,16 +194,22 @@ export function SidebarPanels({
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
   actions: ExplorerActions;
 }) {
-  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
-  const diagram = useActiveTabField(t => t?.diagram ?? null);
-  const diagramConnectionId = useActiveTabField(t => t?.connectionId ?? null);
-  const connectionName = useActiveTabField(t => t?.connectionName ?? '');
-  const tabId = useTabsSelector(s => s.activeTabId);
-  const sqlTabId = useTabsSelector(s => {
-    const cur = s.tabs.find(t => t.id === s.activeTabId);
-    if (!cur) return null;
-    return lastSqlTabForConnection(s.tabs, cur.connectionId)?.id ?? null;
-  });
+  const { diagramActive, diagram, diagramConnectionId, connectionName, tabId, sqlTabId } =
+    useTabsSelector(s => {
+      const cur = activeTabOfState(s);
+      const activeDiagram = Boolean(cur?.diagram);
+      return {
+        diagramActive: activeDiagram,
+        diagram: cur?.diagram ?? null,
+        diagramConnectionId: cur?.connectionId ?? null,
+        connectionName: cur?.connectionName ?? '',
+        tabId: s.activeTabId,
+        sqlTabId:
+          activeDiagram && cur
+            ? lastSqlTabForConnection(s.tabs, cur.connectionId)?.id ?? null
+            : null,
+      };
+    }, sameShallowFields);
   if (!diagramActive || !diagram) {
     return (
       <ExplorerPanel

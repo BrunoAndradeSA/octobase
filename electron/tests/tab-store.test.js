@@ -119,4 +119,21 @@ const tab = (id, extra = {}) => ({ id, ...extra });
   assert.strictEqual(s.getState().tabs, arr0, 'array preservado quando nada muda');
 }
 
+// Cenário 9 — índice por id (byId/getTab) acompanha patch/setTabs.
+{
+  const s = createTabStore({
+    tabs: [tab('a', { n: 1 }), tab('b', { n: 2 })],
+    activeTabId: 'b',
+  });
+  assert.strictEqual(s.getTab('a').n, 1);
+  assert.strictEqual(s.getState().byId.get('b').n, 2);
+  const a0 = s.getTab('a');
+  s.patch('b', { n: 3 });
+  assert.strictEqual(s.getTab('b').n, 3);
+  assert.strictEqual(s.getTab('a'), a0, 'aba não alvo preserva identidade no índice');
+  s.setTabs([tab('b', { n: 3 }), tab('c', { n: 4 })]);
+  assert.strictEqual(s.getTab('a'), undefined);
+  assert.strictEqual(s.getTab('c').n, 4);
+}
+
 console.log('tab-store: todos os cenários passaram');

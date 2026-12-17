@@ -313,7 +313,8 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
 - **Grid de dados:** header sticky com blur, labels uppercase 10.5px; hairline por linha;
   coluna `#` de números de linha em mono muted; colunas numéricas alinhadas à direita em
   mono tabular; `NULL` em itálico muted com fundo próprio (`--null-bg`). Hover de linha =
-  `accent-soft`. Teclado: setas/Home/End movem o cursor de célula (anel `--accent`),
+  `accent-soft`. Acessibilidade: grid com papéis ARIA de grid/cabeçalho/célula e
+  `aria-activedescendant` no cursor de célula. Teclado: setas/Home/End movem o cursor de célula (anel `--accent`),
   Enter/F2 inicia edição/LOB e PageUp/PageDown rolam a página.
 - **Cabeçalho do grid (ordenação/tipo/PK-FK):** clicar ordena asc → desc → ordem original
   (`aria-sort` + caret de 11px no accent; o botão cobre a célula inteira). O tipo vem do

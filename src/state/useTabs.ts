@@ -27,12 +27,34 @@ export function useTabsSelector<T>(
     Topbar/StatusBar assinam ~20 campos por publish; sem o cache cada seletor
     fazia seu próprio `tabs.find` O(n) a cada tecla. O WeakMap some com o
     estado antigo junto com a referência. */
-const activeTabByState = new WeakMap<object, SessionTab | undefined>();
-function activeTabOf(state: TabsState<SessionTab>): SessionTab | undefined {
-  if (activeTabByState.has(state)) return activeTabByState.get(state);
-  const tab = state.tabs.find(item => item.id === state.activeTabId);
-  activeTabByState.set(state, tab);
-  return tab;
+export function activeTabOfState(state: TabsState<SessionTab>): SessionTab | undefined {
+  return state.activeTabId ? state.byId.get(state.activeTabId) : undefined;
+}
+
+/** Igualdade rasa para seletores que devolvem um objeto de campos da aba
+    ativa: um único seletor por componente em vez de N assinaturas. */
+export function sameShallowFields(a: object, b: object): boolean {
+  if (a === b) return true;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) return false;
+  for (const key of leftKeys) {
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+/** Mantém a identidade de um objeto cujos campos não mudaram (comparação rasa).
+    Aplicado por domínio do view model para que AppView memoizado não receba
+    props novas quando só um estado alheio do App mudou. */
+export function useStableShallowObject<T extends object>(value: T): T {
+  const ref = useRef(value);
+  if (ref.current !== value && sameShallowFields(ref.current, value)) {
+    return ref.current;
+  }
+  ref.current = value;
+  return value;
 }
 
 /** Campo da aba ativa com cache: o seletor roda a cada notificação, mas o
@@ -42,5 +64,5 @@ export function useActiveTabField<T>(
   pick: (tab: SessionTab | undefined) => T,
   isEqual: (a: T, b: T) => boolean = Object.is,
 ): T {
-  return useTabsSelector(s => pick(activeTabOf(s)), isEqual);
+  return useTabsSelector(s => pick(activeTabOfState(s)), isEqual);
 }

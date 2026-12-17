@@ -8,7 +8,7 @@
 import { memo, type CSSProperties } from 'react';
 import { ConnectionTree } from './ConnectionTree';
 import { IconPlug } from '../ui/icons';
-import { useActiveTabField, useTabsSelector } from '../state/useTabs';
+import { activeTabOfState, sameShallowFields, useTabsSelector } from '../state/useTabs';
 import { renderProbe } from '../debug/renderMetrics';
 import type { FolderRecord, LayoutPayload, PublicConnection } from './types';
 
@@ -41,15 +41,10 @@ type Props = {
   busyId: string | null;
   /** Primeira carga do store ainda em voo. */
   loading?: boolean;
+  /** Contagem por conexão vinda do App (fonte única, sem seletor O(n) aqui). */
+  tabCountById: Record<string, number>;
   actions: ConnectionActions;
 };
-
-/** Igualdade de conteúdo para o seletor de contagens (Object.is não serve). */
-function countsEqual(a: Record<string, number>, b: Record<string, number>): boolean {
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every(key => a[key] === b[key]);
-}
 
 function ConnectionSidebarInner({
   connections,
@@ -58,20 +53,18 @@ function ConnectionSidebarInner({
   errorById,
   busyId,
   loading = false,
+  tabCountById,
   actions,
 }: Props) {
   renderProbe.bump('ConnectionSidebar');
-  /* Aba ativa por seletor: patchTab alheio não muda connectionId/session. */
-  const activeId = useActiveTabField(t => t?.connectionId ?? null);
-  const session = useActiveTabField(t => t?.session ?? null);
-  /* Contagem por conexão assinada aqui: o seletor roda a cada notificação do
-     store, mas o cache com countsEqual devolve a MESMA referência enquanto o
-     conteúdo não muda (só muda ao abrir/fechar aba). */
-  const tabCountById = useTabsSelector(s => {
-    const counts: Record<string, number> = {};
-    for (const tab of s.tabs) counts[tab.connectionId] = (counts[tab.connectionId] ?? 0) + 1;
-    return counts;
-  }, countsEqual);
+  /* Aba ativa por um único seletor com igualdade de campos. */
+  const { activeId, session } = useTabsSelector(s => {
+    const tab = activeTabOfState(s);
+    return {
+      activeId: tab?.connectionId ?? null,
+      session: tab?.session ?? null,
+    };
+  }, sameShallowFields);
 
   return (
     <section className="panel" style={{ '--i': 0 } as CSSProperties}>

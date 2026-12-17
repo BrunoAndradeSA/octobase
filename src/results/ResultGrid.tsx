@@ -71,7 +71,13 @@ import {
   IconX,
 } from '../ui/icons';
 
+function gridCellId(row: number, col: number): string {
+  return `grid-cell-${row}-${col}`;
+}
+
 const Cell = React.memo(function Cell({
+  cellId,
+  colIndex,
   row,
   column,
   rowNumber,
@@ -89,6 +95,8 @@ const Cell = React.memo(function Cell({
   frozenLeft,
   readOnlyReason,
 }: {
+  cellId: string;
+  colIndex: number;
   row: any;
   column: string;
   rowNumber: number;
@@ -143,6 +151,9 @@ const Cell = React.memo(function Cell({
   if (value === null || value === undefined) {
     return (
       <td
+        id={cellId}
+        role="gridcell"
+        aria-colindex={colIndex + 2}
         className={classes('cell--null')}
         title={editable ? 'NULL — clique para editar' : `NULL${reasonSuffix}`}
         tabIndex={focusable}
@@ -166,6 +177,9 @@ const Cell = React.memo(function Cell({
     if (!handler) {
       return (
         <td
+          id={cellId}
+          role="gridcell"
+          aria-colindex={colIndex + 2}
           className={classes('cell--lob')}
           title={`${value.kind}${reasonSuffix}`}
           tabIndex={focusable}
@@ -180,6 +194,9 @@ const Cell = React.memo(function Cell({
     const primaryIsView = Boolean(viewHandler);
     return (
       <td
+        id={cellId}
+        role="gridcell"
+        aria-colindex={colIndex + 2}
         className={classes('cell--lob')}
         title={`${value.kind} — ${
           primaryIsView ? 'visualizar conteúdo' : 'editar conteúdo'
@@ -268,6 +285,9 @@ const Cell = React.memo(function Cell({
     const linkTitle = `Abrir ${linked.label}`;
     return (
       <td
+        id={cellId}
+        role="gridcell"
+        aria-colindex={colIndex + 2}
         className={classes(className)}
         title={`${title} — ${linkTitle}${reasonSuffix}`}
         tabIndex={focusable}
@@ -304,6 +324,9 @@ const Cell = React.memo(function Cell({
   }
   return (
     <td
+      id={cellId}
+      role="gridcell"
+      aria-colindex={colIndex + 2}
       className={classes(className)}
       title={editable ? `${title} — clique para editar` : `${title}${reasonSuffix}`}
       tabIndex={focusable}
@@ -787,7 +810,38 @@ export function ResultGrid({
           ? { top: cursor.row, bottom: cursor.row, left: cursor.col, right: cursor.col }
           : null;
       if (!range) return;
-      const text = selectionDelimitedText(sorted, cols, range, { format, header });
+      const top = Math.max(0, range.top);
+      const bottom = Math.min(sorted.length - 1, range.bottom);
+      const left = Math.max(0, range.left);
+      const right = Math.min(cols.length - 1, range.right);
+      if (bottom < top || right < left) return;
+      const totalCells = (bottom - top + 1) * (right - left + 1);
+      /* Seleções grandes (Ctrl+A) serializam em blocos para não travar a UI;
+         o aviso aparece antes do primeiro yield. */
+      const CHUNK_ROWS = 400;
+      const LARGE_CELLS = 20_000;
+      if (totalCells > LARGE_CELLS) {
+        setCopyNotice(
+          `Copiando ${totalCells.toLocaleString('pt-BR')} células em blocos…`,
+        );
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+      }
+      const chunks: string[] = [];
+      for (let start = top; start <= bottom; start += CHUNK_ROWS) {
+        const end = Math.min(bottom, start + CHUNK_ROWS - 1);
+        const slice = sorted.slice(start, end + 1);
+        const part = selectionDelimitedText(
+          slice,
+          cols,
+          { top: 0, bottom: slice.length - 1, left, right },
+          { format, header: header && start === top },
+        );
+        if (part) chunks.push(part);
+        if (end < bottom) {
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
+        }
+      }
+      const text = chunks.join('\n');
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
@@ -1197,6 +1251,24 @@ export function ResultGrid({
                   ? sorted
                   : formatRowsForExport(sorted, cols, c => metaOf(c)?.type, formats)
               }
+              getRowsAsync={async (format, onProgress, signal) => {
+                if (format === 'json' || format === 'xml') {
+                  onProgress?.(sorted.length, sorted.length);
+                  return sorted;
+                }
+                const CHUNK = 400;
+                const out: Array<Record<string, any>> = [];
+                for (let start = 0; start < sorted.length; start += CHUNK) {
+                  if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
+                  const slice = sorted.slice(start, start + CHUNK);
+                  out.push(...formatRowsForExport(slice, cols, c => metaOf(c)?.type, formats));
+                  onProgress?.(Math.min(start + CHUNK, sorted.length), sorted.length);
+                  if (start + CHUNK < sorted.length) {
+                    await new Promise<void>(resolve => setTimeout(resolve, 0));
+                  }
+                }
+                return out;
+              }}
               columns={cols}
               sessionId={sessionId}
               cursorId={cursorId}
@@ -1228,10 +1300,15 @@ export function ResultGrid({
         tabIndex={0}
         role="region"
         aria-label="Resultados da consulta"
+        aria-activedescendant={cursor ? gridCellId(cursor.row, cursor.col) : undefined}
       >
         <table
           className="grid"
+          role="grid"
+          aria-label="Resultados da consulta"
+          aria-multiselectable="true"
           aria-rowcount={sorted.length + 1}
+          aria-colcount={cols.length + 1}
           style={widthsFor ? { tableLayout: 'fixed' } : undefined}
         >
           {widthsFor && (
@@ -1242,10 +1319,12 @@ export function ResultGrid({
             </colgroup>
           )}
           <thead>
-            <tr>
+            <tr role="row">
               <th
                 className={`rownum${frozenOffsets ? ' is-frozen' : ''}`}
                 scope="col"
+                role="columnheader"
+                aria-colindex={1}
                 style={frozenOffsets ? { left: 0 } : undefined}
               >
                 #
@@ -1274,6 +1353,8 @@ export function ResultGrid({
                   <th
                     key={c}
                     scope="col"
+                    role="columnheader"
+                    aria-colindex={ci + 2}
                     aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
                     className={
                       [
@@ -1333,11 +1414,14 @@ export function ResultGrid({
                   key={absolute}
                   ref={i === 0 ? firstRowRef : undefined}
                   data-row={absolute}
+                  role="row"
                   style={{ height: rowHeight }}
                   aria-rowindex={absolute + 2}
                 >
                   <td
                     className={`rownum${frozenOffsets ? ' is-frozen' : ''}`}
+                    role="rowheader"
+                    aria-colindex={1}
                     style={frozenOffsets ? { left: 0 } : undefined}
                   >
                     {absolute + 1}
@@ -1379,6 +1463,9 @@ export function ResultGrid({
                       return (
                         <td
                           key={c}
+                          id={gridCellId(absolute, ci)}
+                          role="gridcell"
+                          aria-colindex={ci + 2}
                           className={[
                             'cell--editing',
                             selected ? 'cell--selected' : '',
@@ -1413,6 +1500,8 @@ export function ResultGrid({
                     return (
                       <Cell
                         key={c}
+                        cellId={gridCellId(absolute, ci)}
+                        colIndex={ci}
                         row={r}
                         column={c}
                         rowNumber={absolute + 1}

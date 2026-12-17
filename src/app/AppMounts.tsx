@@ -160,7 +160,7 @@ const DiagramTabMount = React.memo(function DiagramTabMount({
   loadDiagram: (id: string) => void | Promise<void>;
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
 }) {
-  const tab = useTabsSelector(s => s.tabs.find(t => t.id === tabId) ?? null);
+  const tab = useTabsSelector(s => (tabId ? s.byId.get(tabId) ?? null : null));
   if (!tab?.diagram) return null;
   const { diagram, connectionName } = tab;
   const serverKilled = Boolean(tab.serverKilled);
@@ -271,7 +271,7 @@ export function ProgramMount({
   const handleProgramChange = useCallback(
     (value: string) => {
       if (!tabId) return;
-      const current = tabStore.getState().tabs.find(tab => tab.id === tabId);
+      const current = tabStore.getTab(tabId);
       const doc = current?.program;
       if (!doc || !doc.units.length) return;
       const idx = Math.min(Math.max(doc.unitIdx, 0), doc.units.length - 1);
@@ -401,7 +401,7 @@ export function DebugExternalMount({
   debugStopProgram: (tabId: string) => Promise<void> | void;
 }) {
   const targetDebug = useTabsSelector(s =>
-    debugExternal ? (s.tabs.find(t => t.id === debugExternal.tabId)?.debug ?? null) : null,
+    debugExternal ? (s.byId.get(debugExternal.tabId)?.debug ?? null) : null,
   );
   if (!debugExternal) return null;
   return (

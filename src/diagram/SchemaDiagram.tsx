@@ -21,7 +21,7 @@ import {
   type LayoutEdge,
   type LayoutTable,
 } from './layout';
-import { placeEdgeLabels, type LabelBox } from './labelLayout';
+import { placeEdgeLabels, type LabelBox, type LabelPlacement } from './labelLayout';
 import {
   clearJoinPositions,
   joinPositionKey,
@@ -246,6 +246,14 @@ function safeFrameCancel(frame: number | null): void {
   if (frame !== null && typeof window !== 'undefined') window.cancelAnimationFrame(frame);
 }
 
+function sameDeps(a: unknown[], b: unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
+}
+
 export function SchemaDiagram({
   diagram,
   selected,
@@ -303,6 +311,13 @@ export function SchemaDiagram({
   const cardDragRef = useRef<CardDragState | null>(null);
   const dragFrameRef = useRef<number | null>(null);
   const pendingPositionsRef = useRef<Map<string, JoinPosition> | null>(null);
+  const labelPlacementsRef = useRef<Map<string, LabelPlacement>>(new Map());
+  const cardElementCacheRef = useRef(
+    new Map<string, { deps: unknown[]; element: JSX.Element }>(),
+  );
+  const edgeElementCacheRef = useRef(
+    new Map<string, { deps: unknown[]; element: JSX.Element }>(),
+  );
   const suppressClickRef = useRef(false);
   const fittedRef = useRef(false);
   const fittedEmptyRef = useRef(false);
@@ -480,13 +495,28 @@ export function SchemaDiagram({
     () => [...layout.tables.values()].map(table => table.rect),
     [layout.tables],
   );
-  const labelPlacements = useMemo(
-    () => placeEdgeLabels([...labelSpecs.values()], {
+  const labelPlacements = useMemo(() => {
+    /* Durante o arrasto os cards mudam a cada frame; replanejar todos os labels
+       só atrasa o frame. Mantém o último plano e recalcula ao soltar. */
+    if (draggingName !== null) return labelPlacementsRef.current;
+    const next = placeEdgeLabels([...labelSpecs.values()], {
       obstacles: cardRects,
       priority: selectedRelations,
-    }),
-    [labelSpecs, cardRects, selectedRelations],
-  );
+    });
+    labelPlacementsRef.current = next;
+    return next;
+  }, [draggingName, labelSpecs, cardRects, selectedRelations]);
+
+  useEffect(() => {
+    const tableNames = new Set(diagram.tables.map(table => table.name));
+    for (const key of cardElementCacheRef.current.keys()) {
+      if (!tableNames.has(key)) cardElementCacheRef.current.delete(key);
+    }
+    const relationIds = new Set(diagram.relations.map(relation => relation.id));
+    for (const key of edgeElementCacheRef.current.keys()) {
+      if (!relationIds.has(key)) edgeElementCacheRef.current.delete(key);
+    }
+  }, [diagram.tables, diagram.relations]);
 
   const culling = layout.tables.size > CULL_THRESHOLD;
   const cullRect = useMemo(
@@ -1258,8 +1288,33 @@ export function SchemaDiagram({
     const kindWidth = textWidth(kindText, 8) + 8;
     const linkX = rect.x + rect.w - CARD_PAD_X - 7;
     const expandX = rect.x + rect.w - CARD_PAD_X - 7;
+    const deps: unknown[] = [
+      table,
+      index,
+      model,
+      selectionActive,
+      isSelected,
+      isConnected,
+      isDimmed,
+      isMatch,
+      isQueryDim,
+      showDetails,
+      showHeaderName,
+      minimalRender,
+      label,
+      canCollapse,
+      hasLink,
+      hasExpand,
+      isExpanding,
+      draggingName === table.name,
+      matches,
+      onSelect,
+      onOpenLink,
+    ];
+    const cached = cardElementCacheRef.current.get(table.name);
+    if (cached && sameDeps(cached.deps, deps)) return cached.element;
 
-    return (
+    const element = (
       <g
         key={table.name}
         className={`der-card${isJoin || isCall ? ' der-card--draggable' : ''}${draggingName === table.name ? ' der-card--dragging' : ''}`}
@@ -1545,6 +1600,8 @@ export function SchemaDiagram({
         />
       </g>
     );
+    cardElementCacheRef.current.set(table.name, { deps, element });
+    return element;
   };
 
   /* ---------- Arestas ---------- */
@@ -1585,7 +1642,22 @@ export function SchemaDiagram({
       && (active || placedVisible);
     const labelX = placement && !placement.hidden ? placement.x : spec?.x ?? edge.labelPoint.x;
     const labelY = placement && !placement.hidden ? placement.y : spec?.y ?? edge.labelPoint.y;
-    return (
+    const deps: unknown[] = [
+      edge,
+      classes,
+      labeledEdge,
+      callEdge,
+      minimalRender,
+      showGraphLabel,
+      labelText,
+      labelW,
+      labelH,
+      labelX,
+      labelY,
+    ];
+    const cached = edgeElementCacheRef.current.get(edge.relationId);
+    if (cached && sameDeps(cached.deps, deps)) return cached.element;
+    const element = (
       <g
         key={edge.relationId}
         className={classes}
@@ -1636,6 +1708,8 @@ export function SchemaDiagram({
         )}
       </g>
     );
+    edgeElementCacheRef.current.set(edge.relationId, { deps, element });
+    return element;
   };
 
   const stageClass = panning ? 'der-stage der-stage--panning' : 'der-stage';

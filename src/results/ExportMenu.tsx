@@ -27,6 +27,12 @@ type Props = {
   rows: Array<Record<string, any>>;
   /** Formata as linhas só no momento da exportação (evita cópia eager). */
   getRows: (format: ExportFormat) => Array<Record<string, any>>;
+  /** Sincroniza em blocos (yield ao main thread) com progresso/cancelamento. */
+  getRowsAsync?: (
+    format: ExportFormat,
+    onProgress?: (done: number, total: number) => void,
+    signal?: AbortSignal,
+  ) => Promise<Array<Record<string, any>>>;
   /** Sessão e cursor abertos: exporta todas as linhas no main, sem IPC de rows. */
   sessionId?: string;
   cursorId?: string;
@@ -55,6 +61,7 @@ export function ExportMenu({
   columns,
   rows,
   getRows,
+  getRowsAsync,
   sessionId,
   cursorId,
   incomplete,
@@ -67,7 +74,9 @@ export function ExportMenu({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [progress, setProgress] = useState<{ rows: number; bytes: number } | null>(null);
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const [activeToken, setActiveToken] = useState<string | null>(null);
+  const prepareAbortRef = useRef<AbortController | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
@@ -131,8 +140,11 @@ export function ExportMenu({
       return;
     }
     const api = getOctoBaseApi();
+    const controller = new AbortController();
+    prepareAbortRef.current = controller;
     setBusy(format);
     setProgress({ rows: 0, bytes: 0 });
+    setPreparing(null);
     let unsubscribe: (() => void) | undefined;
     try {
       /* Escolhe o destino ANTES de formatar/clonar; o token opaco evita que o
@@ -156,7 +168,24 @@ export function ExportMenu({
           });
         }
       }
-      const data = cursorExport ? [] : getRows(format);
+      if (controller.signal.aborted) {
+        onEvent({ kind: 'canceled', format });
+        return;
+      }
+      const data = cursorExport
+        ? []
+        : getRowsAsync
+          ? await getRowsAsync(
+              format,
+              (done, total) => setPreparing({ done, total }),
+              controller.signal,
+            )
+          : getRows(format);
+      if (controller.signal.aborted) {
+        onEvent({ kind: 'canceled', format });
+        return;
+      }
+      setPreparing(null);
       const result = await api.exportResults({
         format,
         columns,
@@ -179,9 +208,15 @@ export function ExportMenu({
         cursorConsumed: Boolean(result?.cursorConsumed),
       });
     } catch (error) {
+      if (controller.signal.aborted) {
+        onEvent({ kind: 'canceled', format });
+        return;
+      }
       onEvent({ kind: 'error', format, error });
     } finally {
       unsubscribe?.();
+      if (prepareAbortRef.current === controller) prepareAbortRef.current = null;
+      setPreparing(null);
       setProgress(null);
       setActiveToken(null);
       setBusy(null);
@@ -189,6 +224,7 @@ export function ExportMenu({
   }
 
   async function cancelExport() {
+    prepareAbortRef.current?.abort();
     if (!activeToken) return;
     try {
       await getOctoBaseApi().cancelExport({ token: activeToken });
@@ -254,17 +290,19 @@ export function ExportMenu({
 
       {busy && (
         <span className="export-progress" role="status" aria-live="polite">
-          {progress ? `${progress.rows} linha(s)…` : 'Exportando…'}
-          {activeToken && (
-            <button
-              type="button"
-              className="btn btn--ghost export-cancel"
-              onClick={() => void cancelExport()}
-              title="Cancelar a exportação em andamento"
-            >
-              Cancelar
-            </button>
-          )}
+          {preparing
+            ? `Preparando ${preparing.done} de ${preparing.total} linha(s)…`
+            : progress
+              ? `${progress.rows} linha(s)…`
+              : 'Exportando…'}
+          <button
+            type="button"
+            className="btn btn--ghost export-cancel"
+            onClick={() => void cancelExport()}
+            title="Cancelar a exportação em andamento"
+          >
+            Cancelar
+          </button>
         </span>
       )}
 
