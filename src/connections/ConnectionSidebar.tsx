@@ -1,14 +1,15 @@
 /* Sidebar de Conexões — extraído do App (plano estado-por-aba, Task 3).
    React.memo: os dados vêm como props de identidade estável (patchTab não os
-   muda) e o tabCountById é assinado por seletor com igualdade de CONTEÚDO —
-   no App o useMemo tem deps [tabs] e recriava o objeto a cada patchTab,
-   derrotando o memo. Os handlers do App são majoritariamente `function`
-   declaradas (identidade nova por render): chegam aqui como trampolines
-   estáveis sobre um ref sincronizado a cada render (padrão runRef). */
+   muda) e a lista de abas é assinada por seletor com igualdade de CONTEÚDO —
+   assim as abas verticais só re-renderizam quando algo visível muda. Os
+   handlers do App são majoritariamente `function` declaradas (identidade nova
+   por render): chegam aqui como trampolines estáveis sobre um ref sincronizado
+   a cada render (padrão runRef). */
 import { memo, type CSSProperties } from 'react';
 import { ConnectionTree } from './ConnectionTree';
 import { IconPlug } from '../ui/icons';
-import { activeTabOfState, sameShallowFields, useTabsSelector } from '../state/useTabs';
+import { useTabsSelector } from '../state/useTabs';
+import { sameSessionTabsForBar } from '../sessions/SessionTabBar';
 import { renderProbe } from '../debug/renderMetrics';
 import type { FolderRecord, LayoutPayload, PublicConnection } from './types';
 
@@ -31,6 +32,12 @@ export interface ConnectionActions {
   exportList: () => void;
   /** Recarrega o cadastro do main (retry do estado vazio/erro). */
   reload: () => void;
+  /** Ativa uma aba de sessão pelo id (abas verticais na árvore). */
+  selectTab: (tabId: string) => void;
+  /** Fecha uma aba de sessão pelo id (com as guardas do App). */
+  closeTab: (tabId: string) => void;
+  /** Reordena abas (índice global no array de abas). */
+  reorderTab: (tabId: string, toIndex: number) => void;
 }
 
 type Props = {
@@ -41,8 +48,6 @@ type Props = {
   busyId: string | null;
   /** Primeira carga do store ainda em voo. */
   loading?: boolean;
-  /** Contagem por conexão vinda do App (fonte única, sem seletor O(n) aqui). */
-  tabCountById: Record<string, number>;
   actions: ConnectionActions;
 };
 
@@ -53,18 +58,13 @@ function ConnectionSidebarInner({
   errorById,
   busyId,
   loading = false,
-  tabCountById,
   actions,
 }: Props) {
   renderProbe.bump('ConnectionSidebar');
-  /* Aba ativa por um único seletor com igualdade de campos. */
-  const { activeId, session } = useTabsSelector(s => {
-    const tab = activeTabOfState(s);
-    return {
-      activeId: tab?.connectionId ?? null,
-      session: tab?.session ?? null,
-    };
-  }, sameShallowFields);
+  /* Lista de abas (campos visíveis) e ativa: alimentam as abas verticais
+     dentro da árvore de conexões. */
+  const tabs = useTabsSelector(s => s.tabs, sameSessionTabsForBar);
+  const activeTabId = useTabsSelector(s => s.activeTabId);
 
   return (
     <section className="panel" style={{ '--i': 0 } as CSSProperties}>
@@ -81,13 +81,15 @@ function ConnectionSidebarInner({
         <ConnectionTree
           connections={connections}
           folders={folders}
-          activeId={activeId}
+          tabs={tabs}
+          activeTabId={activeTabId}
           clientBlocked={clientBlocked}
-          tabCountById={tabCountById}
-          session={session}
           errorById={errorById}
           busyId={busyId}
           loading={loading}
+          onSelectTab={actions.selectTab}
+          onCloseTab={actions.closeTab}
+          onReorderTab={actions.reorderTab}
           onRetry={actions.reload}
           onNew={() => actions.newDialog()}
           onNewInFolder={folderId => actions.newDialog(folderId)}

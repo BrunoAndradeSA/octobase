@@ -23,10 +23,11 @@ export function moveTab<T>(list: readonly T[], fromIndex: number, toIndex: numbe
   return next;
 }
 
-/** Índice de inserção pela metade horizontal de cada aba (0..midpoints.length). */
-export function insertionIndex(midpoints: readonly number[], x: number): number {
+/** Índice de inserção pela metade de cada item (0..midpoints.length), no eixo
+    informado (x nas abas horizontais, y na árvore vertical). */
+export function insertionIndex(midpoints: readonly number[], position: number): number {
   for (let i = 0; i < midpoints.length; i += 1) {
-    if (x < midpoints[i]) return i;
+    if (position < midpoints[i]) return i;
   }
   return midpoints.length;
 }
@@ -89,4 +90,41 @@ export function sqlOrdinals(tabs: readonly TabOrderItem[]): Map<string, number> 
       .forEach((entry, index) => ordinals.set(entry.tab.id, index + 1));
   }
   return ordinals;
+}
+
+
+/** Converte um índice de inserção local (filhos de uma conexão no layout em
+    árvore) no `toIndex` global esperado por `moveTab`/`reorderTabs`. Retorna
+    `null` quando nada mudaria. */
+export function localReorderToGlobal<T extends Pick<TabOrderItem, 'id' | 'connectionId'>>(
+  tabs: readonly T[],
+  connectionId: string,
+  id: string,
+  toLocalIndex: number,
+): number | null {
+  const connTabs = tabs.filter(tab => tab.connectionId === connectionId);
+  const fromLocal = connTabs.findIndex(tab => tab.id === id);
+  if (fromLocal < 0) return null;
+  const nextLocal = moveTab(connTabs, fromLocal, toLocalIndex);
+  let same = true;
+  for (let i = 0; i < nextLocal.length; i += 1) {
+    if (nextLocal[i].id !== connTabs[i].id) {
+      same = false;
+      break;
+    }
+  }
+  if (same) return null;
+  const remainingLocal = connTabs.filter(tab => tab.id !== id);
+  const slot = nextLocal.findIndex(tab => tab.id === id);
+  const remainingGlobal = tabs.filter(tab => tab.id !== id);
+  const fromGlobal = tabs.findIndex(tab => tab.id === id);
+  let slotGlobal: number;
+  if (slot < remainingLocal.length) {
+    const beforeId = remainingLocal[slot].id;
+    slotGlobal = remainingGlobal.findIndex(tab => tab.id === beforeId);
+  } else {
+    const lastId = remainingLocal[remainingLocal.length - 1].id;
+    slotGlobal = remainingGlobal.findIndex(tab => tab.id === lastId) + 1;
+  }
+  return slotGlobal < fromGlobal ? slotGlobal : slotGlobal + 1;
 }

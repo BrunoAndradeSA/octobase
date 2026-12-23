@@ -202,11 +202,14 @@ filtra, a lista fica plana (sem pastas) e o arrasto é desabilitado; `Esc` limpa
 mostra "nada encontrado para …".
 
 **Abas de execução (multi-sessão):** cada aba é uma sessão Oracle independente, ligada a uma
-conexão salva. A mesma conexão pode abrir N abas; elas são identificadas pelo nome da conexão,
-pela cor de acento e, quando há mais de uma, por `#1`, `#2`… na ordem de abertura. Cada aba tem
-SQL, resultados, Explorer, fonte, detalhe de tabela, status, erro e transação próprios — trocar de
-aba não mistura nada. Fechar a última aba preserva o SQL no buffer offline; a próxima aba nasce
-com esse conteúdo. O Explorer e a status bar refletem sempre a aba ativa.
+conexão salva. A mesma conexão pode abrir N abas; na árvore, cada conexão com sessões abertas
+vira um nó-pai colapsável e lista as abas como filhos verticais abaixo do nó, identificadas
+pela cor de acento, nome do arquivo/objeto (ou `SQL Window`/`Modelo`/`Command`), ordinal `#N`
+(quando há mais de uma SQL Window, na ordem de abertura), `user@DB`/tipo, `*` de alterado,
+badge de debug, `TX` e `×`. Cada aba tem SQL, resultados, Explorer, fonte, detalhe de tabela,
+status, erro e transação próprios — trocar de aba não mistura nada. Fechar a última aba
+preserva o SQL no buffer offline; a próxima aba nasce com esse conteúdo. O Explorer e a
+status bar refletem sempre a aba ativa.
 
 **Program Window (fonte editável):** o botão **Editar** da aba Fonte — e das abas Cabeçalho/Corpo
 de um package — abre o objeto em uma **nova aba de sessão** na cor da conexão. O editor compila o
@@ -244,16 +247,19 @@ where module = 'OctoBase';
 
 Ver `docs/GUIDELINES.md`.
 
-**Barra de abas:** só ocupa uma linha quando há **2 ou mais abas**. Com 0 ou 1 aba, o workspace
-mantém o **layout original** (SQL Window em cima, resultados/fonte embaixo): não há barra vazia
-nem a dica "Nenhuma aba de execução". A identificação da conexão da aba única continua no
-cabeçalho da SQL Window (`sessionlabel`) e no chip da status bar.
+**Abas verticais na árvore:** não existe barra horizontal de abas no workspace; abrir qualquer
+aba acrescenta um filho na conexão salva correspondente (reexpandindo-a se estiver colapsada),
+sem criar linha no grid nem deslocar editor, resultados, Conexões ou Explorer. Com 0 abas não
+há nó vazio. O chevron de cada conexão colapsa/expande os filhos sem encerrar sessões (estado
+só de UI, não persiste); o cabeçalho da SQL Window (`sessionlabel`) e o chip da status bar
+continuam identificando a sessão ativa.
 
-**Reordenação:** arrastar uma aba pela metade horizontal reposiciona a barra (HTML5 DnD, linha
-de inserção de 2px, autoscroll nas bordas, `Esc` cancela; soltar fora não muda nada). A ordem é
-apenas visual e não persiste entre reinícios. O `#N` continua preso à ordem de abertura
-(`openSeq` da conexão), então reordenar não renumera; fechar uma aba compacta a numeração das
-restantes, como antes. Abas de resultado por statement não participam.
+**Reordenação:** arrastar uma aba dentro do grupo da mesma conexão reposiciona os filhos
+(HTML5 DnD, linha de inserção horizontal de 2px, autoscroll no painel; soltar fora ou em outra
+conexão não muda nada). A ordem é apenas visual e não persiste entre reinícios. O `#N`
+continua preso à ordem de abertura (`openSeq` da conexão), então reordenar não renumera; fechar
+uma aba compacta a numeração das restantes, como antes. Abas de resultado por statement não
+participam.
 
 ## 5. Diálogo de conexão (modal)
 
@@ -312,7 +318,7 @@ Paleta (chaves → papel): `amethyst` (padrão, = accent), `blue`, `cyan`, `esme
   **Falso-positivo é aceitável** (pede confirmação a mais); falso-negativo não.
 - O renderer recebe o flag junto com `oracle:execute`/`oracle:executeScript`
   (`pendingTx`) e acende o par Commit/Rollback do topbar **da aba ativa** (DESIGN.md §§4 e 6).
-  A barra de abas mostra `TX` nas abas com transação pendente, mesmo quando não estão ativas.
+  As abas verticais na árvore mostram `TX` nas abas com transação pendente, mesmo quando não estão ativas.
 - `oracle:disconnect` (fechar aba) retorna `pending-tx` sem `force`; o modal diz que o fechamento
   fará **rollback daquela sessão** e que as outras abas não são afetadas. `connections:closeSessions`
   (ação "Desconectar") aplica a mesma guarda a **todas** as sessões da conexão: se qualquer uma
@@ -370,7 +376,7 @@ Paleta (chaves → papel): `amethyst` (padrão, = accent), `blue`, `cyan`, `esme
 
 **Fase 3 — resiliência:** guarda de transação pendente; falha com `!`; avisos de keyring por conexão; polimentos (tooltips, micro-interações, `reduced-motion`). *(A reconexão automática no startup, prevista nesta fase, foi removida em 2026-10-21 — §8.)*
 
-**Fase 4 — multi-sessão (✅ concluída em 2026-10-20):** registry `Map<sessionId, OracleSession>` no main; toda chamada Oracle carrega `sessionId`; `connections:open` sempre cria sessão nova; `connections:closeSessions` fecha todas as sessões de uma conexão; barra de abas de execução com nome, cor, `#N` e indicador `TX`; estado de SQL/resultados/Explorer/fonte/tabela/transação por aba; duplo-clique e menu "Nova aba de execução"; fechamento de aba e desconexão com guarda de transação por sessão. As abas ficam na janela principal.
+**Fase 4 — multi-sessão (✅ concluída em 2026-10-20):** registry `Map<sessionId, OracleSession>` no main; toda chamada Oracle carrega `sessionId`; `connections:open` sempre cria sessão nova; `connections:closeSessions` fecha todas as sessões de uma conexão; abas de sessão verticais na árvore com nome, cor, `#N` e indicador `TX`; estado de SQL/resultados/Explorer/fonte/tabela/transação por aba; duplo-clique e menu "Nova aba de execução"; fechamento de aba e desconexão com guarda de transação por sessão. As abas ficam na janela principal.
 
 **Fase 5 — destino da conexão (✅ concluída em 2026-10-21; ajustada ao thick em 2026-11-15):** schema v2 com `connectionType`, `host`, `port`, `serviceName`, `tnsAlias`, `tnsAdmin` e `connectString` derivado; migração automática de arquivos v1 (EZCONNECT → Service Name; demais → TNS); tipo **Service Name** gera EZCONNECT a partir dos campos separados; tipo **TNS** resolve o alias via `tnsnames.ora` e o converte para **descriptor** antes do driver (pasta da conexão → `TNS_ADMIN`; sem `configDir` no `getConnection`); canais `connections:tnsAliases` e `connections:pickTnsAdmin`; datalist de aliases, pasta TNS com "Selecionar…/Atualizar" e prévia do connect string no diálogo; validações por tipo; export v2 e import v1/v2.
 
@@ -391,7 +397,7 @@ Paleta (chaves → papel): `amethyst` (padrão, = accent), `blue`, `cyan`, `esme
 - Filtrar o Explorer por nome e tipo (vazio, `%`/`_`, especiais, Unicode e entradas longas); o
   X do tipo volta para `%` na hora e o owner é fixo no usuário da conexão
   não derruba a UI; um erro inesperado de render mostra um cartão recuperável em vez de tela preta;
-- Commit/Rollback agem só na aba ativa; a barra de abas marca `TX` nas demais;
+- Commit/Rollback agem só na aba ativa; as abas verticais na árvore marcam `TX` nas demais;
 - Fechar aba com transação pendente pede confirmação e faz rollback só daquela sessão;
 - Fonte de procedure/function/trigger/type/package abre em Program Window na cor da conexão;
   compilar sem editar mostra sucesso, e um erro de sintaxe mostra a mensagem, o marcador, a
@@ -428,13 +434,13 @@ Paleta (chaves → papel): `amethyst` (padrão, = accent), `blue`, `cyan`, `esme
 | `scripts/setup-debug-test.sql` | Fixtures `qc_debug_test`/`qc_debug_ext`, grants, compilação debug e objetos `dbg_smoke_*`; idempotente (2× comprovado em 2026-11-09) |
 | `scripts/debug-smoke.mjs` / `debug-ui-smoke.mjs` | Smokes opt-in: motor DBMS_DEBUG (18 checks) e janela Electron via CDP/preload/IPC + fluxo de clique real (4 checks); relatórios JSON no PRD-007 |
 | `electron/preload.ts` | Expansão do `window.api` (sem expor segredos); toda chamada Oracle recebe `sessionId`; canais de TNS |
-| `src/connections/ConnectionTree.tsx` *(novo)* | Árvore, pastas, drag & drop, menus, filtro, contador de abas por conexão |
+| `src/connections/ConnectionTree.tsx` *(novo)* | Árvore, pastas, abas verticais de sessão colapsáveis, drag & drop, menus, filtro |
 | `src/connections/ConnectionDialog.tsx` *(novo)* | Modal de criar/editar + Testar + select de Pasta + "Salvar e abrir nova aba"; tipo Service Name/TNS, campos do destino e datalist de aliases |
 | `src/connections/FolderDialog.tsx` *(novo)* | Modal de criar/renomear pasta |
 | `src/connections/PasswordPrompt.tsx` *(novo)* | Mini-modal de senha |
 | `src/connections/colors.ts` *(novo)* | Mapa chave de cor ↔ token CSS |
 | `src/connections/types.ts` *(novo)* | Tipos compartilhados com o preload (`OpenResult.sessionId`, `ConnectionType`, `SaveDraft` estruturado, `TnsAliasesResult`, prévia do EZCONNECT) |
-| `src/App.tsx` | Integração: `SessionTab[]` + `SessionTabBar`, estado por aba, Explorer/editor/resultados da aba ativa, guardas de transação, startup; `ProgramWindow`/`ProgramEditor` (Monaco editável, markers de `ALL_ERRORS`, lista navegável) e `SourceView` com erros/markers na Fonte e em Cabeçalho/Corpo; `prepareDebug` compila dependências com debug info antes do alvo |
+| `src/App.tsx` | Integração: `SessionTab[]` + estado por aba, Explorer/editor/resultados da aba ativa, guardas de transação, startup; `ProgramWindow`/`ProgramEditor` (Monaco editável, markers de `ALL_ERRORS`, lista navegável) e `SourceView` com erros/markers na Fonte e em Cabeçalho/Corpo; `prepareDebug` compila dependências com debug info antes do alvo |
 | `src/styles/tokens.css` + `src/styles/app.css` | Tokens `--conn-*` e componentes (nó, pasta, swatch, inserção de drag) |
 | `DESIGN.md` | Nova seção "Cores de conexão" (hex calibrados, Fase 1) |
 

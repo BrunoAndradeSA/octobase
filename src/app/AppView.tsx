@@ -44,7 +44,6 @@ import {
   DebugMount,
   DiagramMounts,
   ProgramMount,
-  SessionTabMount,
 } from './AppMounts';
 import { isDropEnabledType, objectDdlLabel } from './objectMeta';
 import { api } from './helpers';
@@ -147,7 +146,6 @@ export type AppViewModel = {
     setObjType: (value: string) => void;
     explorerActions: ExplorerActions;
     lastUsedConnection: PublicConnection | null;
-    showTabBar: boolean;
     debugPanelOpen: boolean;
     programActive: boolean;
     diagramActive: boolean;
@@ -157,7 +155,6 @@ export type AppViewModel = {
     selectDiagramTable: (tabId: string, table: string | null, focus: boolean) => void;
     openConnection: (id: string, password?: string, opts?: OpenConnectionOptions) => Promise<void>;
     openCommandWindow: () => void;
-    reorderTabs: (id: string, toIndex: number) => void;
     closeTab: (sessionId: string, force?: boolean) => Promise<void>;
     closeTabWithSqlSave: (sessionId: string) => Promise<void>;
     closeTabWithCommit: (sessionId: string) => Promise<void>;
@@ -350,7 +347,6 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     setObjType,
     explorerActions,
     lastUsedConnection,
-    showTabBar,
     debugPanelOpen,
     programActive,
     diagramActive,
@@ -360,7 +356,6 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     selectDiagramTable,
     openConnection,
     openCommandWindow,
-    reorderTabs,
     closeTab,
     closeTabWithSqlSave,
     closeTabWithCommit,
@@ -574,11 +569,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
       )}
 
       <div className="shell">
-        <aside
-          className={`sidebar${showTabBar ? ' sidebar--tabbed' : ''}${
-            debugPanelOpen ? ' sidebar--debug' : ''
-          }`}
-        >
+        <aside className={`sidebar${debugPanelOpen ? ' sidebar--debug' : ''}`}>
           <ConnectionSidebar
             connections={store.connections}
             folders={store.folders}
@@ -586,7 +577,6 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             errorById={connError}
             busyId={busyConn}
             loading={!storeReady}
-            tabCountById={tabCountById}
             actions={connectionActions}
           />
 
@@ -615,20 +605,13 @@ export function AppView({ vm }: { vm: AppViewModel }) {
         </aside>
 
         <main
-          className={`workspace${showTabBar ? ' workspace--multi' : ''}${
+          className={`workspace${
             programActive ? ' workspace--program' : ''
           }${diagramActive ? ' workspace--diagram' : ''}${
             commandActive ? ' workspace--command' : ''
           }`}
           style={{ '--session-color': sessionColor } as React.CSSProperties}
         >
-          <SessionTabMount
-            clientBlocked={clientBlocked}
-            closeTab={closeTab}
-            openConnection={openConnection}
-            openCommandWindow={openCommandWindow}
-            reorderTabs={reorderTabs}
-          />
           {commandActive && (
             <CommandWindowMount
               onInput={setCommandInput}

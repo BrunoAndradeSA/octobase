@@ -515,28 +515,12 @@ html[data-window-hidden] .aurora__blob {
   min-height: 0;
 }
 
-/* Com 2+ abas o workspace ganha a linha da barra de sessões; a sidebar reserva
-   a mesma linha para Conexões continuar na altura da SQL Window e o Explorer
-   na altura de Resultados. O espaço vazio acompanha o trilho da barra. */
-.sidebar--tabbed {
-  grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
-}
-
-.sidebar--tabbed::before {
-  content: '';
-  min-height: var(--h-sessionbar);
-}
-
 /* Em modo debug a sidebar vira um console de escopo: Conexões dá lugar ao
    Debug Inspector e o painel ocupa a coluna inteira. O vínculo da sessão continua
    visível no cabeçalho da Program Window, na cápsula da status bar e na cor da
    aba — esconder a lista de conexões não remove contexto. */
 .sidebar--debug {
   grid-template-rows: minmax(0, 1fr);
-}
-
-.sidebar--debug.sidebar--tabbed {
-  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .sidebar--debug > .panel:first-child {
@@ -2737,10 +2721,6 @@ select.input {
     flex: none;
   }
 
-  .sidebar--tabbed::before {
-    display: none;
-  }
-
   .sidebar .panel__body {
     max-height: 300px;
   }
@@ -3017,7 +2997,7 @@ select.input {
 }
 
 .folder.is-dragging,
-.conn.is-dragging {
+.conn-node.is-dragging {
   opacity: 0.45;
 }
 
@@ -3151,8 +3131,8 @@ select.input {
   border-radius: 9px;
 }
 
-.conn--drop-before::before,
-.conn--drop-after::after,
+.conn-node--drop-before::before,
+.conn-node--drop-after::after,
 .folder__head--drop-before::before,
 .folder__head--drop-after::after {
   content: '';
@@ -3165,12 +3145,12 @@ select.input {
   z-index: 3;
 }
 
-.conn--drop-before::before,
+.conn-node--drop-before::before,
 .folder__head--drop-before::before {
   top: -2px;
 }
 
-.conn--drop-after::after,
+.conn-node--drop-after::after,
 .folder__head--drop-after::after {
   bottom: -2px;
 }
@@ -3770,210 +3750,305 @@ select.input {
   color: var(--text-muted);
 }
 
-/* ================= Abas de execução / multi-sessão ====================== */
-/* Cada aba é uma janela SQL com sessão própria. O filete e o
-   dot usam a cor da conexão; a aba ativa ganha o mesmo tint da árvore. */
-/* A barra de sessões só ocupa linha quando há 2+ abas; com 0/1 o workspace
-   mantém o layout original (editor + resultados), sem a dica de "nenhuma aba". */
-.workspace--multi {
-  grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
-}
-
-.sessionbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--h-sessionbar);
-  min-width: 0;
-}
-
-.sessionbar__tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding-bottom: 2px;
-}
-
-.sessiontab {
+/* =========== Abas de sessão verticais (árvore de conexões) ============== */
+/* Cada sessão aberta é um filho colapsável do nó da conexão salva: a cor da
+   conexão marca dot/filete e a linha ativa ganha o mesmo tint da árvore. */
+.conn-node {
   position: relative;
   display: flex;
-  align-items: stretch;
-  flex: none;
+  flex-direction: column;
   min-width: 0;
-  max-width: 310px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 10px;
-  background: var(--surface-glass);
-  overflow: hidden;
+}
+
+.conn-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.conn-row > .conn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.conn__chev {
+  width: 16px;
+  height: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-soft), background-color var(--t-fast) var(--ease-soft);
+}
+
+button.conn__chev:hover,
+button.conn__chev:focus-visible {
+  outline: none;
+  color: var(--text-secondary);
+  background: var(--accent-soft);
+}
+
+button.conn__chev:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.conn__chev svg {
+  transition: transform var(--t-fast) var(--ease-soft);
+}
+
+.conn__chev.is-open svg {
+  transform: rotate(90deg);
+}
+
+.conn__chev--empty {
+  pointer-events: none;
+}
+
+.conn-sessions {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin: 1px 0 4px 17px;
+  padding: 2px 0 1px 9px;
+}
+
+.conn-sessions::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--border-hairline);
+}
+
+.session-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
   transition:
     border-color var(--t-fast) var(--ease-soft),
     background-color var(--t-fast) var(--ease-soft);
 }
 
-.sessiontab:hover {
-  border-color: var(--border-soft);
+.session-node:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
 }
 
-.sessiontab.is-active {
-  border-color: color-mix(in srgb, var(--conn-color, var(--accent)) 48%, transparent);
-  background: color-mix(in srgb, var(--conn-color, var(--accent)) 14%, var(--surface-glass));
-  box-shadow: inset 0 -2px 0 var(--conn-color, var(--accent));
+.session-node.is-active {
+  border-color: color-mix(in srgb, var(--conn-color, var(--accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--conn-color, var(--accent)) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--conn-color, var(--accent));
 }
 
-.sessiontab.is-dragging {
+.session-node.is-dragging {
   opacity: 0.55;
 }
 
-.sessiontab.has-drop-before::before,
-.sessiontab.has-drop-after::after {
+.session-node.has-drop-before::before,
+.session-node.has-drop-after::after {
   content: '';
   position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  border-radius: 2px;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
   background: var(--accent-strong);
   pointer-events: none;
+  z-index: 2;
 }
 
-.sessiontab.has-drop-before::before {
-  left: 0;
+.session-node.has-drop-before::before {
+  top: -1px;
 }
 
-.sessiontab.has-drop-after::after {
-  right: 0;
+.session-node.has-drop-after::after {
+  bottom: -1px;
 }
 
-.sessiontab.is-tx:not(.is-active) {
+.session-node.is-tx:not(.is-active) {
   border-color: color-mix(in srgb, var(--warn) 42%, transparent);
 }
 
-.sessiontab__main {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  height: 34px;
-  padding: 0 4px 0 11px;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: grab;
-  font: inherit;
+.session-node.is-dirty:not(.is-active) {
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
 }
 
-.sessiontab__main:focus-visible {
+.session-node.is-debug:not(.is-active) {
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+.session-node.is-server-killed {
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-glass));
+}
+
+.session-node__main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 2px 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.session-node__main:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.sessiontab__dot {
-  width: 8px;
-  height: 8px;
+.session-node__dot {
+  width: 6px;
+  height: 6px;
   flex: none;
   border-radius: 99px;
   background: var(--conn-color, var(--accent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--conn-color, var(--accent)) 18%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--conn-color, var(--accent)) 18%, transparent);
 }
 
-.sessiontab__name {
+.session-node__name {
   min-width: 0;
-  max-width: 160px;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
-.sessiontab.is-active .sessiontab__name {
+.session-node.is-active .session-node__name {
   color: var(--text-primary);
 }
 
-.sessiontab__crown {
+.session-node__crown {
   display: inline-flex;
   flex: none;
   color: var(--warn);
   opacity: 0.9;
 }
 
-.sessiontab__ord {
+.session-node__ord {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.session-node__meta {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 112px;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 3px;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-muted);
 }
 
-.sessiontab__meta {
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.sessiontab__tx {
+.session-node__tx {
+  flex: none;
   padding: 1px 5px;
   border-radius: 5px;
   background: var(--warn-soft);
   color: var(--warn);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.sessiontab__close {
-  width: 26px;
+.session-node__dirty {
   flex: none;
-  border: 0;
-  border-left: 1px solid var(--border-hairline);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 17px;
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-size: 13px;
   line-height: 1;
-  cursor: pointer;
+  margin-left: -2px;
 }
 
-.sessiontab__close:hover {
+.session-node__debug {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--warn);
+  margin-left: -2px;
+}
+
+.session-node__killed {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.session-node__close {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.5;
+  transition:
+    opacity var(--t-fast) var(--ease-soft),
+    color var(--t-fast) var(--ease-soft),
+    background-color var(--t-fast) var(--ease-soft);
+}
+
+.session-node:hover .session-node__close,
+.session-node.is-active .session-node__close,
+.session-node__close:focus-visible {
+  opacity: 1;
+}
+
+.session-node__close:hover {
   background: var(--danger-soft);
   color: var(--danger);
 }
 
-.sessionbar__add {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border: 1px dashed var(--border-soft);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 19px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.sessionbar__add:hover {
-  border-color: var(--accent-line);
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-}
-
-.sessionbar__add:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.sessionbar__add:disabled:hover {
-  border-color: var(--border-soft);
-  color: var(--text-muted);
-  background: transparent;
+.session-node__close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .sessionlabel {
@@ -4011,16 +4086,7 @@ select.input {
 }
 
 @media (max-width: 760px) {
-  .workspace--multi {
-    min-height: 0;
-    grid-template-rows: auto minmax(260px, 46dvh) minmax(min-content, auto);
-  }
-
-  .sessionbar {
-    overflow-x: auto;
-  }
-
-  .sessiontab__meta {
+  .session-node__meta {
     display: none;
   }
 }
@@ -4030,10 +4096,6 @@ select.input {
    uma sessão própria; o painel usa a cor da conexão como as SQL Windows. */
 .workspace--program {
   grid-template-rows: minmax(0, 1fr);
-}
-
-.workspace--program.workspace--multi {
-  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .panel__head-side {
@@ -4299,20 +4361,6 @@ select.input {
   overflow-wrap: anywhere;
 }
 
-/* Estado "alterado, não compilado" na aba. */
-.sessiontab.is-dirty:not(.is-active) {
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-}
-
-.sessiontab__dirty {
-  flex: none;
-  color: var(--warn);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  line-height: 1;
-  margin-left: -2px;
-}
-
 /* Linha apontada por ALL_ERRORS; o marker do Monaco continua no gutter. */
 .program-error-line {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
@@ -4480,18 +4528,6 @@ select.input {
 }
 
 /* Badge do modo debug (IconBug) na aba e chip da status bar (Decisão 11). */
-.sessiontab.is-debug:not(.is-active) {
-  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
-}
-
-.sessiontab__debug {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  color: var(--warn);
-  margin-left: -2px;
-}
-
 .chip--debug {
   color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);
@@ -7384,23 +7420,7 @@ select.input {
   color: var(--danger) !important;
 }
 
-/* Aba cuja sessão foi morta pelo servidor. */
-.sessiontab.is-server-killed {
-  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
-  background: color-mix(in srgb, var(--danger) 6%, var(--surface-glass));
-}
-
-.sessiontab__killed {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-  color: var(--danger);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
+/* Aba cuja sessão foi morta pelo servidor: estado no .session-node. */
 
 .session-killed {
   display: flex;
@@ -7987,10 +8007,6 @@ select.input {
   grid-template-rows: minmax(0, 1fr);
 }
 
-.workspace--command.workspace--multi {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
 .command {
   position: relative;
   display: flex;
@@ -8140,13 +8156,4 @@ select.input {
   width: 30px;
   padding: 0;
   flex: none;
-}
-
-.sessionbar__command {
-  font-size: 0;
-}
-
-.sessionbar__command svg {
-  width: 15px;
-  height: 15px;
 }

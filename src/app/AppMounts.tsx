@@ -13,7 +13,6 @@ import type { CompletionColumnsLoader } from '../editor/columnCompletion';
 import type { CompletionObject } from '../editor/objectCompletion';
 import type { CompletionPackageMembersLoader } from '../editor/packageCompletion';
 import { ProgramWindow } from '../editor/ProgramWindow';
-import { SessionTabBar, sameSessionTabsForBar } from '../sessions/SessionTabBar';
 import { tabStore } from '../state/appStore';
 import { useActiveTabField, useTabsSelector } from '../state/useTabs';
 
@@ -25,43 +24,6 @@ const DiagramWindow = React.lazy(() =>
 const DebugInspector = React.lazy(() =>
   import('../debug/DebugInspector').then(m => ({ default: m.DebugInspector })),
 );
-
-export function SessionTabMount({
-  clientBlocked,
-  closeTab,
-  openConnection,
-  openCommandWindow,
-  reorderTabs,
-}: {
-  clientBlocked: boolean;
-  closeTab: (id: string) => void | Promise<void>;
-  openConnection: (id: string) => void | Promise<void>;
-  openCommandWindow: () => void;
-  reorderTabs: (id: string, toIndex: number) => void;
-}) {
-  const tabs = useTabsSelector(s => s.tabs, sameSessionTabsForBar);
-  const activeTabId = useTabsSelector(s => s.activeTabId);
-  const connectionId = useActiveTabField(t => t?.connectionId ?? null);
-  const programActive = useActiveTabField(t => Boolean(t?.program));
-  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
-  const commandActive = useActiveTabField(t => Boolean(t?.command));
-  const showTabBar = tabs.length > 1 || programActive || diagramActive || commandActive;
-  if (!showTabBar) return null;
-  return (
-    <SessionTabBar
-      tabs={tabs}
-      activeId={activeTabId}
-      canAdd={Boolean(connectionId) && !clientBlocked}
-      onPick={id => tabStore.setActiveTabId(id)}
-      onClose={id => void closeTab(id)}
-      onNew={() => {
-        if (connectionId) void openConnection(connectionId);
-      }}
-      onNewCommand={openCommandWindow}
-      onReorder={reorderTabs}
-    />
-  );
-}
 
 /* Montagem da Command Window ativa. O transcript vive no SessionTab, então
    trocar de aba não perde saída/histórico; o input também é estado da aba. */

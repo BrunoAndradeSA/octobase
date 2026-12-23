@@ -236,6 +236,3 @@ export function SidebarPanels({
     />
   );
 }
-
-/* Barra de abas de execução — assinante da lista de abas (Task 7). O
-   SessionTabBar tem comparador próprio e ignora handlers instáveis. */

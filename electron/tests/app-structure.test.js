@@ -57,7 +57,7 @@ const modules = {
   'src/editor/ProgramWindow.tsx': ['export function ProgramWindow'],
   'src/results/ObjectDetailView.tsx': ['export function ObjectDetailView'],
   'src/app/AppChrome.tsx': ['export function TopbarActions'],
-  'src/app/AppMounts.tsx': ['export function SessionTabMount'],
+  'src/app/AppMounts.tsx': ['export function ProgramMount', 'export function CommandWindowMount'],
   'src/app/useStatusFeed.ts': ['export function useStatusFeed'],
   'src/editor/useCompletion.ts': ['export function useCompletion'],
   'src/editor/useSqlDocuments.ts': ['export function useSqlDocuments'],

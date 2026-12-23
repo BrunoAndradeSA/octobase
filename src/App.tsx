@@ -18,7 +18,6 @@ import {
 import { isSqlDocumentDirty } from './editor/sqlDocument';
 import { tabStore } from './state/appStore';
 import {
-  sameShallowFields,
   useActiveTabField,
   useStableShallowObject,
   useTabsSelector,
@@ -216,10 +215,7 @@ export default function App() {
      conexão salva. Várias abas podem apontar para a mesma conexão. A fonte é o
      TabStore (src/state/) — publicação síncrona no mesmo tick, como o
      tabsRef.current dava antes do store. */
-  const { activeTabId, tabCount } = useTabsSelector(
-    s => ({ activeTabId: s.activeTabId, tabCount: s.tabs.length }),
-    sameShallowFields,
-  );
+  const activeTabId = useTabsSelector(s => s.activeTabId);
   const setTabs = tabStore.setTabs;
   const setActiveTabId = tabStore.setActiveTabId;
   /* "Expandir tudo" carrega os grupos em sequência: desabilita o toggle. */
@@ -1321,10 +1317,6 @@ export default function App() {
      coleção a cada render do App (inclusive digitação no editor). */
   /* Linha fantasma (OCTOBASE_DEBUG_LINE_MAP=1): o breakpoint existe, mas a linha não
      tem instrução; o decorator é tracejado (PRD-006/D). */
-  /* Uma única SQL Window mantém o layout original sem barra; um Program Window
-     ou uma aba DER sozinhos precisam da barra para poder ser fechados. */
-  const showTabBar = tabCount > 1 || programActive || diagramActive || commandActive;
-
   /* Ao voltar de uma Program Window/DER/Command Window, a SQL Window estava
      display:none. Um timer garante o relayout/redraw mesmo com a janela
      Electron sem frames. */
@@ -1413,6 +1405,8 @@ export default function App() {
     importConnections,
     exportConnections,
     reloadConnections,
+    closeTab,
+    reorderTabs,
   });
   useEffect(() => {
     connectionHandlersRef.current = {
@@ -1427,6 +1421,8 @@ export default function App() {
       importConnections,
       exportConnections,
       reloadConnections,
+      closeTab,
+      reorderTabs,
     };
   });
   const connectionActions = useMemo<ConnectionActions>(
@@ -1446,6 +1442,9 @@ export default function App() {
       importList: () => void connectionHandlersRef.current.importConnections(),
       exportList: () => void connectionHandlersRef.current.exportConnections(),
       reload: () => void connectionHandlersRef.current.reloadConnections(),
+      selectTab: tabId => tabStore.setActiveTabId(tabId),
+      closeTab: tabId => void connectionHandlersRef.current.closeTab(tabId),
+      reorderTab: (tabId, toIndex) => connectionHandlersRef.current.reorderTabs(tabId, toIndex),
     }),
     [openConnection, disconnectConnection, setConfirm],
   );
@@ -1580,7 +1579,6 @@ export default function App() {
       setObjType,
       explorerActions,
       lastUsedConnection,
-      showTabBar,
       debugPanelOpen,
       programActive,
       diagramActive,
@@ -1590,7 +1588,6 @@ export default function App() {
       selectDiagramTable,
       openConnection,
       openCommandWindow,
-      reorderTabs,
       closeTab,
       closeTabWithSqlSave,
       closeTabWithCommit,

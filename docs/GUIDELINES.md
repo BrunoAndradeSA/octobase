@@ -648,3 +648,25 @@ motivo aqui.
     de 400 linhas e avisa seleções acima de 20.000 células antes de copiar.
   `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
   `npm run build` verdes.
+
+- **2026-12-23 — Abas de sessão verticais na árvore de Conexões:** a tentativa
+  de abas inline na topbar (`605aad4`) foi revertida (`132ad8f`) porque os
+  chips empurraram os botões da direita e forçaram empilhamento. Em vez de
+  disputar largura na topbar, as abas de execução viraram filhos verticais
+  colapsáveis de cada conexão salva na árvore de Conexões: a linha da conexão
+  ganha chevron (12px, estado só de UI, reexpandido ao abrir nova aba/ativar a
+  conexão), filete vertical de 1px e linhas `.session-node` com dot na cor da
+  conexão, nome do arquivo/objeto ou `SQL Window`/`Modelo`/`Command`, `#N`,
+  `user@DB`/tipo, `*` de alterado, badge de debug, `TX`, `encerrada` e `×`.
+  A aba ativa usa tint/filete na cor da conexão; o corpo da sidebar rola
+  internamente. Reordenação continua por arrasto vertical dentro da mesma
+  conexão (`localReorderToGlobal` converte o índice local para o global de
+  `moveTab`/`reorderTabs`). Foram removidos `SessionTabMount`, `showTabBar`,
+  `sidebar--tabbed`, `workspace--multi`, `--h-sessionbar` e a CSS da barra
+  horizontal; `src/sessions/SessionTabBar.tsx` passou a renderizar as linhas
+  verticais. `ConnectionSidebar` assina `tabs`/`activeTabId` (comparador de
+  conteúdo) e os handlers `selectTab`/`closeTab`/`reorderTab` entram pelas
+  `ConnectionActions` estáveis do App. DESIGN.md §4/§5, CONNECTIONS.md §4/§7/§11
+  e `src/styles/app.css` atualizados; `test:tab-order` cobre a conversão de
+  índice. Cobertura: `npm test` (106 scripts), `npm run lint`,
+  `npm run typecheck`, `npm run build:electron`/`build` verdes.

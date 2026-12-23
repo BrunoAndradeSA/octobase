@@ -5,6 +5,7 @@ const assert = require('assert');
 const {
   insertionIndex,
   lastSqlTabForConnection,
+  localReorderToGlobal,
   moveTab,
   nextOpenSeq,
   sqlOrdinals,
@@ -113,3 +114,32 @@ assert.strictEqual(lastSqlTabForConnection([command('c', 'A')], 'A'), null);
 assert.strictEqual(nextOpenSeq([command('c', 'A')], 'A'), 1);
 
 console.log('tab-order: ok');
+
+// localReorderToGlobal: a árvore agrupa por conexão; mover dentro do grupo
+// precisa devolver o índice global certo mesmo com abas de outras conexões
+// intercaladas no array.
+const mixed = [
+  { id: 'a1', connectionId: 'A' },
+  { id: 'b1', connectionId: 'B' },
+  { id: 'a2', connectionId: 'A' },
+  { id: 'b2', connectionId: 'B' },
+  { id: 'a3', connectionId: 'A' },
+];
+const movedMixed = (id, toLocal) => {
+  const toGlobal = localReorderToGlobal(mixed, 'A', id, toLocal);
+  return toGlobal === null ? null : moveTab(mixed, mixed.findIndex(t => t.id === id), toGlobal).filter(t => t.connectionId === 'A').map(t => t.id);
+};
+assert.deepStrictEqual(movedMixed('a3', 0), ['a3', 'a1', 'a2']);
+assert.deepStrictEqual(movedMixed('a1', 3), ['a2', 'a3', 'a1']);
+assert.deepStrictEqual(movedMixed('a2', 3), ['a1', 'a3', 'a2']);
+assert.deepStrictEqual(movedMixed('a2', 1), null);
+assert.deepStrictEqual(movedMixed('a2', 2), null);
+assert.strictEqual(localReorderToGlobal(mixed, 'A', 'missing', 0), null);
+const onlyB = [
+  { id: 'b1', connectionId: 'B' },
+  { id: 'b2', connectionId: 'B' },
+  { id: 'b3', connectionId: 'B' },
+];
+const toGlobalB = localReorderToGlobal(onlyB, 'B', 'b1', 3);
+assert.deepStrictEqual(moveTab(onlyB, 0, toGlobalB).map(t => t.id), ['b2', 'b3', 'b1']);
+console.log('tab-order reorder: ok');

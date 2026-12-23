@@ -223,10 +223,13 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   a contagem (`N/M`) e um refresh icon-only com título “Reconsultar objetos (Enter)”.
 - **Tabs (Resultados / Fonte):** segmented control de vidro com raio 10px; ativa = fundo
   `accent-soft` + texto primário. Contadores em mono ametista.
-- **Abas de execução/sessão:** barra acima da SQL Window com dot da cor da conexão, nome,
-  ordinal `#N` (só quando a conexão tem mais de uma aba), `user@DB` e badge `TX`. Aparece
-  apenas com **2+ abas**; com 0 ou 1 o workspace mantém o layout original editor + resultados,
-  sem barra vazia. A aba ativa usa tint/filete da cor da conexão; `TX` usa `--warn`.
+- **Abas de execução/sessão:** filhos verticais colapsáveis na árvore do painel **Conexões**,
+  logo abaixo do nó da conexão salva (chevron de 12px, filete vertical de 1px, linhas de 26px).
+  Cada linha traz dot da cor da conexão, nome (arquivo ou `SQL Window`; Program Window pelo
+  objeto; `Modelo`; `Command`), ordinal `#N` (só quando a conexão tem mais de uma SQL Window),
+  `user@DB`/tipo, `*` de alterado, badge de debug, `TX` e ação de fechar. Aparecem com 1+ aba,
+  sem barra horizontal no workspace e sem criar linha extra no grid; a aba ativa ganha
+  tint/filete da cor da conexão e `TX` usa `--warn`.
 - **SQL Window (execução):** Ctrl+Enter (Executar)
   roda a **seleção** quando há texto selecionado; sem seleção, o statement sob o cursor
   (buffer inteiro se o caret estiver fora de um statement). A toolbar tem **Abrir**
@@ -301,8 +304,13 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
 - **Árvores (Conexões / Explorer):** linha-cabeçalho colapsável (chevron 12px que gira 90°,
   nome mono uppercase, contador em cápsula) + corpo indentado com filete vertical de 1px.
   No Explorer o filete e a cápsula herdam a cor do tipo; no painel Conexões, a cor da
-  conexão só aparece na cápsula do nó. Colapso imediato na UI e por aba (o estado de
-  tipos/pastas acompanha a sessão, não vai para `localStorage`). **Objeto INVALID:** o nome
+  conexão aparece na cápsula do nó e nas abas de sessão (dot/filete/tint da linha ativa).
+  Colapso imediato na UI e por aba (o estado de
+  tipos/pastas acompanha a sessão, não vai para `localStorage`). **Abas de sessão na árvore:**
+  cada conexão salva com sessões abertas exibe um chevron e lista as abas como filhos
+  verticais (mesmo filete de 1px das pastas); clique ativa a aba, `×` fecha e arrastar
+  reordena dentro da conexão com linha de inserção de 2px. O colapso é de UI (não persiste) e
+  abrir uma nova aba reexpande a conexão. **Objeto INVALID:** o nome
   do objeto vai em `--danger` — em qualquer estado da linha, inclusive hover e seleção —
   junto da cápsula `invalid` (`chip--danger`) que traz o texto; no `title` entra
   "· INVALID". A cor nunca é o único indicador de estado. **Status de job (categoria
@@ -624,10 +632,11 @@ nada é inventado.
 - Corpo: `grid-template-columns: 320px minmax(0, 1fr)`; workspace com duas linhas
   `minmax(240px, 38%)` (editor) e `1fr` (dados). A sidebar espelha as mesmas duas linhas:
   o card **Conexões** tem a altura da SQL Window e o **Explorer** a altura da aba de
-  resultados; com 2+ abas, a sidebar reserva também a linha da barra de sessões
-  (`--h-sessionbar`). As alturas são amarradas, então quem rola é o corpo de cada painel
-  (Conexões rola internamente quando há muitas conexões), nunca a coluna inteira.
-  Gap constante de 12px; padding 12px.
+  resultados. As alturas são amarradas, então quem rola é o corpo de cada painel
+  (Conexões rola internamente quando há muitas conexões ou abas), nunca a coluna inteira.
+  As abas de sessão são filhos verticais dentro da árvore de **Conexões** — não ocupam linha
+  própria nem deslocam workspace/sidebar ao abrir ou fechar abas. Gap constante de 12px;
+  padding 12px.
 - Zero sobreposição: cada elemento tem sua zona espacial. Nada de posicionamento absoluto
   empilhado sobre conteúdo (só decoração `aria-hidden` e a barra de atividade).
 - Tudo que rola tem `min-height: 0` explícito — sem `calc()` percentual, só CSS Grid.
@@ -708,8 +717,8 @@ nada é inventado.
 | `src/invalid/InvalidObjectsDialog.tsx` | Modal "ledger de schema": rail de contadores, linhas em duas faixas (ícone/nome/tipo/data/por + erro), compilar individual/todos, prompt de senha e skeleton/vazio |
 | `electron/invalidObjects.ts` | Consultas `USER_OBJECTS`/`USER_ERRORS`/`DBA_AUDIT_TRAIL`, merge puro e passadas de `ALTER ... COMPILE` em sessão transitória |
 | `electron/connections-store.ts` | Store JSON das conexões salvas em `userData` (senhas via safeStorage/ofuscadas — nunca texto puro) |
-| `src/connections/*` | Conexões salvas (CONNECTIONS.md): árvore (pastas, drag & drop, filtro), diálogo, pasta modal, prompt de senha, confirmações, mapa de cores |
-| `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (barra de abas de execução/sessão, editor, abas de resultado, grid, fonte), status bar |
+| `src/connections/*` | Conexões salvas (CONNECTIONS.md): árvore (pastas, abas verticais de sessão, drag & drop, filtro), diálogo, pasta modal, prompt de senha, confirmações, mapa de cores |
+| `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (editor, abas de resultado, grid, fonte), status bar |
 | `electron/main.ts` | IPC `oracle:*` (connect, execute, objects, source, errors, compile, debug) sobre node-oracledb thick (Instant Client 19c); registry de sessões por aba |
 | `electron/tx-state.ts` | Regra de pendência de transação (DML abre; DDL, COMMIT e ROLLBACK fecham) usada pela guarda de fechamento/desconexão e pelo estado do topbar |
 

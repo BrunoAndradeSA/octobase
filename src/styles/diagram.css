@@ -967,14 +967,10 @@
 }
 
 /* ---------- Integração no workspace (§9.4) ---------- */
-/* A aba DER ocupa o workspace inteiro; com a barra de abas visível, a primeira
-   linha é a barra. O filete do painel herda `--session-color` do <main>. */
+/* A aba DER ocupa o workspace inteiro; o filete do painel herda
+   `--session-color` do <main>. */
 .workspace--diagram {
   grid-template-rows: minmax(0, 1fr);
-}
-
-.workspace--diagram.workspace--multi {
-  grid-template-rows: auto minmax(0, 1fr);
 }
 
 /* O painel é um filho flex do grid: nada pode impor altura mínima maior que a

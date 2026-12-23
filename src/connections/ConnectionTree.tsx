@@ -24,15 +24,21 @@ import {
 import { connectionColorVar } from './colors';
 import { Modal } from './Modal';
 import { connectionRowAriaLabel, privilegeCrownLabel } from './privilege';
+import type { SessionTab } from '../app/types';
+import { SessionTabBar } from '../sessions/SessionTabBar';
+import { localReorderToGlobal } from '../sessions/tabOrder';
 import type { FolderRecord, LayoutPayload, PublicConnection } from './types';
 
 type Props = {
   connections: PublicConnection[];
   folders: FolderRecord[];
-  activeId: string | null;
-  /** Quantas abas de execução abertas por conexão (0 = desconectada). */
-  tabCountById: Record<string, number>;
-  session: { user: string; db: string } | null;
+  /** Abas de sessão abertas: viram filhos verticais colapsáveis de cada conexão. */
+  tabs: SessionTab[];
+  activeTabId: string | null;
+  onSelectTab: (tabId: string) => void;
+  onCloseTab: (tabId: string) => void;
+  /** Reordena no array global de abas (o índice local é convertido aqui). */
+  onReorderTab?: (tabId: string, toIndex: number) => void;
   errorById: Record<string, string>;
   busyId: string | null;
   /** Primeira carga do store ainda em voo: não mostrar "nenhuma conexão". */
@@ -66,6 +72,7 @@ type DropState =
   | null;
 
 const PRIV_SUFFIX: Record<string, string> = { normal: '', sysdba: ' as sysdba', sysoper: ' as sysoper' };
+const EMPTY_TABS: SessionTab[] = [];
 
 /** Índice de inserção pela metade vertical dos itens (topo = antes, base = depois). */
 function indexFromY(items: HTMLElement[], y: number): number {
@@ -78,6 +85,10 @@ function indexFromY(items: HTMLElement[], y: number): number {
 
 function directChildren(container: HTMLElement, selector: string): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(`:scope > ${selector}`)];
+}
+
+function connectionNodes(container: HTMLElement): HTMLElement[] {
+  return directChildren(container, '.conn-node');
 }
 
 function sameDeps(a: unknown[], b: unknown[]): boolean {
@@ -97,9 +108,11 @@ function sameDeps(a: unknown[], b: unknown[]): boolean {
 export function ConnectionTree({
   connections,
   folders,
-  activeId,
-  tabCountById,
-  session,
+  tabs,
+  activeTabId,
+  onSelectTab,
+  onCloseTab,
+  onReorderTab,
   errorById,
   busyId,
   loading = false,
@@ -126,6 +139,37 @@ export function ConnectionTree({
   const [query, setQuery] = useState('');
   const [drag, setDrag] = useState<DragState | null>(null);
   const [drop, setDrop] = useState<DropState>(null);
+  const [collapsedSessions, setCollapsedSessions] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const prevTabCountsRef = useRef<Map<string, number>>(new Map());
+  const tabsByConnection = useMemo(() => {
+    const map = new Map<string, SessionTab[]>();
+    for (const tab of tabs) {
+      const list = map.get(tab.connectionId);
+      if (list) list.push(tab);
+      else map.set(tab.connectionId, [tab]);
+    }
+    return map;
+  }, [tabs]);
+  const activeTab = useMemo(
+    () => (activeTabId ? tabs.find(tab => tab.id === activeTabId) ?? null : null),
+    [tabs, activeTabId],
+  );
+  const activeId = activeTab?.connectionId ?? null;
+  const session = activeTab?.session ?? null;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const reorderTabRef = useRef(onReorderTab);
+  reorderTabRef.current = onReorderTab;
+  const reorderWithin = useCallback(
+    (connectionId: string, id: string, toLocalIndex: number) => {
+      const toGlobal = localReorderToGlobal(tabsRef.current, connectionId, id, toLocalIndex);
+      if (toGlobal !== null) reorderTabRef.current?.(id, toGlobal);
+    },
+    [],
+  );
+  const prevActiveConnectionRef = useRef<string | null>(activeId);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(drag);
   dragRef.current = drag;
@@ -163,6 +207,45 @@ export function ConnectionTree({
   }, [menu]);
 
   /** Navegação por setas/Home/End entre conexões e pastas visíveis. */
+  useEffect(() => {
+    const previous = prevTabCountsRef.current;
+    const next = new Map<string, number>();
+    const expanded: string[] = [];
+    for (const [connectionId, list] of tabsByConnection) {
+      next.set(connectionId, list.length);
+      if (list.length > (previous.get(connectionId) ?? 0)) expanded.push(connectionId);
+    }
+    prevTabCountsRef.current = next;
+    if (!expanded.length) return;
+    setCollapsedSessions(current => {
+      if (!expanded.some(id => current.has(id))) return current;
+      const updated = new Set(current);
+      for (const id of expanded) updated.delete(id);
+      return updated;
+    });
+  }, [tabsByConnection]);
+
+  useEffect(() => {
+    const previous = prevActiveConnectionRef.current;
+    prevActiveConnectionRef.current = activeId;
+    if (!activeId || activeId === previous) return;
+    setCollapsedSessions(current => {
+      if (!current.has(activeId)) return current;
+      const next = new Set(current);
+      next.delete(activeId);
+      return next;
+    });
+  }, [activeId]);
+
+  const toggleSessions = useCallback((connectionId: string): void => {
+    setCollapsedSessions(current => {
+      const next = new Set(current);
+      if (next.has(connectionId)) next.delete(connectionId);
+      else next.add(connectionId);
+      return next;
+    });
+  }, []);
+
   const handleTreeNav = useCallback((event: React.KeyboardEvent<HTMLElement>): boolean => {
     const items = [
       ...document.querySelectorAll<HTMLElement>('.tree [data-tree-item="true"]'),
@@ -348,7 +431,7 @@ export function ConnectionTree({
     if (dragRef.current?.kind !== 'conn') return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    const idx = indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY);
+    const idx = indexFromY(connectionNodes(e.currentTarget as HTMLElement), e.clientY);
     setDrop(d =>
       d && d.kind === 'conn' && d.container === container && d.index === idx && !d.header
         ? d
@@ -359,7 +442,7 @@ export function ConnectionTree({
   const connDrop = useCallback((container: string | null, e: React.DragEvent) => {
     if (dragRef.current?.kind !== 'conn') return;
     e.preventDefault();
-    performConnDrop(container, indexFromY(directChildren(e.currentTarget as HTMLElement, '.conn'), e.clientY));
+    performConnDrop(container, indexFromY(connectionNodes(e.currentTarget as HTMLElement), e.clientY));
   }, [performConnDrop]);
 
   const connDragLeave = useCallback((container: string | null, e: React.DragEvent) => {
@@ -436,8 +519,10 @@ export function ConnectionTree({
 
   function renderConn(c: PublicConnection, idx: number, container: string | null, count: number) {
     const isActive = c.id === activeId;
-    const openTabs = tabCountById[c.id] ?? 0;
+    const connTabs = tabsByConnection.get(c.id) ?? EMPTY_TABS;
+    const openTabs = connTabs.length;
     const isOpen = openTabs > 0;
+    const collapsed = collapsedSessions.has(c.id);
     const err = errorById[c.id];
     const busy = busyId === c.id;
     const crown = privilegeCrownLabel(c.privilege);
@@ -460,6 +545,9 @@ export function ConnectionTree({
       count,
       isActive,
       openTabs,
+      connTabs,
+      collapsed,
+      activeTabId,
       err,
       busy,
       session,
@@ -468,110 +556,173 @@ export function ConnectionTree({
       isDragging,
       line,
       onConnect,
+      onSelectTab,
+      onCloseTab,
+      onReorderTab,
+      toggleSessions,
       dragStart,
       dragEnd,
       handleTreeNav,
       openMenu,
+      reorderWithin,
     ];
     const cached = connRowCacheRef.current.get(c.id);
     if (cached && sameDeps(cached.deps, deps)) return cached.element;
     const element = (
       <div
-        className={`conn${isActive ? ' is-active' : ''}${isOpen ? ' is-open' : ''}${err ? ' conn--err' : ''}${
-          isDragging ? ' is-dragging' : ''
-        }${line ? ` conn--drop-${line}` : ''}`}
-        style={{ '--conn-color': connectionColorVar(c.color), '--i': Math.min(idx, 16) } as React.CSSProperties}
+        className={`conn-node${isDragging ? ' is-dragging' : ''}${
+          line ? ` conn-node--drop-${line}` : ''
+        }`}
         role="listitem"
-        tabIndex={-1}
-        data-tree-item="true"
-        title={title}
-        aria-label={connectionRowAriaLabel({
-          name: c.name,
-          privilege: c.privilege,
-          active: isActive,
-          openTabs,
-        })}
-        draggable={!filtering}
-        onDragStart={e => dragStart('conn', c.id, e)}
-        onDragEnd={dragEnd}
-        onDoubleClick={() => {
-          // Duplo-clique sempre abre uma nova aba de execução: a mesma conexão
-          // pode ter várias sessões simultâneas.
-          if (!busy && !clientBlocked) onConnect(c);
-        }}
-        onKeyDown={e => {
-          if (handleTreeNav(e)) return;
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (!busy && !clientBlocked) onConnect(c);
-          } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-            e.preventDefault();
-            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            openMenu('conn', c.id, rect.left + 24, rect.top + 18);
-          }
-        }}
-        onContextMenu={e => {
-          e.preventDefault();
-          openMenu('conn', c.id, e.clientX, e.clientY);
-        }}
       >
-        <span className="conn__color" aria-hidden="true" />
-        <span className="conn__main">
-          <span className="conn__title">
-            <span className="conn__name">{c.name}</span>
-            {crown && (
-              <span className="conn__crown" title={crown} role="img" aria-label={crown}>
-                <IconCrown size={12} />
-              </span>
-            )}
-          </span>
-          <span className="conn__sub">
-            {isActive && session
-              ? `${session.user}@${session.db}`
-              : isOpen
-                ? `${openTabs} aba(s) de execução`
-                : `${c.user}@${c.connectString}`}
-          </span>
-        </span>
-        <span className="conn__status">
-          {busy ? (
-            <span className="conn__busy">…</span>
-          ) : err ? (
-            <span className="chip chip--warn conn__err" title={err}>
-              <IconAlert size={11} />
-              erro
-            </span>
-          ) : isOpen ? (
-            <>
-              {openTabs > 1 && (
-                <span className="conn__tabs" title={`${openTabs} abas de execução abertas`}>
-                  {openTabs}
-                </span>
-              )}
-              <span className={`dot${isActive ? ' dot--ok' : ' dot--session'}`} aria-hidden="true" />
-            </>
-          ) : c.savePassword && c.passwordScheme === 'obf' ? (
-            <span className="conn__lock" title="Senha guardada ofuscada — keyring do sistema indisponível">
-              <IconUnlock size={13} />
-            </span>
+        <div className="conn-row">
+          {isOpen ? (
+            <button
+              type="button"
+              className={`conn__chev${collapsed ? '' : ' is-open'}`}
+              aria-expanded={!collapsed}
+              aria-controls={`conn-sessions-${c.id}`}
+              aria-label={collapsed ? `Expandir abas de ${c.name}` : `Recolher abas de ${c.name}`}
+              title={collapsed ? 'Expandir abas de execução' : 'Recolher abas de execução'}
+              tabIndex={-1}
+              onClick={e => {
+                e.stopPropagation();
+                toggleSessions(c.id);
+              }}
+              onDoubleClick={e => e.stopPropagation()}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toggleSessions(c.id);
+                }
+              }}
+            >
+              <IconChevron size={12} />
+            </button>
           ) : (
-            <span className="dot" aria-hidden="true" />
+            <span className="conn__chev conn__chev--empty" aria-hidden="true" />
           )}
-        </span>
-        <button
-          type="button"
-          className="btn btn--icon btn--ghost conn__more"
-          aria-label={`Ações de ${c.name}`}
-          title="Ações"
-          onClick={e => {
-            e.stopPropagation();
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            openMenu('conn', c.id, r.right - 8, r.bottom + 4);
-          }}
-          onDoubleClick={e => e.stopPropagation()}
-        >
-          <IconMore />
-        </button>
+          <div
+            className={`conn${isActive ? ' is-active' : ''}${isOpen ? ' is-open' : ''}${
+              err ? ' conn--err' : ''
+            }`}
+            style={{ '--conn-color': connectionColorVar(c.color), '--i': Math.min(idx, 16) } as React.CSSProperties}
+            role="group"
+            tabIndex={-1}
+            data-tree-item="true"
+            title={title}
+            aria-label={connectionRowAriaLabel({
+              name: c.name,
+              privilege: c.privilege,
+              active: isActive,
+              openTabs,
+            })}
+            draggable={!filtering}
+            onDragStart={e => dragStart('conn', c.id, e)}
+            onDragEnd={dragEnd}
+            onDoubleClick={() => {
+              // Duplo-clique sempre abre uma nova aba de execução: a mesma conexão
+              // pode ter várias sessões simultâneas.
+              if (!busy && !clientBlocked) onConnect(c);
+            }}
+            onKeyDown={e => {
+              if (handleTreeNav(e)) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!busy && !clientBlocked) onConnect(c);
+              } else if (isOpen && e.key === 'ArrowLeft' && !collapsed) {
+                e.preventDefault();
+                toggleSessions(c.id);
+              } else if (isOpen && e.key === 'ArrowRight' && collapsed) {
+                e.preventDefault();
+                toggleSessions(c.id);
+              } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                e.preventDefault();
+                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                openMenu('conn', c.id, rect.left + 24, rect.top + 18);
+              }
+            }}
+            onContextMenu={e => {
+              e.preventDefault();
+              openMenu('conn', c.id, e.clientX, e.clientY);
+            }}
+          >
+            <span className="conn__color" aria-hidden="true" />
+            <span className="conn__main">
+              <span className="conn__title">
+                <span className="conn__name">{c.name}</span>
+                {crown && (
+                  <span className="conn__crown" title={crown} role="img" aria-label={crown}>
+                    <IconCrown size={12} />
+                  </span>
+                )}
+              </span>
+              <span className="conn__sub">
+                {isActive && session
+                  ? `${session.user}@${session.db}`
+                  : isOpen
+                    ? `${openTabs} aba(s) de execução`
+                    : `${c.user}@${c.connectString}`}
+              </span>
+            </span>
+            <span className="conn__status">
+              {busy ? (
+                <span className="conn__busy">…</span>
+              ) : err ? (
+                <span className="chip chip--warn conn__err" title={err}>
+                  <IconAlert size={11} />
+                  erro
+                </span>
+              ) : isOpen ? (
+                <>
+                  {openTabs > 1 && (
+                    <span className="conn__tabs" title={`${openTabs} abas de execução abertas`}>
+                      {openTabs}
+                    </span>
+                  )}
+                  <span className={`dot${isActive ? ' dot--ok' : ' dot--session'}`} aria-hidden="true" />
+                </>
+              ) : c.savePassword && c.passwordScheme === 'obf' ? (
+                <span className="conn__lock" title="Senha guardada ofuscada — keyring do sistema indisponível">
+                  <IconUnlock size={13} />
+                </span>
+              ) : (
+                <span className="dot" aria-hidden="true" />
+              )}
+            </span>
+            <button
+              type="button"
+              className="btn btn--icon btn--ghost conn__more"
+              aria-label={`Ações de ${c.name}`}
+              title="Ações"
+              onClick={e => {
+                e.stopPropagation();
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                openMenu('conn', c.id, r.right - 8, r.bottom + 4);
+              }}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <IconMore />
+            </button>
+          </div>
+        </div>
+        {isOpen && !collapsed && (
+          <SessionTabBar
+            id={`conn-sessions-${c.id}`}
+            connectionName={c.name}
+            tabs={connTabs}
+            activeId={activeTabId}
+            onPick={onSelectTab}
+            onClose={onCloseTab}
+            onReorder={
+              onReorderTab
+                ? (tabId, toIndex) => reorderWithin(c.id, tabId, toIndex)
+                : undefined
+            }
+            onTreeNav={handleTreeNav}
+          />
+        )}
       </div>
     );
     connRowCacheRef.current.set(c.id, { deps, element });
@@ -608,10 +759,15 @@ export function ConnectionTree({
       isDraggingFolder,
       filtering,
       folderActiveId,
-      tabCountById,
+      tabsByConnection,
+      activeTabId,
+      collapsedSessions,
       folderSession,
       errorById,
       folderBusyId,
+      onSelectTab,
+      onCloseTab,
+      onReorderTab,
       clientBlocked,
       onToggleFolder,
       dragStart,
@@ -749,6 +905,7 @@ export function ConnectionTree({
   }
 
   const menuConn = menu?.kind === 'conn' && menu.id ? connections.find(c => c.id === menu.id) ?? null : null;
+  const menuConnTabCount = menuConn ? (tabsByConnection.get(menuConn.id)?.length ?? 0) : 0;
   const menuFolder = menu?.kind === 'folder' && menu.id ? folders.find(f => f.id === menu.id) ?? null : null;
 
   return (
@@ -953,9 +1110,9 @@ export function ConnectionTree({
               }}
             >
               <IconPlug />
-              {tabCountById[menuConn.id] ? 'Nova aba de execução' : 'Conectar'}
+              {menuConnTabCount ? 'Nova aba de execução' : 'Conectar'}
             </button>
-            {tabCountById[menuConn.id] ? (
+            {menuConnTabCount ? (
               <button
                 type="button"
                 className="popmenu__item"
@@ -968,7 +1125,7 @@ export function ConnectionTree({
                 <IconPower />
                 Desconectar
                 <span className="popmenu__hint">
-                  {tabCountById[menuConn.id]} aba(s)
+                  {menuConnTabCount} aba(s)
                 </span>
               </button>
             ) : null}
