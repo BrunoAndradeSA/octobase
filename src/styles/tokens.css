@@ -32,8 +32,7 @@
   --pad-panel: 13px;
 
   /* --- Alturas fixas de layout ----------------------------------------- */
-  /* Linha da barra de sessões — espelhada pela sidebar para alinhar os cards
-     às janelas do workspace (ver .sidebar--tabbed). */
+  /* Altura base da barra de sessões (modo inline usa 30px, igual à toolbar). */
   --h-sessionbar: 38px;
 
   /* --- Movimento (aproximação de mola) ---------------------------------- */

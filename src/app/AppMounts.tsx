@@ -28,12 +28,14 @@ const DebugInspector = React.lazy(() =>
 
 export function SessionTabMount({
   clientBlocked,
+  inline = false,
   closeTab,
   openConnection,
   openCommandWindow,
   reorderTabs,
 }: {
   clientBlocked: boolean;
+  inline?: boolean;
   closeTab: (id: string) => void | Promise<void>;
   openConnection: (id: string) => void | Promise<void>;
   openCommandWindow: () => void;
@@ -42,15 +44,12 @@ export function SessionTabMount({
   const tabs = useTabsSelector(s => s.tabs, sameSessionTabsForBar);
   const activeTabId = useTabsSelector(s => s.activeTabId);
   const connectionId = useActiveTabField(t => t?.connectionId ?? null);
-  const programActive = useActiveTabField(t => Boolean(t?.program));
-  const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
-  const commandActive = useActiveTabField(t => Boolean(t?.command));
-  const showTabBar = tabs.length > 1 || programActive || diagramActive || commandActive;
-  if (!showTabBar) return null;
+  if (!tabs.length) return null;
   return (
     <SessionTabBar
       tabs={tabs}
       activeId={activeTabId}
+      inline={inline}
       canAdd={Boolean(connectionId) && !clientBlocked}
       onPick={id => tabStore.setActiveTabId(id)}
       onClose={id => void closeTab(id)}
@@ -66,12 +65,14 @@ export function SessionTabMount({
 /* Montagem da Command Window ativa. O transcript vive no SessionTab, então
    trocar de aba não perde saída/histórico; o input também é estado da aba. */
 export function CommandWindowMount({
+  headerTabs,
   onInput,
   onRun,
   onClear,
   onHistory,
   onBreak,
 }: {
+  headerTabs?: React.ReactNode;
   onInput: (tabId: string, value: string) => void;
   onRun: (tabId: string) => void;
   onClear: (tabId: string) => void;
@@ -87,6 +88,7 @@ export function CommandWindowMount({
   if (!tabId || !command) return null;
   return (
     <CommandWindow
+      headerTabs={headerTabs}
       state={command}
       connectionName={connectionName}
       user={user}
@@ -107,9 +109,11 @@ export function CommandWindowMount({
 export function DiagramMounts({
   loadDiagram,
   selectDiagramTable,
+  headerTabs,
 }: {
   loadDiagram: (id: string) => void | Promise<void>;
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
+  headerTabs?: React.ReactNode;
 }) {
   const diagramIdsCacheRef = useRef<{ ids: string[]; value: string[] }>({
     ids: [],
@@ -141,6 +145,7 @@ export function DiagramMounts({
           key={id}
           tabId={id}
           active={id === activeTabId}
+          headerTabs={id === activeTabId ? headerTabs : null}
           loadDiagram={loadDiagram}
           selectDiagramTable={selectDiagramTable}
         />
@@ -152,11 +157,13 @@ export function DiagramMounts({
 const DiagramTabMount = React.memo(function DiagramTabMount({
   tabId,
   active,
+  headerTabs,
   loadDiagram,
   selectDiagramTable,
 }: {
   tabId: string;
   active: boolean;
+  headerTabs?: React.ReactNode;
   loadDiagram: (id: string) => void | Promise<void>;
   selectDiagramTable: (id: string, name: string | null, focus: boolean) => void;
 }) {
@@ -174,6 +181,7 @@ const DiagramTabMount = React.memo(function DiagramTabMount({
           session={session}
           diagram={diagram}
           serverKilled={serverKilled}
+          headerTabs={active ? headerTabs : null}
           onRefresh={() => void loadDiagram(tabId)}
           onSelect={name => selectDiagramTable(tabId, name, false)}
           onFocusTable={name => selectDiagramTable(tabId, name, true)}
@@ -187,6 +195,7 @@ const DiagramTabMount = React.memo(function DiagramTabMount({
 /* Program Window montado para a aba ativa — seleciona program/debug/ids por
    seletor (Task 7) e calcula as linhas de breakpoint/stop localmente. */
 export function ProgramMount({
+  headerTabs,
   monacoTheme,
   skipExternal,
   compileDeps,
@@ -210,6 +219,7 @@ export function ProgramMount({
   compileProgram,
   setProgramUnit,
 }: {
+  headerTabs?: React.ReactNode;
   monacoTheme: string;
   skipExternal: boolean;
   compileDeps: boolean;
@@ -283,6 +293,7 @@ export function ProgramMount({
   const unit = program.units[program.unitIdx] ?? program.units[0];
   return (
     <ProgramWindow
+      headerTabs={headerTabs}
       serverKilled={serverKilled}
       connectionName={connectionName}
       color={color!}

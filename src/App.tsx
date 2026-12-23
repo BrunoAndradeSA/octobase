@@ -1321,10 +1321,6 @@ export default function App() {
      coleção a cada render do App (inclusive digitação no editor). */
   /* Linha fantasma (OCTOBASE_DEBUG_LINE_MAP=1): o breakpoint existe, mas a linha não
      tem instrução; o decorator é tracejado (PRD-006/D). */
-  /* Uma única SQL Window mantém o layout original sem barra; um Program Window
-     ou uma aba DER sozinhos precisam da barra para poder ser fechados. */
-  const showTabBar = tabCount > 1 || programActive || diagramActive || commandActive;
-
   /* Ao voltar de uma Program Window/DER/Command Window, a SQL Window estava
      display:none. Um timer garante o relayout/redraw mesmo com a janela
      Electron sem frames. */
@@ -1580,7 +1576,7 @@ export default function App() {
       setObjType,
       explorerActions,
       lastUsedConnection,
-      showTabBar,
+      tabCount,
       debugPanelOpen,
       programActive,
       diagramActive,

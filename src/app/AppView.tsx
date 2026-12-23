@@ -147,7 +147,7 @@ export type AppViewModel = {
     setObjType: (value: string) => void;
     explorerActions: ExplorerActions;
     lastUsedConnection: PublicConnection | null;
-    showTabBar: boolean;
+    tabCount: number;
     debugPanelOpen: boolean;
     programActive: boolean;
     diagramActive: boolean;
@@ -350,7 +350,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
     setObjType,
     explorerActions,
     lastUsedConnection,
-    showTabBar,
+    tabCount,
     debugPanelOpen,
     programActive,
     diagramActive,
@@ -505,6 +505,19 @@ export function AppView({ vm }: { vm: AppViewModel }) {
   const pwConn = pwPrompt
     ? store.connections.find(c => c.id === pwPrompt.id) ?? null
     : null;
+  /* Abas de sessão inline na topbar da janela ativa (SQL/Program/DER/Command):
+     não ocupam uma linha própria no grid e não deslocam o layout. */
+  const sessionTabs =
+    tabCount > 0 ? (
+      <SessionTabMount
+        inline
+        clientBlocked={clientBlocked}
+        closeTab={closeTab}
+        openConnection={openConnection}
+        openCommandWindow={openCommandWindow}
+        reorderTabs={reorderTabs}
+      />
+    ) : null;
 
   return (
     <div className={`app${clientBlocked ? ' app--client-error' : ''}`}>
@@ -574,11 +587,7 @@ export function AppView({ vm }: { vm: AppViewModel }) {
       )}
 
       <div className="shell">
-        <aside
-          className={`sidebar${showTabBar ? ' sidebar--tabbed' : ''}${
-            debugPanelOpen ? ' sidebar--debug' : ''
-          }`}
-        >
+        <aside className={`sidebar${debugPanelOpen ? ' sidebar--debug' : ''}`}>
           <ConnectionSidebar
             connections={store.connections}
             folders={store.folders}
@@ -615,22 +624,16 @@ export function AppView({ vm }: { vm: AppViewModel }) {
         </aside>
 
         <main
-          className={`workspace${showTabBar ? ' workspace--multi' : ''}${
+          className={`workspace${
             programActive ? ' workspace--program' : ''
           }${diagramActive ? ' workspace--diagram' : ''}${
             commandActive ? ' workspace--command' : ''
           }`}
           style={{ '--session-color': sessionColor } as React.CSSProperties}
         >
-          <SessionTabMount
-            clientBlocked={clientBlocked}
-            closeTab={closeTab}
-            openConnection={openConnection}
-            openCommandWindow={openCommandWindow}
-            reorderTabs={reorderTabs}
-          />
           {commandActive && (
             <CommandWindowMount
+              headerTabs={sessionTabs}
               onInput={setCommandInput}
               onRun={tabId => void runCommandWindow(tabId)}
               onClear={clearCommandWindow}
@@ -642,8 +645,13 @@ export function AppView({ vm }: { vm: AppViewModel }) {
               SQL e voltar preserva pan/zoom, cards expandidos e busca. A aba
               ativa participa do grid via display:contents; as demais ficam
               display:none, fora do layout e da árvore de acessibilidade. */}
-          <DiagramMounts loadDiagram={loadDiagram} selectDiagramTable={selectDiagramTable} />
+          <DiagramMounts
+            loadDiagram={loadDiagram}
+            selectDiagramTable={selectDiagramTable}
+            headerTabs={diagramActive ? sessionTabs : null}
+          />
           <ProgramMount
+            headerTabs={programActive ? sessionTabs : null}
             monacoTheme={monacoTheme}
             keymap={resolvedKeymap}
             skipExternal={skipExternal}
@@ -675,6 +683,9 @@ export function AppView({ vm }: { vm: AppViewModel }) {
             style={{ display: programActive || diagramActive || commandActive ? 'none' : 'contents' }}
           >
           <SqlWorkspace
+            headerTabs={
+              !programActive && !diagramActive && !commandActive ? sessionTabs : null
+            }
             clientBlocked={clientBlocked}
             monacoTheme={monacoTheme}
             draftSql={draftSql}

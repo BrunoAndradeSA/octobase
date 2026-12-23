@@ -3,7 +3,7 @@
    num objeto estável (sqlWiring do App) e os handlers instáveis do App chegam
    como refs/trampolines. O onMount registra os providers do Code Assistant
    (mesmo comportamento de antes) e usa monacoRuntime compartilhado. */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { type OnMount } from '@monaco-editor/react';
 import { MonacoEditor } from './MonacoEditor';
 import { EditorSkeleton } from '../ui/Skeletons';
@@ -67,6 +67,8 @@ type SqlWiring = {
 };
 
 type Props = {
+  /** Abas de sessão embutidas na topbar (sem linha extra de layout). */
+  headerTabs?: ReactNode;
   clientBlocked: boolean;
   monacoTheme: string;
   draftSql: string;
@@ -90,6 +92,7 @@ type Props = {
 };
 
 function SqlWorkspaceInner({
+  headerTabs,
   clientBlocked,
   monacoTheme,
   draftSql,
@@ -182,15 +185,19 @@ function SqlWorkspaceInner({
         style={{ '--i': 0, '--session-color': sessionColor } as CSSProperties}
       >
         <header className="panel__head">
-          <div className="panel__titles">
-            <IconTerminal />
-            <span className="panel__title">SQL Window</span>
-            {connectionName && <span className="sessionlabel">{connectionName}</span>}
-            <span className="panel__meta">
-              {sqlFile ? `${sqlFile.name}${sqlDirty ? ' *' : ''} · ` : ''}
-              {sqlLines} ln · {sql.length} car
-            </span>
-          </div>
+          {headerTabs ? (
+            <div className="panel__head-tabs">{headerTabs}</div>
+          ) : (
+            <div className="panel__titles">
+              <IconTerminal />
+              <span className="panel__title">SQL Window</span>
+              {connectionName && <span className="sessionlabel">{connectionName}</span>}
+              <span className="panel__meta">
+                {sqlFile ? `${sqlFile.name}${sqlDirty ? ' *' : ''} · ` : ''}
+                {sqlLines} ln · {sql.length} car
+              </span>
+            </div>
+          )}
           <div className="toolbar" role="toolbar" aria-label="Ações da SQL Window">
             <button
               type="button"

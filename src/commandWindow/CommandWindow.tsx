@@ -1,11 +1,12 @@
 /* Console da Command Window. Componente puro de apresentação: o App é dono da
    sessão e do executor; aqui só há transcript, entrada e atalhos de teclado. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconPlay, IconStop, IconTerminal, IconTrash } from '../ui/icons';
 import { ConfirmDialog } from '../connections/ConfirmDialog';
 import type { CommandWindowState } from './types';
 
 export type CommandWindowProps = {
+  headerTabs?: ReactNode;
   state: CommandWindowState;
   connectionName: string;
   user: string;
@@ -19,6 +20,7 @@ export type CommandWindowProps = {
 };
 
 export function CommandWindow({
+  headerTabs,
   state,
   connectionName,
   user,
@@ -50,13 +52,19 @@ export function CommandWindow({
     <>
     <section className="command" aria-label="Command Window">
       <header className="command__bar">
-        <span className="command__title">
-          <IconTerminal size={14} />
-          Command Window
-        </span>
-        <span className="command__session" title="Sessão própria desta aba">
-          {connectionName} · {user}@{db}
-        </span>
+        {headerTabs ? (
+          <div className="command__tabs">{headerTabs}</div>
+        ) : (
+          <>
+            <span className="command__title">
+              <IconTerminal size={14} />
+              Command Window
+            </span>
+            <span className="command__session" title="Sessão própria desta aba">
+              {connectionName} · {user}@{db}
+            </span>
+          </>
+        )}
         <span
           className={`command__serverout${state.serverOutput ? ' is-on' : ''}`}
           title="SET SERVEROUTPUT — controla a exibição de DBMS_OUTPUT"
