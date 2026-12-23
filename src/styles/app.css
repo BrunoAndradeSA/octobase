@@ -515,12 +515,28 @@ html[data-window-hidden] .aurora__blob {
   min-height: 0;
 }
 
+/* Com 2+ abas o workspace ganha a linha da barra de sessões; a sidebar reserva
+   a mesma linha para Conexões continuar na altura da SQL Window e o Explorer
+   na altura de Resultados. O espaço vazio acompanha o trilho da barra. */
+.sidebar--tabbed {
+  grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
+}
+
+.sidebar--tabbed::before {
+  content: '';
+  min-height: var(--h-sessionbar);
+}
+
 /* Em modo debug a sidebar vira um console de escopo: Conexões dá lugar ao
    Debug Inspector e o painel ocupa a coluna inteira. O vínculo da sessão continua
    visível no cabeçalho da Program Window, na cápsula da status bar e na cor da
    aba — esconder a lista de conexões não remove contexto. */
 .sidebar--debug {
   grid-template-rows: minmax(0, 1fr);
+}
+
+.sidebar--debug.sidebar--tabbed {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .sidebar--debug > .panel:first-child {
@@ -2721,6 +2737,10 @@ select.input {
     flex: none;
   }
 
+  .sidebar--tabbed::before {
+    display: none;
+  }
+
   .sidebar .panel__body {
     max-height: 300px;
   }
@@ -3753,67 +3773,18 @@ select.input {
 /* ================= Abas de execução / multi-sessão ====================== */
 /* Cada aba é uma janela SQL com sessão própria. O filete e o
    dot usam a cor da conexão; a aba ativa ganha o mesmo tint da árvore. */
+/* A barra de sessões só ocupa linha quando há 2+ abas; com 0/1 o workspace
+   mantém o layout original (editor + resultados), sem a dica de "nenhuma aba". */
+.workspace--multi {
+  grid-template-rows: auto minmax(240px, 38%) minmax(0, 1fr);
+}
+
 .sessionbar {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--h-sessionbar);
   min-width: 0;
-}
-
-/* Abas inline na topbar do painel ativo (SQL Window/Program/DER/Command):
-   mesma altura dos botões da toolbar (30px) — a linha do cabeçalho não cresce
-   e abrir a primeira ou a segunda aba não desloca o layout. */
-.sessionbar--inline {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 30px;
-  min-height: 0;
-  gap: 4px;
-  overflow: visible;
-}
-
-.panel__head-tabs,
-.der-header__tabs,
-.command__tabs {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 30px;
-  align-items: center;
-}
-
-.der-header__tabs {
-  flex: 1 1 280px;
-}
-
-/* Setas estilo VS Code: só aparecem quando o trilho de abas transborda. */
-.sessionbar__arrow {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 30px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background-color var(--t-fast) var(--ease-soft),
-    color var(--t-fast) var(--ease-soft);
-}
-
-.sessionbar__arrow:hover,
-.sessionbar__arrow:focus-visible {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.sessionbar__arrow:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .sessionbar__tabs {
@@ -3823,50 +3794,8 @@ select.input {
   min-width: 0;
   flex: 1;
   overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  scrollbar-width: thin;
   padding-bottom: 2px;
-}
-
-.sessionbar__tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.sessionbar--inline .sessionbar__tabs {
-  height: 30px;
-  gap: 4px;
-  padding-bottom: 0;
-}
-
-.sessionbar--inline .sessiontab {
-  max-width: 240px;
-  border-radius: 8px;
-}
-
-.sessionbar--inline .sessiontab__main {
-  height: 28px;
-  padding: 0 5px 0 8px;
-  gap: 6px;
-}
-
-.sessionbar--inline .sessiontab__name {
-  max-width: 132px;
-}
-
-.sessionbar--inline .sessiontab__meta {
-  max-width: 108px;
-}
-
-.sessionbar--inline .sessiontab__close {
-  width: 24px;
-  font-size: 15px;
-}
-
-.sessionbar--inline .sessionbar__add {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  font-size: 16px;
 }
 
 .sessiontab {
@@ -4082,11 +4011,16 @@ select.input {
 }
 
 @media (max-width: 760px) {
-  .sessionbar__tabs {
+  .workspace--multi {
+    min-height: 0;
+    grid-template-rows: auto minmax(260px, 46dvh) minmax(min-content, auto);
+  }
+
+  .sessionbar {
     overflow-x: auto;
   }
 
-  .sessionbar--inline .sessiontab__meta {
+  .sessiontab__meta {
     display: none;
   }
 }
@@ -4096,6 +4030,10 @@ select.input {
    uma sessão própria; o painel usa a cor da conexão como as SQL Windows. */
 .workspace--program {
   grid-template-rows: minmax(0, 1fr);
+}
+
+.workspace--program.workspace--multi {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .panel__head-side {
@@ -8047,6 +7985,10 @@ select.input {
    A cor da conexão entra no ícone do cabeçalho via --session-color. */
 .workspace--command {
   grid-template-rows: minmax(0, 1fr);
+}
+
+.workspace--command.workspace--multi {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .command {

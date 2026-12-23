@@ -244,13 +244,10 @@ where module = 'OctoBase';
 
 Ver `docs/GUIDELINES.md`.
 
-**Abas inline na topbar:** havendo pelo menos uma aba, a barra de sessões vive dentro da
-topbar do painel ativo (SQL Window, Program Window, Modelo ou Command Window), com chips
-compactos de 30px. Com 0 abas não há barra vazia nem a dica "Nenhuma aba de execução"; a
-identificação da conexão continua no chip da status bar. Como as abas não criam uma linha
-extra no workspace, abrir a primeira ou a segunda aba **não desloca** editor, resultados,
-Conexões nem Explorer. Se o trilho exceder o espaço, aparecem setas de rolagem nas pontas
-(padrão VS Code); a rolagem horizontal não exibe barra e a aba ativa é trazida à visão.
+**Barra de abas:** só ocupa uma linha quando há **2 ou mais abas**. Com 0 ou 1 aba, o workspace
+mantém o **layout original** (SQL Window em cima, resultados/fonte embaixo): não há barra vazia
+nem a dica "Nenhuma aba de execução". A identificação da conexão da aba única continua no
+cabeçalho da SQL Window (`sessionlabel`) e no chip da status bar.
 
 **Reordenação:** arrastar uma aba pela metade horizontal reposiciona a barra (HTML5 DnD, linha
 de inserção de 2px, autoscroll nas bordas, `Esc` cancela; soltar fora não muda nada). A ordem é

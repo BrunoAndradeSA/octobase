@@ -542,7 +542,6 @@ export function ProgramEditor({
    Documento multi-unit: Cabeçalho e Corpo compartilham a JANELA e
    a sessão; o chip da janela cobre o documento inteiro ( §4.3). */
 export function ProgramWindow({
-  headerTabs,
   serverKilled,
   connectionName,
   color,
@@ -579,7 +578,6 @@ export function ProgramWindow({
   loadColumnCompletions,
   loadPackageMembers,
 }: {
-  headerTabs?: React.ReactNode;
   serverKilled: boolean;
   connectionName: string;
   color: ColorKey;
@@ -656,18 +654,14 @@ export function ProgramWindow({
       style={{ '--i': 0, '--session-color': connectionColorVar(color) } as React.CSSProperties}
     >
       <header className="panel__head">
-        {headerTabs ? (
-          <div className="panel__head-tabs">{headerTabs}</div>
-        ) : (
-          <div className="panel__titles">
-            {debug ? <IconBug /> : <IconCode />}
-            <span className="panel__title">Program Window</span>
-            <span className="sessionlabel">{connectionName}</span>
-            <span className="panel__meta">
-              {doc.owner}.{doc.name} · {doc.type}
-            </span>
-          </div>
-        )}
+        <div className="panel__titles">
+          {debug ? <IconBug /> : <IconCode />}
+          <span className="panel__title">Program Window</span>
+          <span className="sessionlabel">{connectionName}</span>
+          <span className="panel__meta">
+            {doc.owner}.{doc.name} · {doc.type}
+          </span>
+        </div>
         <div className="toolbar">
           {programHasDirtyUnits(doc) && (
             <span className="chip chip--warn" title="Fonte alterada e ainda não compilada">

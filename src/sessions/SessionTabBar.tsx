@@ -1,6 +1,6 @@
 /* Barra de abas de sessão: reordenação, indicadores de transação/debug e
    fechamento. Extraída do App.tsx no G1. */
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { SessionTab } from '../app/types';
 import { connectionColorVar } from '../connections/colors';
 import { privilegeCrownLabel } from '../connections/privilege';
@@ -8,7 +8,7 @@ import { debugSubprogramLabel } from '../debug/programDebug';
 import { isSqlDocumentDirty, sqlDocumentLabel } from '../editor/sqlDocument';
 import { programHasDirtyUnits } from '../services/programDocument';
 import { insertionIndex, sqlOrdinals } from './tabOrder';
-import { IconAlert, IconBug, IconChevronLeft, IconChevronRight, IconCrown, IconTerminal } from '../ui/icons';
+import { IconAlert, IconBug, IconCrown, IconTerminal } from '../ui/icons';
 
 function tabClock(epoch: number | null | undefined): string {
   if (!epoch || !Number.isFinite(epoch)) return '';
@@ -88,7 +88,6 @@ export const SessionTabBar = React.memo(
     tabs,
     activeId,
     canAdd,
-    inline = false,
     onPick,
     onClose,
     onNew,
@@ -98,8 +97,6 @@ export const SessionTabBar = React.memo(
     tabs: SessionTab[];
     activeId: string | null;
     canAdd: boolean;
-    /** Modo inline (topbar da SQL Window): chip compacto, sem linha própria. */
-    inline?: boolean;
     onPick: (id: string) => void;
     onClose: (id: string) => void;
     onNew: () => void;
@@ -123,52 +120,6 @@ export const SessionTabBar = React.memo(
   /** Foco após reordenar/ativar por seta (o nó pode ser recriado no render). */
   const targetTabFocusRef = useRef<HTMLElement | null>(null);
   const focusRafRef = useRef<number | null>(null);
-  const tabsContainerRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const updateScrollArrows = () => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 1);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-  };
-  useLayoutEffect(() => {
-    const el = tabsContainerRef.current;
-    if (el) {
-      const active = el.querySelector<HTMLElement>('.sessiontab.is-active');
-      if (active) {
-        const box = el.getBoundingClientRect();
-        const rect = active.getBoundingClientRect();
-        if (rect.left < box.left) el.scrollLeft -= box.left - rect.left + 8;
-        else if (rect.right > box.right) el.scrollLeft += rect.right - box.right + 8;
-      }
-    }
-    updateScrollArrows();
-  }, [tabs, activeId]);
-  useEffect(() => {
-    const el = tabsContainerRef.current;
-    const observer =
-      typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(updateScrollArrows) : null;
-    if (el && observer) observer.observe(el);
-    window.addEventListener('resize', updateScrollArrows);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', updateScrollArrows);
-    };
-  }, []);
-
-  const scrollStrip = (direction: -1 | 1) => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    const delta = direction * Math.max(120, Math.round(el.clientWidth * 0.7));
-    if (typeof el.scrollBy === 'function') {
-      el.scrollBy({ left: delta, behavior: 'smooth' });
-    } else {
-      el.scrollLeft += delta;
-      updateScrollArrows();
-    }
-  };
   useEffect(
     () => () => {
       if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
@@ -213,7 +164,6 @@ export const SessionTabBar = React.memo(
 
   /** O autoscroll nativo rola a barra sem `dragover`: recalcula com o último X. */
   function scrollTabs(e: React.UIEvent<HTMLDivElement>) {
-    updateScrollArrows();
     if (!dragId) return;
     const index = insertionIndex(tabMidpoints(e.currentTarget), dragXRef.current);
     setDropIndex(current => (current === index ? current : index));
@@ -273,21 +223,9 @@ export const SessionTabBar = React.memo(
   }
 
   return (
-    <div className={`sessionbar${inline ? ' sessionbar--inline' : ''}`}>
-      {canScrollLeft && (
-        <button
-          type="button"
-          className="sessionbar__arrow"
-          aria-label="Rolar abas para a esquerda"
-          title="Rolar abas para a esquerda"
-          onClick={() => scrollStrip(-1)}
-        >
-          <IconChevronLeft size={13} />
-        </button>
-      )}
+    <div className="sessionbar">
       <div
         className="sessionbar__tabs"
-        ref={tabsContainerRef}
         role="tablist"
         aria-label="Abas de execução"
         onDragOver={dragOverTabs}
@@ -441,17 +379,6 @@ export const SessionTabBar = React.memo(
           );
         })}
       </div>
-      {canScrollRight && (
-        <button
-          type="button"
-          className="sessionbar__arrow"
-          aria-label="Rolar abas para a direita"
-          title="Rolar abas para a direita"
-          onClick={() => scrollStrip(1)}
-        >
-          <IconChevronRight size={13} />
-        </button>
-      )}
       <button
         type="button"
         className="sessionbar__add sessionbar__command"

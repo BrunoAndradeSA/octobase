@@ -223,13 +223,10 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   a contagem (`N/M`) e um refresh icon-only com título “Reconsultar objetos (Enter)”.
 - **Tabs (Resultados / Fonte):** segmented control de vidro com raio 10px; ativa = fundo
   `accent-soft` + texto primário. Contadores em mono ametista.
-- **Abas de execução/sessão:** inline na topbar do painel ativo (SQL Window, Program
-  Window, Modelo ou Command Window), com chips compactos de 30px, dot da cor da conexão,
-  nome, ordinal `#N` (só quando a conexão tem mais de uma aba), `user@DB` e badge `TX`.
-  Aparecem com 1+ aba sem criar linha extra; com 0 abas mostram o título normal do painel.
-  Quando o trilho excede a largura disponível, setas nas pontas rolam as abas (padrão
-  VS Code), mantendo a aba ativa visível. A aba ativa usa tint/filete da cor da conexão;
-  `TX` usa `--warn`.
+- **Abas de execução/sessão:** barra acima da SQL Window com dot da cor da conexão, nome,
+  ordinal `#N` (só quando a conexão tem mais de uma aba), `user@DB` e badge `TX`. Aparece
+  apenas com **2+ abas**; com 0 ou 1 o workspace mantém o layout original editor + resultados,
+  sem barra vazia. A aba ativa usa tint/filete da cor da conexão; `TX` usa `--warn`.
 - **SQL Window (execução):** Ctrl+Enter (Executar)
   roda a **seleção** quando há texto selecionado; sem seleção, o statement sob o cursor
   (buffer inteiro se o caret estiver fora de um statement). A toolbar tem **Abrir**
@@ -627,13 +624,9 @@ nada é inventado.
 - Corpo: `grid-template-columns: 320px minmax(0, 1fr)`; workspace com duas linhas
   `minmax(240px, 38%)` (editor) e `1fr` (dados). A sidebar espelha as mesmas duas linhas:
   o card **Conexões** tem a altura da SQL Window e o **Explorer** a altura da aba de
-  resultados. As alturas são amarradas, então quem rola é o corpo de cada painel
+  resultados; com 2+ abas, a sidebar reserva também a linha da barra de sessões
+  (`--h-sessionbar`). As alturas são amarradas, então quem rola é o corpo de cada painel
   (Conexões rola internamente quando há muitas conexões), nunca a coluna inteira.
-  **Abas de sessão** ficam inline na topbar do painel ativo (SQL Window, Program Window,
-  Modelo ou Command Window), com chips de 30px alinhados aos botões da toolbar: não há
-  linha extra no grid e abrir mais abas não desloca o layout. Quando o trilho excede a
-  largura disponível, setas nas pontas rolam as abas (padrão VS Code) e a aba ativa é
-  mantida visível; clique/arraste/reordenação continuam iguais.
   Gap constante de 12px; padding 12px.
 - Zero sobreposição: cada elemento tem sua zona espacial. Nada de posicionamento absoluto
   empilhado sobre conteúdo (só decoração `aria-hidden` e a barra de atividade).
@@ -716,7 +709,7 @@ nada é inventado.
 | `electron/invalidObjects.ts` | Consultas `USER_OBJECTS`/`USER_ERRORS`/`DBA_AUDIT_TRAIL`, merge puro e passadas de `ALTER ... COMPILE` em sessão transitória |
 | `electron/connections-store.ts` | Store JSON das conexões salvas em `userData` (senhas via safeStorage/ofuscadas — nunca texto puro) |
 | `src/connections/*` | Conexões salvas (CONNECTIONS.md): árvore (pastas, drag & drop, filtro), diálogo, pasta modal, prompt de senha, confirmações, mapa de cores |
-| `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (abas inline na topbar do painel ativo, editor, abas de resultado, grid, fonte), status bar |
+| `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (barra de abas de execução/sessão, editor, abas de resultado, grid, fonte), status bar |
 | `electron/main.ts` | IPC `oracle:*` (connect, execute, objects, source, errors, compile, debug) sobre node-oracledb thick (Instant Client 19c); registry de sessões por aba |
 | `electron/tx-state.ts` | Regra de pendência de transação (DML abre; DDL, COMMIT e ROLLBACK fecham) usada pela guarda de fechamento/desconexão e pelo estado do topbar |
 

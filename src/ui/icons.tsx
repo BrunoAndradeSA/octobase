@@ -281,18 +281,6 @@ export const IconX = (p: Props) => (
   </Svg>
 );
 
-export const IconChevronLeft = (p: Props) => (
-  <Svg {...p}>
-    <path d="M10.2 3.6 5.8 8l4.4 4.4" />
-  </Svg>
-);
-
-export const IconChevronRight = (p: Props) => (
-  <Svg {...p}>
-    <path d="M5.8 3.6 10.2 8l-4.4 4.4" />
-  </Svg>
-);
-
 export const IconChevron = (p: Props) => (
   <Svg {...p}>
     <path d="M6.2 4.6 9.6 8l-3.4 3.4" />

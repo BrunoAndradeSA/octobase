@@ -14,7 +14,6 @@ export type DiagramWindowProps = {
   session: { user: string; db: string };
   diagram: DiagramTabState;
   serverKilled: boolean;
-  headerTabs?: React.ReactNode;
   onRefresh: () => void;
   onSelect: (table: string | null) => void;
   onFocusTable: (table: string) => void;
@@ -81,7 +80,6 @@ export function DiagramWindow({
   session,
   diagram,
   serverKilled,
-  headerTabs,
   onRefresh,
   onSelect,
   onFocusTable,
@@ -126,19 +124,15 @@ export function DiagramWindow({
       {diagram.loading && data && <span className="busyline" aria-hidden="true" />}
 
       <header className="der-header">
-        {headerTabs ? (
-          <div className="der-header__tabs">{headerTabs}</div>
-        ) : (
-          <div className="der-header__titles">
-            <IconDiagram size={16} />
-            <span className="der-header__title" title="Modelo — Diagrama Entidade-Relacionamento">Modelo</span>
-            <span className="sessionlabel" title={connectionName}>{connectionName}</span>
-            <span className="der-header__meta" title={`${session.user}@${session.db}`}>
-              {meta}
-            </span>
-            {diagram.stale && <span className="chip chip--warn">desatualizado</span>}
-          </div>
-        )}
+        <div className="der-header__titles">
+          <IconDiagram size={16} />
+          <span className="der-header__title" title="Modelo — Diagrama Entidade-Relacionamento">Modelo</span>
+          <span className="sessionlabel" title={connectionName}>{connectionName}</span>
+          <span className="der-header__meta" title={`${session.user}@${session.db}`}>
+            {meta}
+          </span>
+          {diagram.stale && <span className="chip chip--warn">desatualizado</span>}
+        </div>
 
         <div className="der-toolbar">
           <div className="filter filter--mono">

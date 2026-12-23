@@ -648,15 +648,3 @@ motivo aqui.
     de 400 linhas e avisa seleções acima de 20.000 células antes de copiar.
   `npm test` (106 scripts), `npm run lint`, `npm run typecheck` e
   `npm run build` verdes.
-- **2026-12-23 — Abas de sessão inline na topbar (padrão VS Code):** as abas
-  saem da linha própria do workspace e entram na topbar do painel ativo (SQL
-  Window, Program Window, Modelo ou Command Window) via `headerTabs`; o
-  `SessionTabBar` ganhou o modo `inline` (chips de 30px alinhados à toolbar,
-  sem alterar a altura do cabeçalho). Assim abrir a primeira ou a segunda aba
-  não cria linha/gap nem desloca o layout, e a sidebar não precisa mais de
-  `sidebar--tabbed`/`workspace--multi` (removidos do código e do CSS). Quando
-  o trilho excede a largura, setas `sessionbar__arrow` (esquerda/direita)
-  aparecem e rolam em blocos; `ResizeObserver` reavalia a visibilidade, a aba
-  ativa é mantida à vista e a rolagem horizontal das abas não exibe scrollbar.
-  DESIGN.md §5 e CONNECTIONS.md §4 atualizados. Cobertura: `npm test` (106
-  scripts), `npm run lint`, `npm run typecheck` e `npm run build`.
