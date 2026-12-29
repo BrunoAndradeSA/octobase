@@ -76,7 +76,7 @@ jobs:
       - name: Package Windows artifacts
         run: |
           set -o pipefail
-          npx electron-builder --win --x64 2>&1 | tee electron-builder-win.log
+          npx electron-builder --win --x64 --publish never 2>&1 | tee electron-builder-win.log
       - name: Show Windows package failure
         if: failure()
         run: |

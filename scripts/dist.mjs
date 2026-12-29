@@ -92,8 +92,17 @@ try {
   if (npmRun('build') !== 0) fail('npm run build falhou');
 
   /* 4. electron-builder. */
-  const builderArgs = [npm, 'exec', '--', 'electron-builder', ...target.builder, ...(dirOnly ? ['--dir'] : [])];
-  if (run(builderArgs, `electron-builder ${target.builder.join(' ')}${dirOnly ? ' --dir' : ''}`) !== 0) {
+  const builderArgs = [
+    npm,
+    'exec',
+    '--',
+    'electron-builder',
+    ...target.builder,
+    ...(dirOnly ? ['--dir'] : []),
+    '--publish',
+    'never',
+  ];
+  if (run(builderArgs, `electron-builder ${target.builder.join(' ')}${dirOnly ? ' --dir' : ''} --publish never`) !== 0) {
     fail('electron-builder falhou (instalador não gerado neste host?)');
   }
 
