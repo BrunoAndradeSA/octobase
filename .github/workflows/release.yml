@@ -117,7 +117,9 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -o pipefail
           TAG="${GITHUB_REF_NAME}"
           cat > release-notes.md <<'EOF'
           ## OctoBase 0.1.0 — release inicial
@@ -141,4 +143,10 @@ jobs:
             --title "OctoBase $TAG" \
             --notes-file release-notes.md \
             --verify-tag \
-            --latest
+            --latest 2>&1 | tee release-create.log
+      - name: Show release failure
+        if: failure()
+        run: |
+          if [ -f release-create.log ]; then
+            echo "::error::$(tail -n 20 release-create.log | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-1400)"
+          fi
