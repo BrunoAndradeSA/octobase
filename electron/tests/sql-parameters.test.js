@@ -5,6 +5,7 @@ const assert = require('assert');
 const {
   scanSqlParameters,
   substituteSql,
+  inlineSqlParameters,
   bindNamesInSql,
 } = require('../../.tmp/sqlparams/services/sqlParameters.js');
 
@@ -41,4 +42,19 @@ assert.throws(() => substituteSql('select &n from dual', {}), /não informado/i)
 
 const masked = substituteSql("select '&n', q'[&n]', -- &n\n&n from dual", { n: 'x' });
 assert.strictEqual(masked, "select '&n', q'[&n]', -- &n\n'x' from dual");
+
+/* EXPLAIN PLAN não aceita binds: inlineSqlParameters troca &nome e :nome por
+   literais citados/escapados (mesmo motor de scan). */
+assert.strictEqual(
+  inlineSqlParameters('select * from emp where deptno = :d and name = &n', {
+    d: '10',
+    n: "O'Brien",
+  }),
+  "select * from emp where deptno = '10' and name = 'O''Brien'",
+);
+assert.strictEqual(
+  inlineSqlParameters("select ':x', q'[:x]' from dual", {}),
+  "select ':x', q'[:x]' from dual",
+);
+assert.throws(() => inlineSqlParameters('select :x from dual', {}), /:x não informado/i);
 console.log('sql-parameters: ok');

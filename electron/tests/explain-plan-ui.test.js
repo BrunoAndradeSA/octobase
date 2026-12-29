@@ -1,0 +1,89 @@
+/** Smoke SSR da árvore do plano de execução (src/results/ExplainPlanView.tsx).
+ *  Rodar via: npm run test:explain-plan-ui. */
+'use strict';
+const assert = require('assert');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const { ExplainPlanView } = require('../../.tmp/explainui/results/ExplainPlanView.js');
+const {
+  buildExplainTree,
+} = require('../../.tmp/explainui/results/explainPlanModel.js');
+
+const row = (over = {}) => ({
+  id: 0,
+  parentId: null,
+  position: 1,
+  depth: 0,
+  operation: 'SELECT STATEMENT',
+  options: null,
+  objectOwner: null,
+  objectName: null,
+  objectType: null,
+  cost: 10,
+  cardinality: 100,
+  bytes: null,
+  accessPredicates: null,
+  filterPredicates: null,
+  qblockName: null,
+  ...over,
+});
+
+const tree = buildExplainTree([
+  row({ id: 0, parentId: null, cost: 10, cardinality: 100 }),
+  row({ id: 1, parentId: 0, position: 1, operation: 'SORT', options: 'ORDER BY', cost: 8 }),
+  row({
+    id: 2,
+    parentId: 1,
+    position: 1,
+    operation: 'TABLE ACCESS',
+    options: 'FULL',
+    objectOwner: 'SCOTT',
+    objectName: 'EMP',
+    objectType: 'TABLE',
+    cost: 8,
+    cardinality: 14,
+    accessPredicates: '"DEPTNO"=10',
+  }),
+]);
+
+const html = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, { tree, text: null, warnings: [] }),
+);
+assert.match(html, /Plano de execução/);
+assert.match(html, /SELECT STATEMENT/);
+assert.match(html, /TABLE ACCESS FULL/);
+assert.match(html, /SCOTT\.EMP/);
+assert.match(html, /is-critical/);
+assert.match(html, /custo 10/);
+assert.match(html, /&quot;DEPTNO&quot;=10/);
+assert.doesNotMatch(html, /Copiar/);
+assert.doesNotMatch(html, /Plano em texto/);
+
+const withText = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, {
+    tree,
+    text: 'PLAN TABLE OUTPUT',
+    warnings: ['Texto do plano indisponível: sem privilégio'],
+    onCopyText: () => {},
+  }),
+);
+assert.match(withText, /Plano em texto/);
+assert.match(withText, /PLAN TABLE OUTPUT/);
+assert.match(withText, /Copiar/);
+assert.match(withText, /Texto do plano indisponível/);
+
+const nullCost = buildExplainTree([row({ id: 0, cost: null, cardinality: null })]);
+const nullHtml = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, { tree: nullCost, text: null, warnings: [] }),
+);
+assert.match(nullHtml, /custo —/);
+assert.match(nullHtml, /card —/);
+
+const empty = buildExplainTree([]);
+const emptyHtml = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, { tree: empty, text: null, warnings: empty.warnings }),
+);
+assert.match(emptyHtml, /Plano vazio/);
+assert.match(emptyHtml, /plano vazio/);
+
+console.log('explain-plan-ui: ok');

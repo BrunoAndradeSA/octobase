@@ -55,6 +55,8 @@ import type {
 import type { SourceView } from '../editor/SourceView';
 import type { ObjectDetailView } from './ObjectDetailView';
 import { ResultGrid } from './ResultGrid';
+import { ExplainPlanView } from './ExplainPlanView';
+import { buildExplainTree } from './explainPlanModel';
 
 
 /* Fallbacks com identidade estável (evitam array novo por chamada do seletor). */
@@ -226,6 +228,10 @@ function ResultsPanelInner({
   const execIdx = useActiveTabField(t => t?.execIdx ?? 0);
   const execTab = execTabs[execIdx] ?? null;
   const execRows = execTab?.rows?.length ?? 0;
+  const execPlanTree = useMemo(
+    () => (execTab?.plan ? buildExplainTree(execTab.plan.rows) : null),
+    [execTab],
+  );
   const execFeedback = useMemo(() => (execTab?.ok ? statementFeedback(execTab) : null), [execTab]);
   const execSuccess = useMemo(
     () => (execTab?.ok ? resultSuccessFeedback(execTab) : null),
@@ -616,7 +622,13 @@ function ResultsPanelInner({
                 >
                   {execTab.ok ? (
                     <>
-                      {execRows || (execTab.columns?.length && execTab.outcome?.kind === 'query') ? (
+                      {execTab.plan && execPlanTree ? (
+                        <ExplainPlanView
+                          tree={execPlanTree}
+                          text={execTab.plan.text}
+                          warnings={execTab.plan.warnings}
+                        />
+                      ) : execRows || (execTab.columns?.length && execTab.outcome?.kind === 'query') ? (
                         <>
                           <ResultGridC
                             rows={execTab.rows ?? []}

@@ -1024,6 +1024,7 @@ export default function App() {
 
   const {
     run,
+    explainPlanInTab,
     refreshAfterExecution,
     executeSqlWithParameters,
     insertRecallSql,
@@ -1049,6 +1050,7 @@ export default function App() {
   } = createResultsController({
     activeTabIdRef,
     tabsRef,
+    resultRunSeqRef,
     resultGridRef,
     pendingPostsRef,
     lobRequestRef,
@@ -1085,6 +1087,7 @@ export default function App() {
 
   const resolvedKeymap = useMemo(() => resolveKeymap(prefs.keymap), [prefs.keymap]);
   const runRef = useRef(run);
+  const explainRef = useRef(explainPlanInTab);
   const keymapRef = useRef<Record<CommandId, string[]>>(resolvedKeymap);
   const breakRef = useRef(breakExecution);
   const openSqlRef = useRef(openSqlFile);
@@ -1107,6 +1110,7 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     runRef.current = run;
+    explainRef.current = explainPlanInTab;
     keymapRef.current = resolvedKeymap;
     breakRef.current = breakExecution;
     openSqlRef.current = openSqlFile;
@@ -1124,9 +1128,7 @@ export default function App() {
     dispatchDebugCommandRef.current = dispatchDebugCommand;
   });
   /** Identidade estável para o memo do SqlWorkspace. */
-  const onBreakStable = useCallback(() => {
-    void breakRef.current();
-  }, []);
+  const onBreakStable = useCallback(() => void breakRef.current(), []);
   const onRecallStable = useCallback(() => setRecallOpen(true), []);
 
   /* Wiring estável do Monaco da SQL Window para o SqlWorkspace (Task 6 do
@@ -1134,17 +1136,13 @@ export default function App() {
   /* editExplorerObject é `async function` (identidade nova por render): ref +
      trampoline estável para o memo do SqlWorkspace (Task 6). */
   const editExplorerObjectRef = useRef(editExplorerObject);
-  useEffect(() => {
-    editExplorerObjectRef.current = editExplorerObject;
-  });
-  const editExplorerObjectStable = useMemo(
-    () => (o: ObjectTarget, opts?: { debug?: boolean }) => editExplorerObjectRef.current(o, opts),
-    [],
-  );
+  editExplorerObjectRef.current = editExplorerObject;
+  const editExplorerObjectStable = useMemo(() => (o: ObjectTarget, opts?: { debug?: boolean }) => editExplorerObjectRef.current(o, opts), []);
 
   const sqlWiring = useMemo(
     () => ({
       runRef,
+      explainRef,
       sqlEditorRef,
       sqlMonacoRef,
       sqlLayoutCleanupRef,
@@ -1211,6 +1209,11 @@ export default function App() {
             }
             e.preventDefault();
             void runRef.current();
+            return;
+          case 'app.explain':
+            if (overlayOpen || inField) return;
+            e.preventDefault();
+            void explainRef.current();
             return;
           case 'app.save':
           case 'app.saveAs':

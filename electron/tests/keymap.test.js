@@ -58,5 +58,10 @@ assert.strictEqual(
 assert.strictEqual(commandForEvent({ key: 'X' }, resolveKeymap({})), null);
 
 assert.strictEqual(chordLabel('Ctrl+Shift+F10'), 'Ctrl+Shift+F10');
-assert.ok(APP_COMMANDS.length >= 9);
+assert.deepStrictEqual(DEFAULT_KEYMAP['app.explain'], ['Ctrl+Shift+E']);
+assert.strictEqual(
+  commandForEvent({ key: 'E', ctrlKey: true, shiftKey: true }, resolveKeymap({})),
+  'app.explain',
+);
+assert.ok(APP_COMMANDS.length >= 10);
 console.log('keymap: ok');

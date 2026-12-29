@@ -34,6 +34,7 @@ const scripts = [
   'test:number-text',
   'test:explain-plan',
   'test:explain-plan-sql',
+  'test:explain-plan-ui',
   'test:grid-cursor',
   'test:grid-selection',
   'test:grid-virtualization',

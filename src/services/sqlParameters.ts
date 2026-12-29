@@ -162,6 +162,28 @@ function sqlLiteral(value: unknown): string {
   return `'${text.replace(/'/g, "''")}'`;
 }
 
+/** Inline de TODOS os parâmetros (&nome e :nome) como literais citados.
+    Uso exclusivo do EXPLAIN PLAN, que não aceita binds no statement explicado;
+    o caminho normal de execução continua usando substituteSql + binds. */
+export function inlineSqlParameters(sql: string, values: Record<string, unknown>): string {
+  const text = String(sql ?? '');
+  const spans = scan(text);
+  if (!spans.length) return text;
+  let out = '';
+  let cursor = 0;
+  for (const span of spans) {
+    const key = Object.keys(values).find(name => name.toUpperCase() === span.name.toUpperCase());
+    if (key == null) {
+      throw new Error(`Parâmetro ${span.kind === 'bind' ? ':' : '&'}${span.name} não informado.`);
+    }
+    out += text.slice(cursor, span.start);
+    out += sqlLiteral(values[key]);
+    cursor = span.end;
+  }
+  out += text.slice(cursor);
+  return out;
+}
+
 /** Substitui &nome/&&nome fora de strings/comentários. Texto é sempre citado;
     a única exceção é o literal NULL. */
 export function substituteSql(sql: string, values: Record<string, unknown>): string {

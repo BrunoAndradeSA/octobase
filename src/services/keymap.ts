@@ -5,6 +5,7 @@ import { DEBUG_COMMANDS, chordText, type DebugCommandId } from '../debug/command
 
 export type AppCommandId =
   | 'app.run'
+  | 'app.explain'
   | 'app.save'
   | 'app.saveAs'
   | 'app.open'
@@ -26,6 +27,7 @@ export type CommandDef = {
 
 export const APP_COMMANDS: CommandDef[] = [
   { id: 'app.run', label: 'Executar', group: 'Execução', defaultChords: ['Ctrl+Enter'] },
+  { id: 'app.explain', label: 'Explicar plano', group: 'Execução', defaultChords: ['Ctrl+Shift+E'] },
   { id: 'app.break', label: 'Break (interromper execução)', group: 'Execução', defaultChords: ['Shift+Escape'] },
   { id: 'app.save', label: 'Salvar SQL', group: 'Documento', defaultChords: ['Ctrl+S'] },
   { id: 'app.saveAs', label: 'Salvar SQL como', group: 'Documento', defaultChords: ['Ctrl+Shift+S'] },

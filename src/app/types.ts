@@ -27,6 +27,7 @@ import type { DebugTabState } from '../debug/programDebug';
 import type { FkRef } from '../results/linkedQuery';
 import type { StatementOutcome } from '../services/statementFeedback';
 import type { SqlParameter } from '../services/sqlParameters';
+import type { ExplainPlanData } from '../results/explainPlanModel';
 
 
 /* ------------------------------- Tipos --------------------------------- */
@@ -164,6 +165,8 @@ export type ScriptStatement = {
   loadingMore?: boolean;
   /** Token monotônico da execução: reinicia a ordenação local numa nova execução. */
   runAt?: number;
+  /** Plano de execução visual (ação Explicar): presente só na aba do explain. */
+  plan?: ExplainPlanData;
 };
 export type RunInfo = { ms: number; rows: number; affected: number };
 /** Entrada do transcript da Command Window antes de receber id/sequência. */
@@ -373,6 +376,8 @@ export type SqlParamPromptState = {
   lowerHead: boolean;
   parameters: SqlParameter[];
   initial: Record<string, string>;
+  /** Ação que pediu os parâmetros; 'explain' substitui tudo como literal. */
+  intent?: 'explain';
 };
 
 /** Popup de joins do DER aberto a partir de uma tabela. */

@@ -15,8 +15,10 @@ import type {
 import type { BlobEditState, ClobEditState, LobEditArgs, ResultGridHandle } from './gridModel';
 import type { SqlHistoryEntry } from '../services/sqlHistory';
 import { saveSqlHistory } from '../services/sqlHistory';
-import { scanSqlParameters, substituteSql } from '../services/sqlParameters';
+import { inlineSqlParameters, scanSqlParameters, substituteSql } from '../services/sqlParameters';
 import { api, asPreviewBytes, ipcMessage, statementAtOffset } from '../app/helpers';
+import { cleanStatement, isCommentOnly } from '../../electron/sqlText';
+import { perfProbe } from '../debug/renderMetrics';
 import type { ResultExportEvent } from './ExportMenu';
 import type { Preferences } from '../preferences/preferences';
 import {
@@ -41,6 +43,7 @@ const STRUCTURAL_DDL_VERBS = new Set(['CREATE', 'ALTER', 'DROP', 'RENAME', 'COMM
 export interface ResultsDeps
   extends TabRefs,
     Pick<StatusDeps, 'ok' | 'info' | 'fail' | 'okFor' | 'infoFor' | 'failFor'> {
+  resultRunSeqRef: MutableRefObject<number>;
   resultGridRef: MutableRefObject<ResultGridHandle | null>;
   pendingPostsRef: MutableRefObject<Map<string, Set<Promise<unknown>>>>;
   lobRequestRef: MutableRefObject<number>;
@@ -80,6 +83,7 @@ export function createResultsController(deps: ResultsDeps) {
   const {
     activeTabIdRef,
     tabsRef,
+    resultRunSeqRef,
     resultGridRef,
     pendingPostsRef,
     lobRequestRef,
@@ -213,12 +217,150 @@ export function createResultsController(deps: ResultsDeps) {
       void refreshExplorersForDdl(tab.connectionId, { keepStatusTabId: tabId });
     }
   }
+  /** Ação Explicar (Ctrl+Shift+E): explica a seleção ou o statement sob o
+      cursor e abre uma aba Resultados com a árvore do plano + texto. */
+  async function explainPlanInTab() {
+    const tabId = activeTabIdRef.current;
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    if (!tabId || !tab) {
+      info('Conecte uma conexão antes de explicar o plano.');
+      return;
+    }
+    if (tab.serverKilled) {
+      info('Conexão encerrada pelo servidor — abra uma nova aba.');
+      return;
+    }
+    if (tab.busy === 'run') {
+      info('Já existe uma execução em andamento nesta aba — aguarde ou use Break.');
+      return;
+    }
+    if (tab.program || tab.diagram || tab.command) {
+      info('Explicar plano está disponível apenas na SQL Window.');
+      return;
+    }
+    if (clobEdit || blobEdit) {
+      info('Aplique ou cancele o editor de LOB antes de explicar.');
+      return;
+    }
+    const flushed = await resultGridRef.current?.commitDraft();
+    if (flushed === false) {
+      info('Corrija a edição em andamento antes de explicar.');
+      return;
+    }
+    await waitPendingPosts(tabId);
+    detailSeqRef.current[tabId] = (detailSeqRef.current[tabId] ?? 0) + 1;
+    patchTab(tabId, {
+      objectPanel: null,
+      selected: tab.objectPanel ? null : tab.selected,
+    });
+    const editor = sqlEditorRef.current;
+    const sel = editor?.getSelection();
+    const model = editor?.getModel();
+    const picked = sel && model && !sel.isEmpty() ? model.getValueInRange(sel).trim() : '';
+    const fullScript = model ? model.getValue() : tab.sql;
+    let script = picked || fullScript;
+    let scope = picked ? 'Trecho selecionado (plano) — ' : 'Plano — ';
+    if (!picked && editor && model) {
+      const position = editor.getPosition();
+      const offset = position ? model.getOffsetAt(position) : -1;
+      const current = offset >= 0 ? statementAtOffset(fullScript, offset) ?? '' : '';
+      if (current && current !== fullScript.trim()) {
+        script = current;
+        scope = 'Statement atual (plano) — ';
+      }
+    }
+    const clean = cleanStatement(script);
+    if (!clean || isCommentOnly(clean)) {
+      infoFor(tabId, 'Nenhum statement para explicar.');
+      return;
+    }
+    const parameters = scanSqlParameters(clean);
+    if (parameters.length) {
+      setSqlParamPrompt({
+        tabId,
+        script: clean,
+        scope,
+        lowerHead: false,
+        parameters,
+        initial: sqlParamValuesRef.current[tabId] ?? {},
+        intent: 'explain',
+      });
+      return;
+    }
+    await explainSqlInTab(tabId, clean, scope);
+  }
+
+  async function explainSqlInTab(tabId: string, script: string, scope = '') {
+    const t0 = performance.now();
+    patchTab(tabId, { busy: 'run', bottom: 'results' });
+    try {
+      const clean = cleanStatement(script);
+      if (!clean || isCommentOnly(clean)) {
+        patchTab(tabId, { busy: null });
+        infoFor(tabId, 'Nenhum statement para explicar.');
+        return;
+      }
+      const res = await api().explainPlan(tabId, clean);
+      const elapsedMs = Math.round(performance.now() - t0);
+      perfProbe.record('query.explain', elapsedMs);
+      if (!res || !res.ok) {
+        const message = res && !res.ok ? res.message : 'Falha ao explicar o plano.';
+        patchTab(tabId, {
+          execTabs: [{ sql: clean, ok: false, error: message, runAt: ++resultRunSeqRef.current }],
+          execIdx: 0,
+          lastRun: { ms: elapsedMs, rows: 0, affected: 0 },
+          busy: null,
+          ...(res && !res.ok && typeof res.pendingTx === 'boolean'
+            ? { txPending: res.pendingTx }
+            : {}),
+        });
+        failFor(tabId, 'Erro ao explicar plano', new Error(message));
+        return;
+      }
+      const statement: ScriptStatement = {
+        sql: clean,
+        ok: true,
+        runAt: ++resultRunSeqRef.current,
+        plan: { rows: res.rows, text: res.text, warnings: res.warnings },
+        outcome: { kind: 'other', verb: 'EXPLAIN' },
+      };
+      patchTab(tabId, {
+        txPending: Boolean(res.pendingTx),
+        execTabs: [statement],
+        execIdx: 0,
+        lastRun: { ms: elapsedMs, rows: 0, affected: 0 },
+        busy: null,
+        lastError: null,
+      });
+      const warningNote = res.warnings.length ? ` · ${res.warnings.length} aviso(s)` : '';
+      okFor(
+        tabId,
+        `${scope}Plano explicado — ${res.rows.length} operação(ões) em ${elapsedMs} ms${warningNote}.`,
+      );
+    } catch (e: any) {
+      perfProbe.record('query.explain', Math.round(performance.now() - t0));
+      patchTab(tabId, { busy: null });
+      failFor(tabId, 'Erro ao explicar plano', e);
+    }
+  }
+
   /** Confirmação do diálogo de parâmetros: substitui &nome e manda :binds. */
   function executeSqlWithParameters(values: Record<string, string>) {
     const prompt = sqlParamPrompt;
     if (!prompt) return;
     setSqlParamPrompt(null);
     sqlParamValuesRef.current[prompt.tabId] = values;
+    if (prompt.intent === 'explain') {
+      let inlined: string;
+      try {
+        inlined = inlineSqlParameters(prompt.script, values);
+      } catch (e: any) {
+        failFor(prompt.tabId, 'Parâmetros inválidos', e);
+        return;
+      }
+      void explainSqlInTab(prompt.tabId, inlined, prompt.scope);
+      return;
+    }
     let substituted: string;
     try {
       substituted = substituteSql(prompt.script, values);
@@ -830,6 +972,7 @@ export function createResultsController(deps: ResultsDeps) {
 
   return {
     run,
+    explainPlanInTab,
     refreshAfterExecution,
     executeSqlWithParameters,
     insertRecallSql,

@@ -35,6 +35,7 @@ import {
   IconFolder,
   IconHistory,
   IconIndent,
+  IconLayers,
   IconPrompt,
   IconStop,
   IconTerminal,
@@ -52,6 +53,7 @@ import type { InvalidDialogState } from '../app/types';
 /** Wiring estável do Monaco da SQL Window (refs do App; identidade fixa). */
 type SqlWiring = {
   runRef: { current: () => void | Promise<void> };
+  explainRef: { current: () => void | Promise<void> };
   sqlEditorRef: { current: Parameters<OnMount>[0] | null };
   sqlMonacoRef: { current: Parameters<OnMount>[1] | null };
   sqlLayoutCleanupRef: { current: (() => void) | null };
@@ -136,6 +138,7 @@ function SqlWorkspaceInner({
   const diagramActive = useActiveTabField(t => Boolean(t?.diagram));
   const {
     runRef,
+    explainRef,
     sqlEditorRef,
     sqlMonacoRef,
     sqlLayoutCleanupRef,
@@ -165,6 +168,7 @@ function SqlWorkspaceInner({
     keymapCleanupRef.current?.();
     keymapCleanupRef.current = installMonacoKeymap(monaco, editor, keymap, {
       'app.run': () => void runRef.current(),
+      'app.explain': () => void explainRef.current(),
       'app.save': () => actionsRef.current.save(false),
       'app.saveAs': () => actionsRef.current.save(true),
       'app.open': () => actionsRef.current.open(),
@@ -174,7 +178,7 @@ function SqlWorkspaceInner({
       keymapCleanupRef.current?.();
       keymapCleanupRef.current = null;
     };
-  }, [editorReady, keymap, runRef, sqlEditorRef, sqlMonacoRef]);
+  }, [editorReady, keymap, runRef, explainRef, sqlEditorRef, sqlMonacoRef]);
 
   return (
       <section
@@ -220,6 +224,17 @@ function SqlWorkspaceInner({
                 onClick={onBreak}
               />
             )}
+            <ActionButton
+              iconOnly
+              label="Explicar plano"
+              icon={<IconLayers />}
+              shortcut={chordFor('app.explain') || null}
+              disabled={!tabId || busyRun || programActive || diagramActive || serverKilled || clientBlocked}
+              title={`Explicar o plano da seleção ou do statement sob o cursor — árvore visual + plano em texto${
+                chordFor('app.explain') ? ` (${chordFor('app.explain')})` : ''
+              }`}
+              onClick={() => void explainRef.current()}
+            />
             <ActionButton
               iconOnly
               label="Abrir arquivo .sql"
