@@ -2482,7 +2482,6 @@ select.input {
 .explain-row {
   position: relative;
   min-width: 0;
-  border-radius: 6px;
   transition: background-color var(--t-fast) var(--ease-soft);
 }
 
@@ -2490,9 +2489,19 @@ select.input {
   background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }
 
-.explain-row.is-critical {
-  background: color-mix(in srgb, var(--danger) 6%, transparent);
-  box-shadow: inset 2px 0 0 var(--danger);
+/* Custo relativo ao maior custo do plano: alto/--danger, médio/--warn,
+   baixo/--ok. A cor acompanha o texto, o glifo, a barra e as métricas; o
+   número do custo e o aria-label continuam sendo o indicador principal. */
+.explain-row.is-cost-high {
+  --cost-tone: var(--danger);
+}
+
+.explain-row.is-cost-medium {
+  --cost-tone: var(--warn);
+}
+
+.explain-row.is-cost-low {
+  --cost-tone: var(--ok);
 }
 
 .explain-row__line {
@@ -2545,11 +2554,7 @@ select.input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
-}
-
-.explain-row.is-critical .explain-row__glyph {
-  color: var(--danger);
+  color: var(--cost-tone, var(--text-muted));
 }
 
 .explain-row__body {
@@ -2571,7 +2576,7 @@ select.input {
   font-size: var(--fs-small);
   font-weight: 600;
   letter-spacing: -0.005em;
-  color: var(--text-primary);
+  color: var(--cost-tone, var(--text-primary));
 }
 
 .explain-row__options {
@@ -2588,7 +2593,8 @@ select.input {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--danger);
+  color: var(--text-secondary);
+  opacity: 0.8;
 }
 
 .explain-row__meta {
@@ -2607,7 +2613,7 @@ select.input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--cost-tone, var(--text-secondary));
 }
 
 .explain-row__type {
@@ -2635,11 +2641,7 @@ select.input {
   width: var(--cost-pct, 0%);
   height: 100%;
   border-radius: 99px;
-  background: color-mix(in srgb, var(--text-secondary) 50%, transparent);
-}
-
-.explain-row.is-critical .explain-row__bar-fill {
-  background: var(--danger);
+  background: var(--cost-tone, color-mix(in srgb, var(--text-secondary) 50%, transparent));
 }
 
 .explain-row__metrics {
@@ -2662,7 +2664,7 @@ select.input {
   font-family: var(--font-mono);
   font-size: var(--fs-num);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--cost-tone, var(--text-secondary));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2670,10 +2672,6 @@ select.input {
 .explain-metric__label {
   font-size: 9.5px;
   color: var(--text-muted);
-}
-
-.explain-row.is-critical .explain-metric__value {
-  color: var(--text-primary);
 }
 
 .explain-pred {

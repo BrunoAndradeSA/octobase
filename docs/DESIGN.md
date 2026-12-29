@@ -257,9 +257,12 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   árvore aninhada com filete de 1px por nível e nós recolhíveis (chevron por operação com
   filhos + `Recolher tudo`/`Expandir tudo`), glifo por tipo de operação, operação/opções em
   destaque, objeto + `#id`/qblock em mono e barras proporcionais de custo (trilho
-  `--grid-line`), métricas tabulares de custo/linhas alinhadas à direita. O caminho crítico
-  usa filete `--danger`, lavado de danger, barra danger e o rótulo textual `crítico` (cor
-  nunca é o único indicador); predicados de acesso/filtro ficam em `<details>` com corpo
+  `--grid-line`), métricas tabulares de custo/linhas alinhadas à direita. O custo relativo
+  ao maior custo do plano colore texto, glifo, barra e métricas: alto (≥ 2/3) em `--danger`,
+  médio (≥ 1/3) em `--warn` e baixo em `--ok` — o número do custo e o `aria-label` (`alto`/
+  `médio`/`baixo`) seguem sendo o indicador principal. O caminho crítico é indicado só pelo
+  rótulo textual `crítico` + `aria-label`, sem cápsula/fundo/filete vermelho na linha;
+  predicados de acesso/filtro ficam em `<details>` com corpo
   mono recuado. Avisos (texto indisponível/limpeza) e plano vazio usam
   `notice--warn`/estado honesto; erro (`PLAN_TABLE` ausente → orientação para
   `utlxplan.sql`) cai no bloco de erro da aba. `EXPLAIN PLAN` marca `txPending` com

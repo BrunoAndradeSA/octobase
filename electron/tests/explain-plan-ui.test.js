@@ -96,6 +96,27 @@ const fallbackHtml = renderToStaticMarkup(
 );
 assert.match(fallbackHtml, /Custo total 5/);
 
+/* Cor por custo relativo ao maior custo do plano: >= 2/3 alto (danger),
+   >= 1/3 médio (warn), abaixo baixo (ok). O número e o aria-label carregam o
+   valor; a cor não é o único indicador. */
+const levelTree = buildExplainTree([
+  row({ id: 0, parentId: null, cost: 90 }),
+  row({ id: 1, parentId: 0, position: 1, cost: 45 }),
+  row({ id: 2, parentId: 1, position: 1, cost: 10 }),
+]);
+const levelHtml = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, { tree: levelTree, text: null, warnings: [] }),
+);
+assert.match(levelHtml, /is-cost-high/);
+assert.match(levelHtml, /is-cost-medium/);
+assert.match(levelHtml, /is-cost-low/);
+assert.match(levelHtml, /data-cost-level="high"/);
+assert.match(levelHtml, /data-cost-level="medium"/);
+assert.match(levelHtml, /data-cost-level="low"/);
+assert.match(levelHtml, /custo 90 \(alto\)/);
+assert.match(levelHtml, /custo 45 \(médio\)/);
+assert.match(levelHtml, /custo 10 \(baixo\)/);
+
 /* Contexto do SQL explicado aparece truncado no cabeçalho. */
 const withSql = renderToStaticMarkup(
   React.createElement(ExplainPlanView, {

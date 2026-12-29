@@ -690,8 +690,12 @@ motivo aqui.
   ORA-01780) e parâmetros `&nome`/`:nome` são inline como literais antes de
   explicar (`inlineSqlParameters`; o caminho normal de execução continua com
   `substituteSql` + binds). O resultado é uma aba `ScriptStatement.plan`
-  renderizada por `ExplainPlanView` (árvore por `ID/PARENT_ID`, caminho crítico
-  em `--danger` + custo em mono, predicados em `<details>`, texto copiável).
+  renderizada por `ExplainPlanView` (árvore por `ID/PARENT_ID`, predicados em
+  `<details>`, texto copiável); a cor do texto/glifo/barra/métricas segue o custo
+  relativo ao maior custo do plano (≥ 2/3 alto em `--danger`, ≥ 1/3 médio em
+  `--warn`, abaixo baixo em `--ok`; número e `aria-label` são o indicador
+  principal) e o caminho crítico usa só o rótulo textual `crítico` +
+  `aria-label`, sem cápsula vermelha na linha.
   Cobertura: `test:explain-plan`, `test:explain-plan-sql`, `test:explain-plan-ui`,
   `test:ipc-schema` (81 canais), `test:keymap`, `test:sql-parameters` e smoke
   opt-in `test:explain-plan:ui`; `npm test`, `npm run lint`,

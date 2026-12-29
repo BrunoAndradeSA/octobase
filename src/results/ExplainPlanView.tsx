@@ -69,6 +69,23 @@ function finiteCost(node: ExplainNode): number {
   return typeof node.row.cost === 'number' && Number.isFinite(node.row.cost) ? node.row.cost : 0;
 }
 
+type CostLevel = 'high' | 'medium' | 'low';
+
+const COST_LEVEL_LABEL: Record<CostLevel, string> = {
+  high: 'alto',
+  medium: 'médio',
+  low: 'baixo',
+};
+
+/* Faixas relativas ao maior custo do plano: >= 2/3 alto, >= 1/3 médio,
+   abaixo disso baixo. Sem custo numérico fica neutro. */
+function costLevel(cost: number | null | undefined, maxCost: number): CostLevel | null {
+  if (typeof cost !== 'number' || !Number.isFinite(cost) || maxCost <= 0) return null;
+  if (cost >= (maxCost * 2) / 3) return 'high';
+  if (cost >= maxCost / 3) return 'medium';
+  return 'low';
+}
+
 type PlanNodeProps = {
   node: ExplainNode;
   critical: ReadonlySet<ExplainNode>;
@@ -82,13 +99,14 @@ function PlanNode({ node, critical, collapsed, maxCost, onToggle }: PlanNodeProp
   const hasChildren = node.children.length > 0;
   const isCollapsed = collapsed.has(id);
   const isCritical = critical.has(node);
+  const level = costLevel(node.row.cost, maxCost);
   const label = [node.row.operation, node.row.options].filter(Boolean).join(' ');
   const obj = objectLabel(node);
   const aria = `#${id} ${label}${obj ? ` ${obj}` : ''} — custo ${formatCost(
     node.row.cost,
-  )}, cardinalidade ${formatCardinality(node.row.cardinality)}${
-    isCritical ? ', caminho crítico' : ''
-  }`;
+  )}${level ? ` (${COST_LEVEL_LABEL[level]})` : ''}, cardinalidade ${formatCardinality(
+    node.row.cardinality,
+  )}${isCritical ? ', caminho crítico' : ''}`;
   const cost = finiteCost(node);
   const barPct = maxCost > 0 ? Math.max(2, Math.min(100, Math.round((cost / maxCost) * 100))) : 0;
   const Glyph = operationIcon(node.row.operation);
@@ -99,8 +117,9 @@ function PlanNode({ node, critical, collapsed, maxCost, onToggle }: PlanNodeProp
       <div
         className={`explain-row${isCritical ? ' is-critical' : ''}${
           isCollapsed ? ' is-collapsed' : ''
-        }`}
+        }${level ? ` is-cost-${level}` : ''}`}
         data-id={id}
+        data-cost-level={level ?? undefined}
         aria-label={aria}
         style={{ '--cost-pct': `${barPct}%` } as CSSProperties}
       >
