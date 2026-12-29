@@ -627,6 +627,7 @@ function ResultsPanelInner({
                           tree={execPlanTree}
                           text={execTab.plan.text}
                           warnings={execTab.plan.warnings}
+                          txPending={txPending}
                         />
                       ) : execRows || (execTab.columns?.length && execTab.outcome?.kind === 'query') ? (
                         <>

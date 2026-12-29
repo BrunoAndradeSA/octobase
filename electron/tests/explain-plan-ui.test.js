@@ -56,21 +56,38 @@ assert.match(html, /SCOTT\.EMP/);
 assert.match(html, /is-critical/);
 assert.match(html, /custo 10/);
 assert.match(html, /&quot;DEPTNO&quot;=10/);
+assert.match(html, /caminho crítico/);
+assert.match(html, /explain-row__critical/);
 assert.doesNotMatch(html, /Copiar/);
 assert.doesNotMatch(html, /Plano em texto/);
+assert.doesNotMatch(html, /Transação aberta/);
 
 const withText = renderToStaticMarkup(
   React.createElement(ExplainPlanView, {
     tree,
     text: 'PLAN TABLE OUTPUT',
     warnings: ['Texto do plano indisponível: sem privilégio'],
+    txPending: true,
     onCopyText: () => {},
   }),
 );
 assert.match(withText, /Plano em texto/);
+assert.match(withText, /<details class="explain-text">/);
+assert.match(withText, /<summary class="explain-text__head">/);
 assert.match(withText, /PLAN TABLE OUTPUT/);
 assert.match(withText, /Copiar/);
 assert.match(withText, /Texto do plano indisponível/);
+assert.match(withText, /Transação aberta/);
+
+/* Custo total cai no somatório do caminho crítico quando o COST da raiz é NULL. */
+const fallbackTree = buildExplainTree([
+  row({ id: 0, parentId: null, cost: null }),
+  row({ id: 1, parentId: 0, position: 1, cost: 5, cardinality: 1 }),
+]);
+const fallbackHtml = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, { tree: fallbackTree, text: null, warnings: [] }),
+);
+assert.match(fallbackHtml, /Custo total 5/);
 
 const nullCost = buildExplainTree([row({ id: 0, cost: null, cardinality: null })]);
 const nullHtml = renderToStaticMarkup(

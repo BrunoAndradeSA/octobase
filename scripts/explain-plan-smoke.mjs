@@ -65,7 +65,7 @@ try {
     setter.call(input, '10');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const button = [...document.querySelectorAll('.dialog--sql-params button')].find(b =>
-      /Executar/.test(b.innerText ?? '')) ?? [...document.querySelectorAll('button')].find(b => /Executar/.test(b.innerText ?? '') && !b.closest('.workspace__sql .toolbar'));
+      /Explicar|Executar/.test(b.innerText ?? '')) ?? [...document.querySelectorAll('button')].find(b => /Explicar|Executar/.test(b.innerText ?? '') && !b.closest('.workspace__sql .toolbar'));
     button?.click();
     return Boolean(button);
   })()`);

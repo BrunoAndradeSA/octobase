@@ -17,7 +17,7 @@ import type { SqlHistoryEntry } from '../services/sqlHistory';
 import { saveSqlHistory } from '../services/sqlHistory';
 import { inlineSqlParameters, scanSqlParameters, substituteSql } from '../services/sqlParameters';
 import { api, asPreviewBytes, ipcMessage, statementAtOffset } from '../app/helpers';
-import { cleanStatement, isCommentOnly } from '../../electron/sqlText';
+import { cleanStatement, isCommentOnly, isPlsql } from '../../electron/sqlText';
 import { perfProbe } from '../debug/renderMetrics';
 import type { ResultExportEvent } from './ExportMenu';
 import type { Preferences } from '../preferences/preferences';
@@ -272,6 +272,13 @@ export function createResultsController(deps: ResultsDeps) {
     const clean = cleanStatement(script);
     if (!clean || isCommentOnly(clean)) {
       infoFor(tabId, 'Nenhum statement para explicar.');
+      return;
+    }
+    if (isPlsql(clean)) {
+      infoFor(
+        tabId,
+        'Explicar plano vale para SELECT/INSERT/UPDATE/DELETE/MERGE; use Ctrl+Enter para executar blocos PL/SQL.',
+      );
       return;
     }
     const parameters = scanSqlParameters(clean);

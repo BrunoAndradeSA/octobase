@@ -62,4 +62,22 @@ assert.ok(/PLAN_TABLE/.test(friendly));
 assert.ok(/utlxplan\.sql/.test(friendly));
 assert.strictEqual(friendlyExplainError('ORA-00942', 'erro original'), 'erro original');
 
+/* Falha ao ler a PLAN_TABLE (coluna canônica ausente em tabela antiga ou
+   objeto inacessível) também vira orientação de utlxplan.sql; o ORA-00942 do
+   statement explicado continua cru. */
+const friendlyRead = friendlyExplainError('ORA-00904', '"QBLOCK_NAME": invalid identifier', true);
+assert.ok(/PLAN_TABLE/.test(friendlyRead));
+assert.ok(/utlxplan\.sql/.test(friendlyRead));
+const friendlyRead942 = friendlyExplainError(
+  'ORA-00942',
+  'ORA-00942: table or view does not exist',
+  true,
+);
+assert.ok(/PLAN_TABLE/.test(friendlyRead942));
+assert.ok(/utlxplan\.sql/.test(friendlyRead942));
+assert.strictEqual(
+  friendlyExplainError('ORA-00942', 'ORA-00942: table or view does not exist'),
+  'ORA-00942: table or view does not exist',
+);
+
 console.log('explain-plan-sql: ok');

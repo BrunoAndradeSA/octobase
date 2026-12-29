@@ -50,15 +50,22 @@ export function planDeleteSql(statementId: string): string {
   return `DELETE FROM PLAN_TABLE WHERE STATEMENT_ID = :1`;
 }
 
-export function friendlyExplainError(code: string | number | null, message: string): string {
+export function friendlyExplainError(
+  code: string | number | null,
+  message: string,
+  readingPlanTable = false,
+): string {
   const codeText = String(code ?? '');
   const messageText = String(message ?? '');
-  if (
+  const tableProblem =
     /ORA-02404/i.test(codeText) ||
     /ORA-02404/i.test(messageText) ||
-    (/PLAN_TABLE/i.test(messageText) && /does not exist|não existe|inexistente/i.test(messageText))
-  ) {
-    return 'PLAN_TABLE ausente ou inválida. Crie a tabela com o script utlxplan.sql do Oracle e tente novamente.';
+    (/PLAN_TABLE/i.test(messageText) && /does not exist|não existe|inexistente/i.test(messageText)) ||
+    /* Falhas na leitura estruturada (coluna canônica ausente ou objeto
+       inacessível) são da PLAN_TABLE, não do statement explicado. */
+    (readingPlanTable && /ORA-00904|ORA-00942/i.test(`${codeText} ${messageText}`));
+  if (tableProblem) {
+    return 'PLAN_TABLE ausente, sem acesso ou inválida. Crie/atualize a tabela com o script utlxplan.sql do Oracle e tente novamente.';
   }
   return messageText || 'Falha ao explicar o plano de execução.';
 }

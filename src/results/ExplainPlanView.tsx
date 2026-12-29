@@ -14,6 +14,7 @@ export type ExplainPlanViewProps = {
   tree: ExplainTree;
   text: string | null;
   warnings: string[];
+  txPending?: boolean;
   onCopyText?: () => void;
 };
 
@@ -23,20 +24,42 @@ function objectLabel(node: ExplainNode): string {
   return objectName ?? '';
 }
 
-export function ExplainPlanView({ tree, text, warnings, onCopyText }: ExplainPlanViewProps) {
+export function ExplainPlanView({
+  tree,
+  text,
+  warnings,
+  txPending = false,
+  onCopyText,
+}: ExplainPlanViewProps) {
   const [copied, setCopied] = useState(false);
-  const critical = useMemo(() => new Set(criticalPath(tree.root)), [tree.root]);
-  const totalCost = tree.root?.row.cost ?? null;
+  const criticalNodes = useMemo(() => criticalPath(tree.root), [tree.root]);
+  const critical = useMemo(() => new Set(criticalNodes), [criticalNodes]);
+  const pathCost = criticalNodes.reduce(
+    (sum, node) =>
+      sum +
+      (typeof node.row.cost === 'number' && Number.isFinite(node.row.cost) ? node.row.cost : 0),
+    0,
+  );
+  const totalCost = tree.root
+    ? tree.root.row.cost ?? (criticalNodes.length ? pathCost : null)
+    : null;
   const totalLabel = tree.root ? `Custo total ${formatCost(totalCost)}` : 'Plano vazio';
   const countLabel = `${tree.nodes.length} operação(ões)`;
 
-  const copy = () => {
+  const copy = async () => {
     if (!text) return;
-    if (onCopyText) onCopyText();
-    else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text).catch(() => {});
+    try {
+      if (onCopyText) onCopyText();
+      else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        throw new Error('Clipboard indisponível');
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
     }
-    setCopied(true);
   };
 
   return (
@@ -45,6 +68,12 @@ export function ExplainPlanView({ tree, text, warnings, onCopyText }: ExplainPla
         <h3 className="explain__title">Plano de execução</h3>
         <span className="explain__meta">{`${totalLabel} · ${countLabel}`}</span>
       </header>
+
+      {txPending && (
+        <p className="explain__tx-hint">
+          Transação aberta — use Commit (Ctrl+Shift+F10) ou Rollback (Ctrl+Shift+F11).
+        </p>
+      )}
 
       {warnings.length > 0 && (
         <div className="notice notice--warn explain__warnings" role="status">
@@ -68,7 +97,9 @@ export function ExplainPlanView({ tree, text, warnings, onCopyText }: ExplainPla
             const obj = objectLabel(node);
             const aria = `#${node.row.id} ${label}${obj ? ` ${obj}` : ''} — custo ${formatCost(
               node.row.cost,
-            )}, cardinalidade ${formatCardinality(node.row.cardinality)}`;
+            )}, cardinalidade ${formatCardinality(node.row.cardinality)}${
+              isCritical ? ', caminho crítico' : ''
+            }`;
             return (
               <div
                 key={node.row.id}
@@ -84,6 +115,11 @@ export function ExplainPlanView({ tree, text, warnings, onCopyText }: ExplainPla
                   {obj && <span className="explain-row__obj">{obj}</span>}
                   {node.row.objectType && (
                     <span className="explain-row__type">{node.row.objectType}</span>
+                  )}
+                  {isCritical && (
+                    <span className="explain-row__critical" title="Caminho crítico">
+                      crítico
+                    </span>
                   )}
                   <span className="explain-row__metrics">
                     <span className="explain-row__metric">{`custo ${formatCost(
@@ -116,15 +152,25 @@ export function ExplainPlanView({ tree, text, warnings, onCopyText }: ExplainPla
       )}
 
       {text && (
-        <section className="explain-text" aria-label="Plano em texto">
-          <div className="explain-text__head">
-            <h4>Plano em texto</h4>
-            <button type="button" className="btn btn--ghost btn--compact" onClick={copy}>
-              {copied ? 'Copiado' : 'Copiar'}
-            </button>
-          </div>
+        <details className="explain-text">
+          <summary className="explain-text__head">
+            <span className="explain-text__summary">
+              <h4>Plano em texto</h4>
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                onClick={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  void copy();
+                }}
+              >
+                {copied ? 'Copiado' : 'Copiar'}
+              </button>
+            </span>
+          </summary>
           <pre className="explain-text__pre">{text}</pre>
-        </section>
+        </details>
       )}
     </div>
   );

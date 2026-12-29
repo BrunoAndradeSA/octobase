@@ -1213,11 +1213,18 @@ export function AppView({ vm }: { vm: AppViewModel }) {
         <SqlParametersDialog
           parameters={sqlParamPrompt.parameters}
           initial={sqlParamPrompt.initial}
+          intent={sqlParamPrompt.intent}
           onSubmit={executeSqlWithParameters}
           onClose={() => {
             const prompt = sqlParamPrompt;
             setSqlParamPrompt(null);
-            if (prompt) infoFor(prompt.tabId, 'Execução cancelada — parâmetros não informados.');
+            if (prompt)
+              infoFor(
+                prompt.tabId,
+                prompt.intent === 'explain'
+                  ? 'Plano cancelado — parâmetros não informados.'
+                  : 'Execução cancelada — parâmetros não informados.',
+              );
           }}
         />
       )}

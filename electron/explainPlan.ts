@@ -13,6 +13,7 @@ import {
 } from './oracleSessions';
 import { lobRegistry } from './lobRegistry';
 import { nextTxDirty } from './tx-state';
+import { cleanStatement, isCommentOnly, isPlsql } from './sqlText';
 import type { ExplainPlanResponse, ExplainPlanRow } from './ipcApiTypes';
 import {
   explainStatementSql,
@@ -57,12 +58,18 @@ function normalizeRow(raw: any, index: number): ExplainPlanRow {
   };
 }
 
+function oracleErrorCode(error: any): string {
+  const num = error?.errorNum;
+  return String(error?.code ?? (num != null ? `ORA-${String(num).padStart(5, '0')}` : 'E_EXPLAIN'));
+}
+
 export async function explainPlan(
   session: OracleSession,
   statement: string,
 ): Promise<ExplainPlanResponse> {
-  const clean = String(statement ?? '').trim();
-  if (!clean) {
+  const raw = String(statement ?? '').trim();
+  const clean = cleanStatement(raw);
+  if (!raw || !clean || isCommentOnly(clean)) {
     return {
       ok: false,
       code: 'E_EMPTY',
@@ -70,11 +77,20 @@ export async function explainPlan(
       pendingTx: session.txDirty,
     };
   }
-  const statementId = makeStatementId();
-  const explainSql = explainStatementSql(statementId, clean);
+  if (isPlsql(clean)) {
+    return {
+      ok: false,
+      code: 'E_PLSQL',
+      message: 'EXPLAIN PLAN não explica blocos PL/SQL — use Ctrl+Enter para executar.',
+      pendingTx: session.txDirty,
+    };
+  }
   const warnings: string[] = [];
+  let statementId = '';
   let explained = false;
   try {
+    statementId = makeStatementId();
+    const explainSql = explainStatementSql(statementId, clean);
     await session.conn.execute(explainSql, [], {
       outFormat: oracledb.OUT_FORMAT_OBJECT,
       autoCommit: false,
@@ -82,10 +98,21 @@ export async function explainPlan(
     explained = true;
     session.txDirty = nextTxDirty(session.txDirty, explainSql);
 
-    const result = await session.conn.execute(planQuerySql(statementId), [statementId], {
-      outFormat: oracledb.OUT_FORMAT_OBJECT,
-    });
-    const rows = ((result.rows as any[]) ?? []).map((raw, index) => normalizeRow(raw, index));
+    let result: any;
+    try {
+      result = await session.conn.execute(planQuerySql(statementId), [statementId], {
+        outFormat: oracledb.OUT_FORMAT_OBJECT,
+      });
+    } catch (error: any) {
+      const code = oracleErrorCode(error);
+      return {
+        ok: false,
+        code,
+        message: friendlyExplainError(code, String(error?.message ?? error), true),
+        pendingTx: session.txDirty,
+      };
+    }
+    const rows = ((result.rows as any[]) ?? []).map((rawRow, index) => normalizeRow(rawRow, index));
 
     let text: string | null = null;
     try {
@@ -104,10 +131,7 @@ export async function explainPlan(
 
     return { ok: true, rows, text, warnings, pendingTx: session.txDirty };
   } catch (error: any) {
-    const num = error?.errorNum;
-    const code = String(
-      error?.code ?? (num != null ? `ORA-${String(num).padStart(5, '0')}` : 'E_EXPLAIN'),
-    );
+    const code = oracleErrorCode(error);
     return {
       ok: false,
       code,
@@ -115,7 +139,7 @@ export async function explainPlan(
       pendingTx: session.txDirty,
     };
   } finally {
-    if (explained) {
+    if (explained && statementId) {
       try {
         await session.conn.execute(planDeleteSql(statementId), [statementId], {
           outFormat: oracledb.OUT_FORMAT_OBJECT,

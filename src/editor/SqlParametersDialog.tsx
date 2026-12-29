@@ -9,11 +9,13 @@ import type { SqlParameter } from '../services/sqlParameters';
 type Props = {
   parameters: SqlParameter[];
   initial: Record<string, string>;
+  intent?: 'explain';
   onSubmit: (values: Record<string, string>) => void;
   onClose: () => void;
 };
 
-export function SqlParametersDialog({ parameters, initial, onSubmit, onClose }: Props) {
+export function SqlParametersDialog({ parameters, initial, intent, onSubmit, onClose }: Props) {
+  const isExplain = intent === 'explain';
   const [values, setValues] = useState<Record<string, string>>(() => {
     const next: Record<string, string> = {};
     for (const parameter of parameters) next[parameter.name] = initial[parameter.name] ?? '';
@@ -22,7 +24,7 @@ export function SqlParametersDialog({ parameters, initial, onSubmit, onClose }: 
   const submit = () => onSubmit(values);
   return (
     <Modal
-      title="Parâmetros da execução"
+      title={isExplain ? 'Parâmetros do plano' : 'Parâmetros da execução'}
       className="dialog--sql-params"
       describedBy="sql-params-desc"
       onClose={onClose}
@@ -33,14 +35,24 @@ export function SqlParametersDialog({ parameters, initial, onSubmit, onClose }: 
           </button>
           <button type="button" className="btn btn--primary" onClick={submit}>
             <IconPlay />
-            Executar
+            {isExplain ? 'Explicar plano' : 'Executar'}
           </button>
         </div>
       }
     >
       <p className="dialog__text" id="sql-params-desc">
-        Preencha os parâmetros detectados no SQL. Texto de <code>&amp;nome</code> é citado e
-        escapado; <code>:nome</code> viaja como bind (nunca interpolado).
+        {isExplain ? (
+          <>
+            Preencha os parâmetros detectados no SQL. Para <strong>EXPLAIN PLAN</strong>,{' '}
+            <code>&amp;nome</code> e <code>:nome</code> são substituídos como literais citados e
+            escapados (o plano não aceita binds no statement explicado).
+          </>
+        ) : (
+          <>
+            Preencha os parâmetros detectados no SQL. Texto de <code>&amp;nome</code> é citado e
+            escapado; <code>:nome</code> viaja como bind (nunca interpolado).
+          </>
+        )}
       </p>
       {parameters.map((parameter, index) => (
         <div className="field" key={`${parameter.kind}-${parameter.name}`}>
