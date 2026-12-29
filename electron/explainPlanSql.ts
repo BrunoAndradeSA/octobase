@@ -8,8 +8,13 @@ export function makeStatementId(now: number = Date.now()): string {
 
 export function explainStatementSql(statementId: string, statement: string): string {
   if (!statementId) throw new Error('statementId obrigatório para EXPLAIN PLAN.');
+  /* Oracle exige literal em SET STATEMENT_ID (bind gera ORA-01780); o id é
+     gerado internamente ([A-Z0-9]) e validado para nunca haver injeção. */
+  if (!/^[A-Za-z0-9_$#]+$/.test(statementId)) {
+    throw new Error('STATEMENT_ID inválido para EXPLAIN PLAN.');
+  }
   const clean = cleanStatement(String(statement ?? ''));
-  return `EXPLAIN PLAN SET STATEMENT_ID = :1 FOR ${clean}`;
+  return `EXPLAIN PLAN SET STATEMENT_ID = '${statementId}' FOR ${clean}`;
 }
 
 export function planQuerySql(statementId: string): string {

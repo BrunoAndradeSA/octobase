@@ -19,9 +19,13 @@ assert.notStrictEqual(idA, idB);
 assert.match(idA, /^[A-Z0-9]+$/);
 
 const explain = explainStatementSql('OCTO1', '  select * from emp where rownum <= 10 ;  ');
-assert.ok(explain.startsWith('EXPLAIN PLAN SET STATEMENT_ID = :1 FOR '));
+assert.ok(explain.startsWith("EXPLAIN PLAN SET STATEMENT_ID = 'OCTO1' FOR "));
 assert.ok(explain.endsWith('select * from emp where rownum <= 10'));
 assert.ok(!explain.endsWith(';'));
+assert.throws(
+  () => explainStatementSql("x'; drop table emp; --", 'select 1 from dual'),
+  /STATEMENT_ID inválido/,
+);
 
 const query = planQuerySql('OCTO1');
 for (const alias of [

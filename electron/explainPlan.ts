@@ -4,7 +4,14 @@
    na PLAN_TABLE e abre transação — nunca faz commit implícito). */
 import oracledb from 'oracledb';
 import { handleIpc } from './ipcRegistry';
-import { sessionOf, withSessionOp, type OracleSession } from './oracleSessions';
+import {
+  editRegistry,
+  resultCursors,
+  sessionOf,
+  withSessionOp,
+  type OracleSession,
+} from './oracleSessions';
+import { lobRegistry } from './lobRegistry';
 import { nextTxDirty } from './tx-state';
 import type { ExplainPlanResponse, ExplainPlanRow } from './ipcApiTypes';
 import {
@@ -68,7 +75,7 @@ export async function explainPlan(
   const warnings: string[] = [];
   let explained = false;
   try {
-    await session.conn.execute(explainSql, [statementId], {
+    await session.conn.execute(explainSql, [], {
       outFormat: oracledb.OUT_FORMAT_OBJECT,
       autoCommit: false,
     });
@@ -127,7 +134,14 @@ export async function explainPlanForSession(
 ): Promise<ExplainPlanResponse> {
   try {
     const session = sessionOf(sessionId);
-    return await withSessionOp(session, () => explainPlan(session, statement));
+    return await withSessionOp(session, async () => {
+      /* Explicar substitui as abas de resultado da SQL Window: tokens de
+         cursor/LOB/edição da execução anterior deixam de valer. */
+      await resultCursors.closeSession(session.id);
+      lobRegistry.dropSession(session.id);
+      editRegistry.dropSession(session.id);
+      return explainPlan(session, statement);
+    });
   } catch (error: any) {
     return {
       ok: false,
