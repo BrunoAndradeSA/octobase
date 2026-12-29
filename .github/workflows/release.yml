@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x64 (AppImage + deb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Linux packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libaio1t64 libcrypt1 || sudo apt-get install -y libaio1 libcrypt1
+      - run: npm ci
+      - name: Fetch Instant Client (Linux)
+        run: node scripts/fetch-instantclient.mjs --platform linux-x64
+      - name: Build Linux artifacts
+        run: npm run dist:linux
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            release/OctoBase-*.AppImage
+            release/OctoBase-*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x64 (NSIS + portable)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch Instant Client (Windows)
+        run: node scripts/fetch-instantclient.mjs --platform win32-x64
+      - name: Prune oracledb glues (Windows)
+        run: |
+          node scripts/prune-oracledb-glues.mjs --restore
+          node scripts/prune-oracledb-glues.mjs --platform win32-x64
+      - name: Build
+        run: npm run build
+      - name: Package Windows artifacts
+        run: npx electron-builder --win --x64
+      - name: Verify unpacked package
+        run: node scripts/verify-package.mjs --dir release/win-unpacked --platform win32-x64
+      - name: Restore oracledb glues
+        if: always()
+        run: node scripts/prune-oracledb-glues.mjs --restore
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: |
+            release/OctoBase-Setup-*.exe
+            release/OctoBase-*-portable-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cat > release-notes.md <<'EOF'
+          ## OctoBase 0.1.0 — release inicial
+
+          IDE Oracle desktop para desenvolvimento PL/SQL (Windows x64 e Linux x64), com:
+
+          - sessão e transação por aba, multi-sessão e abas verticais na árvore de conexões;
+          - SQL Window com Monaco, Code Assistant, Recall, Beautify e parâmetros;
+          - grid virtualizado com paginação, edição com ROWID/FOR UPDATE e exportação CSV/JSON/XML/HTML;
+          - debugger PL/SQL, Explorer com DDL/compilação, objetos inválidos e diagramas DER/joins/chamadas;
+          - plano de execução visual (Explain Plan) com árvore, custo por linha e texto copiável.
+
+          ### Artefatos
+          - **Linux x64:** `OctoBase-0.1.0-x64.AppImage` e `OctoBase-0.1.0-x64.deb`
+          - **Windows x64:** `OctoBase-Setup-0.1.0-x64.exe` (NSIS) e `OctoBase-0.1.0-portable-x64.exe`
+          - Checksums em `SHA256SUMS.txt`
+
+          O pacote embarca o Oracle Instant Client 19c (modo thick); o banco Oracle não é incluído.
+          EOF
+          gh release create "$TAG" dist/* \
+            --title "OctoBase $TAG" \
+            --notes-file release-notes.md \
+            --verify-tag \
+            --latest
