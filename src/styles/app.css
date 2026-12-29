@@ -3836,22 +3836,20 @@ button.conn__chev:focus-visible {
   display: flex;
   align-items: center;
   min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 7px;
   background: transparent;
-  transition:
-    border-color var(--t-fast) var(--ease-soft),
-    background-color var(--t-fast) var(--ease-soft);
+  transition: background-color var(--t-fast) var(--ease-soft);
 }
 
 .session-node:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 
 .session-node.is-active {
-  border-color: color-mix(in srgb, var(--conn-color, var(--accent)) 40%, transparent);
-  background: color-mix(in srgb, var(--conn-color, var(--accent)) 12%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--conn-color, var(--accent)) 14%, transparent),
+    color-mix(in srgb, var(--conn-color, var(--accent)) 2%, transparent)
+  );
   box-shadow: inset 2px 0 0 var(--conn-color, var(--accent));
 }
 
@@ -3880,21 +3878,8 @@ button.conn__chev:focus-visible {
   bottom: -1px;
 }
 
-.session-node.is-tx:not(.is-active) {
-  border-color: color-mix(in srgb, var(--warn) 42%, transparent);
-}
-
-.session-node.is-dirty:not(.is-active) {
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-}
-
-.session-node.is-debug:not(.is-active) {
-  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
-}
-
-.session-node.is-server-killed {
-  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
-  background: color-mix(in srgb, var(--danger) 6%, var(--surface-glass));
+.session-node.is-server-killed:not(.is-active) {
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
 }
 
 .session-node__main {
@@ -3926,6 +3911,10 @@ button.conn__chev:focus-visible {
   border-radius: 99px;
   background: var(--conn-color, var(--accent));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--conn-color, var(--accent)) 18%, transparent);
+}
+
+.session-node.is-active .session-node__dot {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--conn-color, var(--accent)) 34%, transparent);
 }
 
 .session-node__name {
@@ -3973,9 +3962,6 @@ button.conn__chev:focus-visible {
 
 .session-node__tx {
   flex: none;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--warn-soft);
   color: var(--warn);
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -4028,7 +4014,7 @@ button.conn__chev:focus-visible {
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.5;
+  opacity: 0.4;
   transition:
     opacity var(--t-fast) var(--ease-soft),
     color var(--t-fast) var(--ease-soft),
@@ -4075,13 +4061,10 @@ button.conn__chev:focus-visible {
 }
 
 .conn__tabs {
-  min-width: 17px;
-  padding: 0 4px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--conn-color, var(--accent)) 20%, transparent);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
+  font-weight: 600;
   text-align: center;
 }
 
