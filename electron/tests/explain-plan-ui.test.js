@@ -51,13 +51,20 @@ const html = renderToStaticMarkup(
 );
 assert.match(html, /Plano de execução/);
 assert.match(html, /SELECT STATEMENT/);
-assert.match(html, /TABLE ACCESS FULL/);
+assert.match(html, /TABLE ACCESS/);
+assert.match(html, /FULL/);
 assert.match(html, /SCOTT\.EMP/);
 assert.match(html, /is-critical/);
 assert.match(html, /custo 10/);
 assert.match(html, /&quot;DEPTNO&quot;=10/);
 assert.match(html, /caminho crítico/);
 assert.match(html, /explain-row__critical/);
+assert.match(html, /explain-children/);
+assert.match(html, /aria-expanded="true"/);
+assert.match(html, /Recolher operações de #1 SORT/);
+assert.match(html, /--cost-pct:100%/);
+assert.match(html, /aria-label="Caminho crítico \d+"/);
+assert.match(html, /Recolher tudo/);
 assert.doesNotMatch(html, /Copiar/);
 assert.doesNotMatch(html, /Plano em texto/);
 assert.doesNotMatch(html, /Transação aberta/);
@@ -89,12 +96,26 @@ const fallbackHtml = renderToStaticMarkup(
 );
 assert.match(fallbackHtml, /Custo total 5/);
 
+/* Contexto do SQL explicado aparece truncado no cabeçalho. */
+const withSql = renderToStaticMarkup(
+  React.createElement(ExplainPlanView, {
+    tree,
+    text: null,
+    warnings: [],
+    sql: '  select *\n  from emp  ',
+  }),
+);
+assert.match(withSql, /explain__sql/);
+assert.match(withSql, /select \* from emp/);
+
 const nullCost = buildExplainTree([row({ id: 0, cost: null, cardinality: null })]);
 const nullHtml = renderToStaticMarkup(
   React.createElement(ExplainPlanView, { tree: nullCost, text: null, warnings: [] }),
 );
 assert.match(nullHtml, /custo —/);
-assert.match(nullHtml, /card —/);
+assert.match(nullHtml, /cardinalidade —/);
+assert.match(nullHtml, /Custo total —/);
+assert.match(nullHtml, /Caminho crítico —/);
 
 const empty = buildExplainTree([]);
 const emptyHtml = renderToStaticMarkup(

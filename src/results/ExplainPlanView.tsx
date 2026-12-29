@@ -1,7 +1,19 @@
 /* Árvore visual do plano de execução (EXPLAIN PLAN): presentational, sem
-   acesso a banco. O caminho crítico usa filete `--danger` + custo em mono
-   tabular (a cor nunca é o único indicador). */
+   acesso a banco. A árvore é aninhada (filete de 1px por nível), com nós
+   recolhíveis, barras de custo proporcionais, predicados em details e o
+   caminho crítico marcado por filete + rótulo textual (cor nunca é o único
+   indicador). */
 import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  IconBolt,
+  IconChevron,
+  IconEye,
+  IconHash,
+  IconLayers,
+  IconLink,
+  IconPlay,
+  IconTable,
+} from '../ui/icons';
 import {
   criticalPath,
   formatCardinality,
@@ -14,6 +26,7 @@ export type ExplainPlanViewProps = {
   tree: ExplainTree;
   text: string | null;
   warnings: string[];
+  sql?: string;
   txPending?: boolean;
   onCopyText?: () => void;
 };
@@ -24,27 +37,213 @@ function objectLabel(node: ExplainNode): string {
   return objectName ?? '';
 }
 
+function operationIcon(operation: string) {
+  const op = operation.toUpperCase();
+  if (op.includes('TABLE ACCESS')) return IconTable;
+  if (op.includes('INDEX') || op.includes('ROWID')) return IconHash;
+  if (op.includes('JOIN') || op.includes('NESTED LOOPS')) return IconLink;
+  if (
+    op.includes('SORT') ||
+    op.includes('AGGREGATE') ||
+    op.includes('GROUP BY') ||
+    op.includes('HASH') ||
+    op.includes('WINDOW') ||
+    op.includes('UNION')
+  ) {
+    return IconLayers;
+  }
+  if (op.includes('VIEW')) return IconEye;
+  if (
+    op.includes('SELECT') ||
+    op.includes('INSERT') ||
+    op.includes('UPDATE') ||
+    op.includes('DELETE') ||
+    op.includes('MERGE')
+  ) {
+    return IconPlay;
+  }
+  return IconBolt;
+}
+
+function finiteCost(node: ExplainNode): number {
+  return typeof node.row.cost === 'number' && Number.isFinite(node.row.cost) ? node.row.cost : 0;
+}
+
+type PlanNodeProps = {
+  node: ExplainNode;
+  critical: ReadonlySet<ExplainNode>;
+  collapsed: ReadonlySet<number>;
+  maxCost: number;
+  onToggle: (id: number) => void;
+};
+
+function PlanNode({ node, critical, collapsed, maxCost, onToggle }: PlanNodeProps) {
+  const id = node.row.id;
+  const hasChildren = node.children.length > 0;
+  const isCollapsed = collapsed.has(id);
+  const isCritical = critical.has(node);
+  const label = [node.row.operation, node.row.options].filter(Boolean).join(' ');
+  const obj = objectLabel(node);
+  const aria = `#${id} ${label}${obj ? ` ${obj}` : ''} — custo ${formatCost(
+    node.row.cost,
+  )}, cardinalidade ${formatCardinality(node.row.cardinality)}${
+    isCritical ? ', caminho crítico' : ''
+  }`;
+  const cost = finiteCost(node);
+  const barPct = maxCost > 0 ? Math.max(2, Math.min(100, Math.round((cost / maxCost) * 100))) : 0;
+  const Glyph = operationIcon(node.row.operation);
+  const hasPredicates = Boolean(node.row.accessPredicates || node.row.filterPredicates);
+
+  return (
+    <li className="explain-node">
+      <div
+        className={`explain-row${isCritical ? ' is-critical' : ''}${
+          isCollapsed ? ' is-collapsed' : ''
+        }`}
+        data-id={id}
+        aria-label={aria}
+        style={{ '--cost-pct': `${barPct}%` } as CSSProperties}
+      >
+        <div className="explain-row__line">
+          {hasChildren ? (
+            <button
+              type="button"
+              className={`explain-row__toggle${isCollapsed ? '' : ' is-open'}`}
+              aria-expanded={!isCollapsed}
+              aria-label={
+                isCollapsed
+                  ? `Expandir operações de #${id} ${node.row.operation}`
+                  : `Recolher operações de #${id} ${node.row.operation}`
+              }
+              title={isCollapsed ? 'Expandir suboperações' : 'Recolher suboperações'}
+              onClick={() => onToggle(id)}
+            >
+              <IconChevron size={12} />
+            </button>
+          ) : (
+            <span className="explain-row__toggle explain-row__toggle--leaf" aria-hidden="true" />
+          )}
+          <span className="explain-row__glyph" aria-hidden="true">
+            <Glyph size={14} />
+          </span>
+          <span className="explain-row__body">
+            <span className="explain-row__title">
+              <span className="explain-row__op">{node.row.operation}</span>
+              {node.row.options && (
+                <span className="explain-row__options">{node.row.options}</span>
+              )}
+              {isCritical && (
+                <span className="explain-row__critical" title="Caminho crítico">
+                  crítico
+                </span>
+              )}
+            </span>
+            <span className="explain-row__meta">
+              {obj && <span className="explain-row__obj">{obj}</span>}
+              {node.row.objectType && (
+                <span className="explain-row__type">{node.row.objectType}</span>
+              )}
+              <span className="explain-row__id">#{id}</span>
+              {node.row.qblockName && (
+                <span className="explain-row__qblock">{node.row.qblockName}</span>
+              )}
+            </span>
+            <span className="explain-row__bar" aria-hidden="true">
+              <span className="explain-row__bar-fill" />
+            </span>
+          </span>
+          <span className="explain-row__metrics">
+            <span className="explain-metric">
+              <span className="explain-metric__value">{formatCost(node.row.cost)}</span>
+              <span className="explain-metric__label">custo</span>
+            </span>
+            <span className="explain-metric">
+              <span className="explain-metric__value">
+                {formatCardinality(node.row.cardinality)}
+              </span>
+              <span className="explain-metric__label">linhas</span>
+            </span>
+          </span>
+        </div>
+        {hasPredicates && (
+          <details className="explain-pred">
+            <summary>Predicados</summary>
+            <div className="explain-pred__body">
+              {node.row.accessPredicates && (
+                <div className="explain-pred__row">
+                  <span className="explain-pred__label">Acesso</span>
+                  <code>{node.row.accessPredicates}</code>
+                </div>
+              )}
+              {node.row.filterPredicates && (
+                <div className="explain-pred__row">
+                  <span className="explain-pred__label">Filtro</span>
+                  <code>{node.row.filterPredicates}</code>
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+      </div>
+      {hasChildren && !isCollapsed && (
+        <ul className="explain-children">
+          {node.children.map(child => (
+            <PlanNode
+              key={child.row.id}
+              node={child}
+              critical={critical}
+              collapsed={collapsed}
+              maxCost={maxCost}
+              onToggle={onToggle}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 export function ExplainPlanView({
   tree,
   text,
   warnings,
+  sql,
   txPending = false,
   onCopyText,
 }: ExplainPlanViewProps) {
   const [copied, setCopied] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
   const criticalNodes = useMemo(() => criticalPath(tree.root), [tree.root]);
   const critical = useMemo(() => new Set(criticalNodes), [criticalNodes]);
-  const pathCost = criticalNodes.reduce(
-    (sum, node) =>
-      sum +
-      (typeof node.row.cost === 'number' && Number.isFinite(node.row.cost) ? node.row.cost : 0),
-    0,
+  const hasAnyCost = tree.nodes.some(
+    node => typeof node.row.cost === 'number' && Number.isFinite(node.row.cost),
   );
-  const totalCost = tree.root
-    ? tree.root.row.cost ?? (criticalNodes.length ? pathCost : null)
+  const pathCost = hasAnyCost
+    ? criticalNodes.reduce((sum, node) => sum + finiteCost(node), 0)
     : null;
-  const totalLabel = tree.root ? `Custo total ${formatCost(totalCost)}` : 'Plano vazio';
-  const countLabel = `${tree.nodes.length} operação(ões)`;
+  const totalCost = tree.root ? tree.root.row.cost ?? pathCost : null;
+  const maxCost = useMemo(
+    () => tree.nodes.reduce((max, node) => Math.max(max, finiteCost(node)), 0),
+    [tree.nodes],
+  );
+  const branchIds = useMemo(
+    () => tree.nodes.filter(node => node.children.length > 0).map(node => node.row.id),
+    [tree.nodes],
+  );
+  const allCollapsed = branchIds.length > 0 && branchIds.every(id => collapsed.has(id));
+
+  const toggleNode = (id: number) => {
+    setCollapsed(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setCollapsed(allCollapsed ? new Set() : new Set(branchIds));
+  };
 
   const copy = async () => {
     if (!text) return;
@@ -65,8 +264,37 @@ export function ExplainPlanView({
   return (
     <div className="explain">
       <header className="explain__head">
-        <h3 className="explain__title">Plano de execução</h3>
-        <span className="explain__meta">{`${totalLabel} · ${countLabel}`}</span>
+        <div className="explain__heading">
+          <h3 className="explain__title">Plano de execução</h3>
+          {sql && (
+            <code className="explain__sql" title={sql}>
+              {sql.replace(/\s+/g, ' ').trim()}
+            </code>
+          )}
+        </div>
+        <div className="explain__stats" role="group" aria-label="Resumo do plano">
+          <div className="explain-stat" aria-label={`Custo total ${formatCost(totalCost)}`}>
+            <span className="explain-stat__label">Custo total</span>
+            <span className="explain-stat__value">{formatCost(totalCost)}</span>
+          </div>
+          <div className="explain-stat" aria-label={`Operações ${tree.nodes.length}`}>
+            <span className="explain-stat__label">Operações</span>
+            <span className="explain-stat__value">{tree.nodes.length}</span>
+          </div>
+          <div className="explain-stat" aria-label={`Caminho crítico ${formatCost(pathCost)}`}>
+            <span className="explain-stat__label">Caminho crítico</span>
+            <span className="explain-stat__value">{formatCost(pathCost)}</span>
+          </div>
+          {branchIds.length > 0 && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact explain__toggle-all"
+              onClick={toggleAll}
+            >
+              {allCollapsed ? 'Expandir tudo' : 'Recolher tudo'}
+            </button>
+          )}
+        </div>
       </header>
 
       {txPending && (
@@ -86,69 +314,29 @@ export function ExplainPlanView({
       )}
 
       {tree.nodes.length === 0 ? (
-        <p className="explain__empty field__hint">
-          Plano vazio — nenhuma operação foi retornada pela PLAN_TABLE para este statement.
-        </p>
-      ) : (
-        <div className="explain-tree" role="list" aria-label="Operações do plano">
-          {tree.nodes.map(node => {
-            const isCritical = critical.has(node);
-            const label = [node.row.operation, node.row.options].filter(Boolean).join(' ');
-            const obj = objectLabel(node);
-            const aria = `#${node.row.id} ${label}${obj ? ` ${obj}` : ''} — custo ${formatCost(
-              node.row.cost,
-            )}, cardinalidade ${formatCardinality(node.row.cardinality)}${
-              isCritical ? ', caminho crítico' : ''
-            }`;
-            return (
-              <div
-                key={node.row.id}
-                className={`explain-row${isCritical ? ' is-critical' : ''}`}
-                role="listitem"
-                aria-label={aria}
-                data-id={node.row.id}
-                style={{ '--depth': node.depth } as CSSProperties}
-              >
-                <div className="explain-row__line">
-                  <span className="explain-row__id">{`#${node.row.id}`}</span>
-                  <span className="explain-row__op">{label}</span>
-                  {obj && <span className="explain-row__obj">{obj}</span>}
-                  {node.row.objectType && (
-                    <span className="explain-row__type">{node.row.objectType}</span>
-                  )}
-                  {isCritical && (
-                    <span className="explain-row__critical" title="Caminho crítico">
-                      crítico
-                    </span>
-                  )}
-                  <span className="explain-row__metrics">
-                    <span className="explain-row__metric">{`custo ${formatCost(
-                      node.row.cost,
-                    )}`}</span>
-                    <span className="explain-row__metric">{`card ${formatCardinality(
-                      node.row.cardinality,
-                    )}`}</span>
-                  </span>
-                </div>
-                {(node.row.accessPredicates || node.row.filterPredicates) && (
-                  <details className="explain-row__pred">
-                    <summary>Predicados</summary>
-                    {node.row.accessPredicates && (
-                      <p>
-                        <span>Acesso:</span> <code>{node.row.accessPredicates}</code>
-                      </p>
-                    )}
-                    {node.row.filterPredicates && (
-                      <p>
-                        <span>Filtro:</span> <code>{node.row.filterPredicates}</code>
-                      </p>
-                    )}
-                  </details>
-                )}
-              </div>
-            );
-          })}
+        <div className="explain-empty">
+          <span className="explain-empty__icon" aria-hidden="true">
+            <IconLayers size={18} />
+          </span>
+          <div>
+            <p className="explain-empty__title">Plano vazio</p>
+            <p className="explain-empty__hint">
+              Nenhuma operação foi retornada pela PLAN_TABLE para este statement.
+            </p>
+          </div>
         </div>
+      ) : (
+        <ul className="explain-tree" aria-label="Operações do plano">
+          {tree.root && (
+            <PlanNode
+              node={tree.root}
+              critical={critical}
+              collapsed={collapsed}
+              maxCost={maxCost}
+              onToggle={toggleNode}
+            />
+          )}
+        </ul>
       )}
 
       {text && (

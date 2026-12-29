@@ -252,14 +252,19 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
 - **Plano de execução (Explain):** a ação **Explicar** (`Ctrl+Shift+E`, botão
   icon-only na toolbar) explica a seleção ou o statement sob o cursor via `EXPLAIN PLAN`
   (`STATEMENT_ID` próprio, linhas estruturadas da `PLAN_TABLE` e texto `DBMS_XPLAN`
-  copiável) e abre uma aba de Resultados com árvore indentada por profundidade: operação/
-  opções em texto secundário, objeto em mono primário, `#id` e métricas de custo/
-  cardinalidade tabulares à direita. O caminho crítico usa filete `--danger` + lavado de
-  danger, com o custo sempre em texto (cor nunca é o único indicador); predicados de
-  acesso/filtro ficam em `<details>`. Avisos (texto indisponível/limpeza) e plano vazio
-  usam `notice--warn`/estado honesto; erro (`PLAN_TABLE` ausente → orientação para
-  `utlxplan.sql`) cai no bloco de erro da aba. `EXPLAIN PLAN` marca `txPending`; a
-  limpeza das linhas é best-effort e nunca faz commit implícito.
+  copiável) e abre uma aba de Resultados com: cabeçalho de leitura — SQL truncado em mono
+  + três readouts (custo total, operações, caminho crítico) separados por hairline —,
+  árvore aninhada com filete de 1px por nível e nós recolhíveis (chevron por operação com
+  filhos + `Recolher tudo`/`Expandir tudo`), glifo por tipo de operação, operação/opções em
+  destaque, objeto + `#id`/qblock em mono e barras proporcionais de custo (trilho
+  `--grid-line`), métricas tabulares de custo/linhas alinhadas à direita. O caminho crítico
+  usa filete `--danger`, lavado de danger, barra danger e o rótulo textual `crítico` (cor
+  nunca é o único indicador); predicados de acesso/filtro ficam em `<details>` com corpo
+  mono recuado. Avisos (texto indisponível/limpeza) e plano vazio usam
+  `notice--warn`/estado honesto; erro (`PLAN_TABLE` ausente → orientação para
+  `utlxplan.sql`) cai no bloco de erro da aba. `EXPLAIN PLAN` marca `txPending` com
+  lembrete na própria aba; a limpeza das linhas é best-effort e nunca faz commit
+  implícito.
 - **Fonte do objeto:** Monaco **só leitura** com a mesma linguagem, tema e tipografia do
   editor — o realce de PL/SQL e SQL do painel Fonte é o do editor, não uma segunda
   implementação. Sem minimapa nem sugestões; seleção, cópia, dobra e busca (Ctrl+F)
