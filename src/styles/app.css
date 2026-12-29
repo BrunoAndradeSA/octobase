@@ -2946,6 +2946,7 @@ select.input {
 .conn__status {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
 }
 
 .conn__busy {
