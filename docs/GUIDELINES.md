@@ -679,3 +679,20 @@ motivo aqui.
   `--danger`. `TX` e o contador de abas da conexão viraram texto mono sem pill.
   DESIGN.md §4 e CONNECTIONS.md §4 atualizados. Cobertura: `npm test`,
   `npm run lint`, `npm run typecheck` e `npm run build` verdes.
+- **2026-12-28 — Plano de execução visual (Explain):** a ação **Explicar**
+  (`app.explain`, `Ctrl+Shift+E`) explica a seleção ou o statement sob o cursor
+  pelo canal próprio `oracle:explainPlan { sessionId, statement }`. O main lê a
+  `PLAN_TABLE` estruturada (não faz parse do texto do `DBMS_XPLAN`) com um
+  `STATEMENT_ID` gerado (`OCTO...`), busca o texto `DBMS_XPLAN.DISPLAY` como
+  best-effort (falha vira warning) e apaga as linhas do id no `finally` (falha
+  vira warning, nunca erro). `EXPLAIN PLAN` abre transação e acende `txPending`;
+  nada faz commit implícito. `SET STATEMENT_ID` é literal (bind gera
+  ORA-01780) e parâmetros `&nome`/`:nome` são inline como literais antes de
+  explicar (`inlineSqlParameters`; o caminho normal de execução continua com
+  `substituteSql` + binds). O resultado é uma aba `ScriptStatement.plan`
+  renderizada por `ExplainPlanView` (árvore por `ID/PARENT_ID`, caminho crítico
+  em `--danger` + custo em mono, predicados em `<details>`, texto copiável).
+  Cobertura: `test:explain-plan`, `test:explain-plan-sql`, `test:explain-plan-ui`,
+  `test:ipc-schema` (81 canais), `test:keymap`, `test:sql-parameters` e smoke
+  opt-in `test:explain-plan:ui`; `npm test`, `npm run lint`,
+  `npm run typecheck` e `npm run build` verdes.

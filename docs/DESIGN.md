@@ -249,6 +249,17 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
   lembrete de Commit/Rollback. PL/SQL bem-sucedido não mostra card: a região de
   resultados fica para a saída (DBMS_OUTPUT), cuja área cresce até a altura disponível e
   rola internamente quando o texto excede; erros continuam no bloco de erro.
+- **Plano de execução (Explain):** a ação **Explicar** (`Ctrl+Shift+E`, botão
+  icon-only na toolbar) explica a seleção ou o statement sob o cursor via `EXPLAIN PLAN`
+  (`STATEMENT_ID` próprio, linhas estruturadas da `PLAN_TABLE` e texto `DBMS_XPLAN`
+  copiável) e abre uma aba de Resultados com árvore indentada por profundidade: operação/
+  opções em texto secundário, objeto em mono primário, `#id` e métricas de custo/
+  cardinalidade tabulares à direita. O caminho crítico usa filete `--danger` + lavado de
+  danger, com o custo sempre em texto (cor nunca é o único indicador); predicados de
+  acesso/filtro ficam em `<details>`. Avisos (texto indisponível/limpeza) e plano vazio
+  usam `notice--warn`/estado honesto; erro (`PLAN_TABLE` ausente → orientação para
+  `utlxplan.sql`) cai no bloco de erro da aba. `EXPLAIN PLAN` marca `txPending`; a
+  limpeza das linhas é best-effort e nunca faz commit implícito.
 - **Fonte do objeto:** Monaco **só leitura** com a mesma linguagem, tema e tipografia do
   editor — o realce de PL/SQL e SQL do painel Fonte é o do editor, não uma segunda
   implementação. Sem minimapa nem sugestões; seleção, cópia, dobra e busca (Ctrl+F)
@@ -719,6 +730,9 @@ nada é inventado.
 | `src/invalid/invalidCore.ts` | Helpers puros do modal de objetos inválidos: data `last_ddl_time`, contadores, chave/erro da linha e resumo do "Compilar todos" |
 | `src/invalid/InvalidObjectsDialog.tsx` | Modal "ledger de schema": rail de contadores, linhas em duas faixas (ícone/nome/tipo/data/por + erro), compilar individual/todos, prompt de senha e skeleton/vazio |
 | `electron/invalidObjects.ts` | Consultas `USER_OBJECTS`/`USER_ERRORS`/`DBA_AUDIT_TRAIL`, merge puro e passadas de `ALTER ... COMPILE` em sessão transitória |
+| `src/results/explainPlanModel.ts` | Modelo puro do plano de execução: árvore por `ID/PARENT_ID`, caminho crítico e formato de custo/cardinalidade |
+| `src/results/ExplainPlanView.tsx` | Árvore visual do plano de execução: operações, predicados, caminho crítico e texto copiável |
+| `electron/explainPlan.ts` | Handler `oracle:explainPlan`: `EXPLAIN PLAN` com `STATEMENT_ID` próprio, leitura da `PLAN_TABLE`, `DBMS_XPLAN` best-effort, limpeza e `txDirty` |
 | `electron/connections-store.ts` | Store JSON das conexões salvas em `userData` (senhas via safeStorage/ofuscadas — nunca texto puro) |
 | `src/connections/*` | Conexões salvas (CONNECTIONS.md): árvore (pastas, abas verticais de sessão, drag & drop, filtro), diálogo, pasta modal, prompt de senha, confirmações, mapa de cores |
 | `src/App.tsx` | Shell do IDE: topbar, sidebar (conexões/explorer/debugger), workspace (editor, abas de resultado, grid, fonte), status bar |

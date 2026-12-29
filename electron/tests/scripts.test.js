@@ -20,6 +20,7 @@ const SCRIPTS = [
   'scripts/dist.mjs',
   'scripts/debug-smoke.mjs',
   'scripts/debug-ui-smoke.mjs',
+  'scripts/explain-plan-smoke.mjs',
   'scripts/seed-lob-demo.cjs',
   'scripts/lib/native-deps.mjs',
   'scripts/lib/smoke-checks.mjs',

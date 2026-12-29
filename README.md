@@ -61,6 +61,8 @@ Entre os princípios que guiam a implementação:
 - Splitter de statements **stateful**: strings, comentários, `q'[...]'`, blocos
   `begin/end` e `/` isolado.
 - Uma aba de resultado por execução, com status, erro e `DBMS_OUTPUT` independentes.
+- **Explicar plano** (`Ctrl+Shift+E`): árvore visual do plano de execução (`PLAN_TABLE` +
+  `DBMS_XPLAN`) na aba Resultados, com caminho crítico, predicados e texto copiável.
 - Sessão e transação por aba; Commit/Rollback agem apenas na aba ativa e há guarda de
   transação pendente.
 - Abertura e salvamento de arquivos `.sql`, reordenação de abas e keymap configurável.
@@ -221,6 +223,7 @@ npm run smoke:debug
 # Smokes E2E do renderer (CDP + app real + Oracle salvo); em Linux headless:
 xvfb-run -a npm run test:g1-ui
 xvfb-run -a npm run test:g3-ui
+xvfb-run -a npm run test:explain-plan:ui
 # Suíte E2E versionada (DML/DDL/compile/debug/UI) + relatório JSON:
 xvfb-run -a npm run test:e2e -- --report .tmp/e2e/report.json
 ```
