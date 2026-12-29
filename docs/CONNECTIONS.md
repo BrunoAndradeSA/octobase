@@ -206,7 +206,8 @@ conexão salva. A mesma conexão pode abrir N abas; na árvore, cada conexão co
 vira um nó-pai colapsável e lista as abas como filhos verticais abaixo do nó, identificadas
 pela cor de acento, nome do arquivo/objeto (ou `SQL Window`/`Modelo`/`Command`), ordinal `#N`
 (quando há mais de uma SQL Window, na ordem de abertura), `user@DB`/tipo, `*` de alterado,
-badge de debug, `TX` e `×`. Cada aba tem SQL, resultados, Explorer, fonte, detalhe de tabela,
+badge de debug, `TX` e `×`. As linhas são planas, sem cápsula (sem borda/raio/fundo de caixa); a
+aba ativa usa filete lateral de 2px + tint suave na cor da conexão. Cada aba tem SQL, resultados, Explorer, fonte, detalhe de tabela,
 status, erro e transação próprios — trocar de aba não mistura nada. Fechar a última aba
 preserva o SQL no buffer offline; a próxima aba nasce com esse conteúdo. O Explorer e a
 status bar refletem sempre a aba ativa.
@@ -252,7 +253,9 @@ aba acrescenta um filho na conexão salva correspondente (reexpandindo-a se esti
 sem criar linha no grid nem deslocar editor, resultados, Conexões ou Explorer. Com 0 abas não
 há nó vazio. O chevron de cada conexão colapsa/expande os filhos sem encerrar sessões (estado
 só de UI, não persiste); o cabeçalho da SQL Window (`sessionlabel`) e o chip da status bar
-continuam identificando a sessão ativa.
+continuam identificando a sessão ativa. As linhas são planas, sem cápsula; a aba ativa é
+indicada por filete lateral de 2px na cor da conexão + tint suave, nome em texto primário e
+anel do dot reforçado (hover é lavado neutro, sem borda).
 
 **Reordenação:** arrastar uma aba dentro do grupo da mesma conexão reposiciona os filhos
 (HTML5 DnD, linha de inserção horizontal de 2px, autoscroll no painel; soltar fora ou em outra

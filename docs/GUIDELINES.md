@@ -670,3 +670,12 @@ motivo aqui.
   e `src/styles/app.css` atualizados; `test:tab-order` cobre a conversão de
   índice. Cobertura: `npm test` (106 scripts), `npm run lint`,
   `npm run typecheck`, `npm run build:electron`/`build` verdes.
+- **2026-12-28 — Abas de sessão planas (sem cápsula):** as linhas `.session-node`
+  perderam borda, raio e fundo de caixa — a cápsula poluía a lista densa de 26px
+  na sidebar de 320px. A ativa passa a ser filete interno de 2px na cor da conexão
+  + tint em gradiente (14% → 2%) + nome em texto primário + anel do dot reforçado;
+  hover é lavado neutro sem borda. As bordas de estado saíram: `TX`, `*`, debug e
+  `encerrada` seguem por texto/glifo, e `encerrada` fora da ativa usa lavado de
+  `--danger`. `TX` e o contador de abas da conexão viraram texto mono sem pill.
+  DESIGN.md §4 e CONNECTIONS.md §4 atualizados. Cobertura: `npm test`,
+  `npm run lint`, `npm run typecheck` e `npm run build` verdes.

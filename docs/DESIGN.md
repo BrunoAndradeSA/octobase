@@ -224,12 +224,15 @@ Nos painéis, o `backdrop-filter` vai em `.panel::after` (camada de fundo), não
 - **Tabs (Resultados / Fonte):** segmented control de vidro com raio 10px; ativa = fundo
   `accent-soft` + texto primário. Contadores em mono ametista.
 - **Abas de execução/sessão:** filhos verticais colapsáveis na árvore do painel **Conexões**,
-  logo abaixo do nó da conexão salva (chevron de 12px, filete vertical de 1px, linhas de 26px).
-  Cada linha traz dot da cor da conexão, nome (arquivo ou `SQL Window`; Program Window pelo
-  objeto; `Modelo`; `Command`), ordinal `#N` (só quando a conexão tem mais de uma SQL Window),
-  `user@DB`/tipo, `*` de alterado, badge de debug, `TX` e ação de fechar. Aparecem com 1+ aba,
-  sem barra horizontal no workspace e sem criar linha extra no grid; a aba ativa ganha
-  tint/filete da cor da conexão e `TX` usa `--warn`.
+  logo abaixo do nó da conexão salva (chevron de 12px, filete vertical de 1px, linhas planas de
+  26px, sem cápsula — sem borda, raio ou fundo de caixa). Cada linha traz dot da cor da conexão,
+  nome (arquivo ou `SQL Window`; Program Window pelo objeto; `Modelo`; `Command`), ordinal `#N`
+  (só quando a conexão tem mais de uma SQL Window), `user@DB`/tipo, `*` de alterado, badge de
+  debug, `TX` e ação de fechar. Aparecem com 1+ aba, sem barra horizontal no workspace e sem
+  criar linha extra no grid; a aba ativa ganha filete lateral de 2px na cor da conexão, tint em
+  gradiente suave, nome em texto primário e anel do dot reforçado; hover é um lavado neutro sem
+  borda. Estados (`TX`, `*`, debug, `encerrada`) são sinalizados por texto/glifo sem bordas;
+  `TX` e o contador de abas da conexão são texto mono sem pill; `×` discreto em repouso.
 - **SQL Window (execução):** Ctrl+Enter (Executar)
   roda a **seleção** quando há texto selecionado; sem seleção, o statement sob o cursor
   (buffer inteiro se o caret estiver fora de um statement). A toolbar tem **Abrir**
