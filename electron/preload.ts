@@ -29,6 +29,7 @@ import type {
   DebugVariablesResponse,
   ExecuteResult,
   ExecuteScriptResult,
+  ExplainPlanResponse,
   ExportProgressEvent,
   ExportResultsRequest,
   ExportResultsResult,
@@ -90,6 +91,8 @@ const api = {
     options?: { binds?: Record<string, unknown> },
   ): Promise<ExecuteScriptResult> =>
     ipcRenderer.invoke('oracle:executeScript', sessionId, script, options),
+  explainPlan: (sessionId: string, statement: string): Promise<ExplainPlanResponse> =>
+    ipcRenderer.invoke('oracle:explainPlan', { sessionId, statement }),
   /** Interrompe a execução em voo sem destruir a sessão/transação (Break). */
   break: (sessionId: string) => ipcRenderer.invoke('oracle:break', sessionId),
   /* Paginação do resultado no scroll: página fixa de 200 linhas. */

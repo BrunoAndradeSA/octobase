@@ -44,6 +44,7 @@ import type {
   DebugVariablesResponse,
   ExecuteResult,
   ExecuteScriptResult,
+  ExplainPlanResponse,
   ExportProgressEvent,
   ExportResultsRequest,
   ExportResultsResult,
@@ -111,6 +112,7 @@ export interface OctoBaseApi {
     script: string,
     options?: { binds?: Record<string, unknown> },
   ): Promise<ExecuteScriptResult>;
+  explainPlan(sessionId: string, statement: string): Promise<ExplainPlanResponse>;
   break(sessionId: string): Promise<{ ok: boolean; error?: string }>;
   resultPage(sessionId: string, cursorId: string, pageSize?: number): Promise<ResultPageResult>;
   pickExportPath(p: { format: string }): Promise<PickExportPathResult>;

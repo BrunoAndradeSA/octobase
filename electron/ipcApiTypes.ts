@@ -68,6 +68,35 @@ export type ExecuteScriptResult = {
   txClosed: boolean;
 };
 
+/** Linha estruturada da PLAN_TABLE (EXPLAIN PLAN) com aliases camelCase. */
+export type ExplainPlanRow = {
+  id: number;
+  parentId: number | null;
+  position: number;
+  depth: number;
+  operation: string;
+  options: string | null;
+  objectOwner: string | null;
+  objectName: string | null;
+  objectType: string | null;
+  cost: number | null;
+  cardinality: number | null;
+  bytes: number | null;
+  accessPredicates: string | null;
+  filterPredicates: string | null;
+  qblockName: string | null;
+};
+
+export type ExplainPlanResponse =
+  | {
+      ok: true;
+      rows: ExplainPlanRow[];
+      text: string | null;
+      warnings: string[];
+      pendingTx: boolean;
+    }
+  | { ok: false; code: string; message: string; pendingTx?: boolean };
+
 export type ExecuteResult =
   | {
       ok?: true;

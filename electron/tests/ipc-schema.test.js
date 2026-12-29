@@ -44,7 +44,7 @@ assert.strictEqual(new Set(invoked).size, invoked.length, 'preload com canal dup
 assert.strictEqual(new Set(handled).size, handled.length, 'processo principal com handler duplicado');
 assert.deepStrictEqual([...new Set(invoked)].sort(), schemas, 'schema ausente/sobrando para canal do preload');
 assert.deepStrictEqual([...new Set(handled)].sort(), schemas, 'schema ausente/sobrando para handler do processo principal');
-assert.strictEqual(schemas.length, 80, 'todos os canais devem estar cobertos');
+assert.strictEqual(schemas.length, 81, 'todos os canais devem estar cobertos');
 
 /* Amostra válida gerada do próprio schema: garante que nenhuma regra é
    impossível de satisfazer e que arrays/objetos aninhados são aceitos. */
@@ -230,6 +230,24 @@ assert.throws(
 assert.throws(
   () => validateIpcArgs('invalid-objects:compileAll', [{ sessionId: 's-1', password: 123 }]),
   error => error instanceof IpcSchemaError && /esperado texto/.test(error.message),
+);
+
+/* Explain Plan: statement obrigatório até MAX_SQL_BYTES (20 MB). */
+assert.doesNotThrow(() =>
+  validateIpcArgs('oracle:explainPlan', [
+    { sessionId: 's-1', statement: 'select 1 from dual' },
+  ]),
+);
+assert.throws(
+  () => validateIpcArgs('oracle:explainPlan', [{ sessionId: 's-1' }]),
+  error => error instanceof IpcSchemaError && /statement/.test(error.message),
+);
+assert.throws(
+  () =>
+    validateIpcArgs('oracle:explainPlan', [
+      { sessionId: 's-1', statement: 'x'.repeat(20 * 1024 * 1024 + 1) },
+    ]),
+  error => error instanceof IpcSchemaError && /byte\(s\)/.test(error.message),
 );
 
 /* Limites de texto e de array. */

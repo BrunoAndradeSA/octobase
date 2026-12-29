@@ -417,6 +417,9 @@ export const IPC_SCHEMAS: Record<string, IpcChannelSchema> = {
   'oracle:executeScript': {
     args: [sessionId(), sql(), opt(obj({ binds: opt(record()) }))],
   },
+  'oracle:explainPlan': {
+    args: [obj({ sessionId: sessionId(), statement: sql() })],
+  },
   'oracle:resultPage': { args: [resultPage] },
   'results:pickExportPath': { args: [obj({ format: exportFormat })] },
   'results:exportFile': { args: [exportRequest] },

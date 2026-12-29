@@ -54,6 +54,7 @@ const modules = {
   'electron/targetDraft.ts': ['export function targetInputFromDraft'],
   'electron/debug/debugMain.ts': ['export const debugRegistry', "handleIpc('debug:start'"],
   'electron/executionIpc.ts': ['async function runExecuteScript', "handleIpc('oracle:executeScript'"],
+  'electron/explainPlan.ts': ['export async function explainPlan', "handleIpc('oracle:explainPlan'"],
   'electron/editIpc.ts': ["handleIpc('results:postCell'", "handleIpc('results:lobSave'"],
   'electron/oracleMetadataIpc.ts': ["handleIpc('oracle:objectDetails'", "oracle:viewJoinGraph"],
   'electron/sessionOpsIpc.ts': ["handleIpc('oracle:commit'", "handleIpc(\n  'sessions:kill'"],

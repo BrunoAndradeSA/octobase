@@ -25,6 +25,7 @@ import {
 } from './appShell';
 import { closeAllSqlWatchers } from './sqlFilesIpc';
 import './executionIpc';
+import './explainPlan';
 import './editIpc';
 import './oracleMetadataIpc';
 import './sessionOpsIpc';

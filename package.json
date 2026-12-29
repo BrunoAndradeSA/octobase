@@ -38,6 +38,7 @@
     "test:result-paging": "tsc src/results/resultPaging.ts --outDir .tmp/resultpaging --rootDir src --module commonjs --target es2020 --strict && node electron/tests/result-paging.test.js",
     "test:number-text": "tsc src/results/numberText.ts --outDir .tmp/numbertext --rootDir src --module commonjs --target es2020 --strict && node electron/tests/number-text.test.js",
     "test:explain-plan": "tsc src/results/explainPlanModel.ts --outDir .tmp/explainplan --rootDir src --module commonjs --target es2020 --strict && node electron/tests/explain-plan.test.js",
+    "test:explain-plan-sql": "tsc electron/explainPlanSql.ts electron/sqlText.ts --outDir .tmp/explainplansql --module commonjs --target es2020 --strict && node electron/tests/explain-plan-sql.test.js",
     "test:grid-cursor": "tsc src/results/gridCursor.ts --outDir .tmp/gridcursor --rootDir src --module commonjs --target es2020 --strict && node electron/tests/grid-cursor.test.js",
     "test:grid-selection": "tsc src/results/gridCursor.ts src/results/gridSelection.ts --outDir .tmp/gridselection --rootDir src --module commonjs --target es2020 --strict && node electron/tests/grid-selection.test.js",
     "test:sql-parameters": "tsc src/services/sqlParameters.ts --outDir .tmp/sqlparams --rootDir src --module commonjs --target es2020 --strict && node electron/tests/sql-parameters.test.js",
