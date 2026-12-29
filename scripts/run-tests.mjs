@@ -32,6 +32,7 @@ const scripts = [
   'test:result-cursor',
   'test:result-paging',
   'test:number-text',
+  'test:explain-plan',
   'test:grid-cursor',
   'test:grid-selection',
   'test:grid-virtualization',
