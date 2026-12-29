@@ -22,12 +22,25 @@ jobs:
       - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libaio1t64 libcrypt1 || sudo apt-get install -y libaio1 libcrypt1
+          sudo apt-get install -y libaio1t64 libcrypt1 libnsl2 || sudo apt-get install -y libaio1 libcrypt1 libnsl2
+          # libaio1t64 (Ubuntu 24.04+) fornece libaio.so.1t64; o Instant Client 19c linka libaio.so.1.
+          if [ -e /usr/lib/x86_64-linux-gnu/libaio.so.1t64 ]; then
+            sudo ln -sf libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1
+            sudo ldconfig
+          fi
       - run: npm ci
       - name: Fetch Instant Client (Linux)
         run: node scripts/fetch-instantclient.mjs --platform linux-x64
       - name: Build Linux artifacts
-        run: npm run dist:linux
+        run: |
+          set -o pipefail
+          npm run dist:linux 2>&1 | tee electron-builder-linux.log
+      - name: Show Linux build failure
+        if: failure()
+        run: |
+          if [ -f electron-builder-linux.log ]; then
+            echo "::error::$(tail -n 25 electron-builder-linux.log | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-1400)"
+          fi
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -61,7 +74,15 @@ jobs:
       - name: Build
         run: npm run build
       - name: Package Windows artifacts
-        run: npx electron-builder --win --x64
+        run: |
+          set -o pipefail
+          npx electron-builder --win --x64 2>&1 | tee electron-builder-win.log
+      - name: Show Windows package failure
+        if: failure()
+        run: |
+          if [ -f electron-builder-win.log ]; then
+            echo "::error::$(tail -n 25 electron-builder-win.log | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-1400)"
+          fi
       - name: Verify unpacked package
         run: node scripts/verify-package.mjs --dir release/win-unpacked --platform win32-x64
       - name: Restore oracledb glues
